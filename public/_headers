@@ -3,3 +3,8 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+
+# Keep the test copy out of search engines
+https://primed-test.primed-app.workers.dev/*
+  X-Robots-Tag: noindex
