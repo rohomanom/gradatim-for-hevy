@@ -241,6 +241,11 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 /* sign-in landing page */
 .splash{max-width:460px;min-height:100dvh;justify-content:center;gap:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 .brand,.lock{text-align:center;font-size:clamp(30px,10vw,40px)}.brand .wm,.lock .wm{font-size:1em}.brand p,.lock p{margin-top:.15em;font-size:max(.42em,15px);line-height:1.4;color:#b9c2d4}
+/* add to the Home Screen */
+.adds li{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--hair)}.adds li:first-child{border-top:0;padding-top:4px}.adds li:last-child{padding-bottom:4px}
+.adds li>span:last-child{flex:1;min-width:0}.adds b,.adds small{display:block}.adds b{font-weight:600;font-size:17px;line-height:1.3}.adds small{margin-top:2px;line-height:1.4}.adds img,.ai{flex:none;width:44px;height:44px;border-radius:12px}
+.ai{display:grid;place-items:center;border:1px solid var(--edge);background:rgba(255,255,255,.12)}.adds svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.adds small svg{width:17px;height:17px;vertical-align:-3px}
+.addh .back{border:0;background:none;padding-left:0}.adds{margin:0;padding:0;list-style:none}.big+.adds{margin-top:14px}
 /* the opening animation covers everything, then hands its name over to the sign-in page's */
 .intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background-color:var(--night);touch-action:none}.intro i{position:absolute;inset:0;background-color:var(--night)}
 .lock{position:relative;font-size:clamp(40px,12.5vw,60px)}.logotype .w{display:inline-block}.logotype svg{overflow:visible}

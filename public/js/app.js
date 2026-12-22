@@ -717,6 +717,28 @@
       <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-recovery" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#home">Home</a>');
   }
 
+  /* ---------- add to the Home Screen ---------- */
+  /* comes before signing in, because an iPhone's Home Screen app starts empty: it can't see a sign-in or a setup done in Safari */
+  const PHONE = /Android/.test(navigator.userAgent) ? "android" : /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? "ios" : "";
+  const SKIP = BASE + "-browser", skipped = () => { try { return !!localStorage.getItem(SKIP); } catch (e) { return false; } };
+  const offerAdd = () => !!PHONE && !navigator.standalone && !matchMedia("(display-mode:standalone)").matches && !skipped();
+  let adding = false, install = null;
+  /* Android can open its own install box from a button */
+  addEventListener("beforeinstallprompt", e => { if (!PHONE) return; e.preventDefault(); install = e; if (adding) draw(true); });
+  addEventListener("appinstalled", () => { install = null; if (adding) { adding = "done"; turn(); } });
+  const DOTS = "M5 12h.01M12 12h.01M19 12h.01", SHARE = "M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2", PLUS = "M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM12 8v8M8 12h8", CHECK = "M5 12.5l5 5 9-11";
+  function addStep() {
+    const li = (d, b, small) => `<li><span class="ai">${ICO(d, d.includes("h.01") ? 4 : 2)}</span><span><b>${b}</b>${small ? `<small>${small}</small>` : ""}</span></li>`;
+    const last = '<img src="icon-180.png?v=2" alt="" width="44" height="44">', open = `<li>${last}<span><b>Open Gradatim+ from your Home Screen</b><small>Then sign in with Hevy there.</small></span></li>`;
+    const steps = adding === "done" ? open : PHONE === "ios"
+      ? li(DOTS, "Tap the three dots, then Share", `They're next to the address bar. If you can already see the Share button ${ICO(SHARE, 2)}, tap that instead.`) + li(PLUS, "Tap Add to Home Screen", "You may need to scroll down to find it.") + li(CHECK, "Tap Add", "If you see Open as Web App, leave it on.") + open
+      : install ? open : li("M12 5h.01M12 12h.01M12 19h.01", "Open your browser's menu", "In Chrome, it's the three dots at the top.") + li(PLUS, "Tap Add to Home screen", "If it asks, choose Install.") + open;
+    return `<div class="in addh"><div class="top"><span class="wm">${Intro.NAME}</span></div><header class="hd"><button type="button" class="back" id="add-back">Back</button><h1 tabindex="-1">${adding === "done" ? "Added" : "Save it to your Home Screen"}</h1><p class="why">${adding === "done" ? "Gradatim+ is on your phone now." : "It opens full screen, like any other app." + (PHONE === "ios" ? " Do this before you sign in, because your sign-in and setup don't carry over from the browser." : "")}</p></header>
+      <section class="glass">${install && adding !== "done" ? '<button type="button" class="big" id="add-now" style="margin-top:0">Add to Home Screen</button>' : ""}<ol class="adds">${steps}</ol></section>
+      ${PHONE === "ios" && adding !== "done" ? '<p class="foot">Can\'t see Add to Home Screen? Open this page in Safari and try again.</p>' : ""}
+      <button type="button" class="plain" id="add-skip">Carry on in the browser</button></div>`;
+  }
+
   /* ---------- sign in ---------- */
   const WHY = { declined: "You chose not to connect, so nothing was shared.", expired: "That sign-in took too long or started in another tab. Please try again.", failed: "Hevy didn't finish the sign-in. Please try again in a minute.", ended: "Your Hevy connection has ended, so your workouts were deleted from this browser." };
   const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
@@ -726,7 +748,7 @@
       <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
       <section class="glass"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
-      ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: '<a class="big" id="signin" href="/oauth/login">Sign in with Hevy</a>', retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
+      ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: offerAdd() ? '<button type="button" class="big" id="signin">Sign in with Hevy</button>' : '<a class="big" id="signin" href="/oauth/login">Sign in with Hevy</a>', retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
       <p class="ro">It only changes a routine when you tap to save or replace. It never changes your workouts.</p>
       <details><summary>What Gradatim+ reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
       <p class="note">Your workouts pass through Gradatim+'s server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
@@ -743,9 +765,9 @@
   function draw(keep) {
     const id = document.activeElement && document.activeElement.id, scr = [...view.querySelectorAll(".chips, [data-keep]")].map(c => c.scrollLeft), y = scrollY;
     /* on the sign-in page only the tile changes, so the figures don't start their animation again */
-    const tile = !who && $(".splash .glass");
+    const tile = !who && !adding && $(".splash .glass");
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
-    else view.innerHTML = !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
+    else view.innerHTML = !who ? (adding ? addStep() : splash()) : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
     unlit();
     const nav = $("nav"); nav.hidden = !who || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
     nav.classList.toggle("off", ["settings", "split"].includes(here()));
@@ -777,6 +799,10 @@
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
     if (b.id === "again") return void start();
+    if (b.id === "signin") { adding = true; return turn(); }
+    if (b.id === "add-back") { adding = false; return turn(); }
+    if (b.id === "add-now") { const p = install; install = null; p.prompt(); return void p.userChoice.finally(() => { if (adding) draw(true); }); }
+    if (b.id === "add-skip") { try { localStorage.setItem(SKIP, "1"); } catch (x) {} location.href = "/oauth/login"; return; }
     if (d.card) return bring(+d.card, e.detail === 0);
     if (b.id === "unpick") return bring(deal().first, true);
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }
