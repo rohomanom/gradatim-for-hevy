@@ -1,6 +1,6 @@
 /* node --test */
 const test = require("node:test"), assert = require("node:assert");
-const E = require("../public/js/engine.js"), Sample = require("../public/js/sample.js");
+const E = require("../public/js/engine.js"), Sample = require("./sample.js");
 const now = new Date(2026, 11, 22, 17, 0).getTime(), D = Sample(now), tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
 const days = E.suggestSplit(D.workouts, D.routines, tpl, now);
 const go = (feel = {}, pick) => { const rec = E.recovery(D.workouts, tpl, feel, now); return { rec, s: E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days, rec, pick, now }) }; };

@@ -10,10 +10,10 @@ Live app: https://primed.primed-app.workers.dev
 
 ## Try it
 
-1. Open the link. It starts on sample workouts, so you can look around without connecting.
-2. Tap **Use my Hevy workouts**, then **Continue to Hevy**, and approve access.
-3. The first read covers your newest 400 workouts. After that it only fetches changes.
-4. On **Today**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
+1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
+2. The first read covers your newest 400 workouts. After that it only fetches changes.
+3. On **Today**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
+4. To leave, open **My split** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
 
@@ -54,4 +54,4 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 
 Tests: `npm test`
 
-Built with help from Claude. The Archivo font is used under the SIL Open Font License.
+Built with help from Claude. The Sora and DM Sans fonts are used under the SIL Open Font License.

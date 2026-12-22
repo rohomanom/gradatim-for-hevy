@@ -2,25 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Primed training guide</title>
-<meta name="claude:search" content="A phone-sized gym companion that says what to train today, how long it will take and what weight to lift. It shows a red front and back body map shaded by muscle recovery, trims a routine to fit the time available, and tracks personal bests, streaks and a saved training split. Starts on invented sample workouts and can connect to a Hevy account.">
+<title>Primed for Hevy</title>
+<meta name="description" content="Sign in with Hevy to see what to train today, how long it will take and what to lift.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#d2301b">
+<meta name="theme-color" content="#13294f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<main id="view" aria-live="off"><div class="field"><div class="in"><div class="top"><span>Primed</span><span>Sample data</span></div><h1>Working out your day</h1></div></div></main>
-<nav aria-label="Main"><div>
+<main id="view"><noscript><div class="in splash"><p class="glass">Primed needs JavaScript to run.</p></div></noscript></main>
+<nav aria-label="Main" hidden>
 <a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M19 12h2M7 7v10M17 7v10M7 12h10"/></svg>Today</a>
 <a href="#muscles"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.500" r="2.500"/><path d="M5 9.500q7-3 14 0M12 9v6M9 21l1-6h4l1 6"/></svg>Muscles</a>
 <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Progress</a>
 <a href="#split"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>My split</a>
-</div></nav>
+</nav>
 <script src="js/engine.js"></script>
-<script src="js/sample.js"></script>
 <script src="js/hevy.js"></script>
 <script src="js/body.js"></script>
 <script src="js/app.js"></script>

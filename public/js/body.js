@@ -18,12 +18,12 @@ const Body = (() => {
       Calves: ["M114 286Q118 279 123 281Q126 306 122 330Q119 329 118 326Q112 306 114 286Z", "M126 281Q132 280 135 287Q139 306 132 326Q129 331 125.500 331Q129 306 126 281Z"]
     }
   };
-  /* rec: recovery per muscle; focus: muscles to pick out (none = all); tap: muscles become buttons */
-  function draw(side, rec, { focus = null, tap = false } = {}) {
+  /* rec: recovery per muscle; focus: muscles to pick out (none = all); tap: muscles become buttons; tier: colour class for a percentage */
+  function draw(side, rec, { focus = null, tap = false, tier = () => "" } = {}) {
     const S = SHAPE[side], both = p => `<path d="${p}"/><path d="${p}" transform="matrix(-1 0 0 1 200 0)"/>`;
     return `<svg class="body" viewBox="22 6 156 380" role="${tap ? "group" : "img"}" aria-label="${side === "front" ? "Front" : "Back"} of the body${focus ? "" : ", shaded by recovery"}">
       <g class="skin"><ellipse cx="100" cy="30" rx="16.500" ry="20.500"/>${both(HALF)}</g>
-      ${Object.keys(S).map(m => `<g class="mus${focus && !focus.includes(m) ? " dim" : focus ? " foc" : ""}" style="--p:${rec[m].pct}%"${tap ? ` data-muscle="${m}" tabindex="0" role="button" aria-label="${m}, ${rec[m].pct}% recovered"` : ""}>${S[m].map(both).join("")}</g>`).join("")}</svg>`;
+      ${Object.keys(S).map((m, i) => `<g class="mus ${tier(rec[m].pct)}${focus && !focus.includes(m) ? " dim" : focus ? " foc" : ""}" style="--n:${i}"${tap ? ` data-muscle="${m}" tabindex="0" role="button" aria-label="${m}, ${rec[m].pct}% recovered"` : ""}>${S[m].map(both).join("")}</g>`).join("")}</svg>`;
   }
   return { draw };
 })();

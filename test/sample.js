@@ -1,5 +1,4 @@
-/* Invented training history, in the shape the Hevy API returns. Dates are worked out from today, so it always looks current.
-   The live version replaces this file with calls to /v1/workouts, /v1/routines and /v1/exercise_templates. */
+/* Invented training history in the shape the Hevy API returns, used by the tests. Dates are worked out from today. */
 const Sample = (now = Date.now()) => {
   /* id, title, main muscle, helpers, start weight, gain per cycle, reps */
   const X = [
