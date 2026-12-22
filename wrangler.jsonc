@@ -8,5 +8,7 @@
   // The client ID is public. The secret, HEVY_CLIENT_SECRET, is set in Cloudflare and never goes in this repository.
   "vars": { "HEVY_CLIENT_ID": "5099db3a569211c9ad8530cf13c7dd10" },
   // Off, because request logs would hold sign-in codes.
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  // The test copy, a separate Worker called primed-test with its own secret. Deploying it with --env test never touches the live app.
+  "env": { "test": { "vars": { "HEVY_CLIENT_ID": "5099db3a569211c9ad8530cf13c7dd10", "TEST_COPY": "yes" } } }
 }

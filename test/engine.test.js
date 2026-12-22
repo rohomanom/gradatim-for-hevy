@@ -1,12 +1,11 @@
 /* node --test */
 const test = require("node:test"), assert = require("node:assert");
-const E = require("../public/js/engine.js"), Sample = require("./sample.js");
+const E = require("../public/js/engine.js"), Sample = require("./sample.js"), Split = require("../public/js/split.js");
 const now = new Date(2026, 11, 22, 17, 0).getTime(), D = Sample(now), tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
-const days = E.suggestSplit(D.workouts, D.routines, tpl, now);
+const days = D.routines.map(r => ({ id: r.id, name: r.title, routines: [r.id] }));
 const go = (feel = {}, pick) => { const rec = E.recovery(D.workouts, tpl, feel, now); return { rec, s: E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days, rec, pick, now }) }; };
 const say = (m, v, feel = {}) => ({ ...feel, [m]: E.answer(feel[m], v, E.recovery(D.workouts, tpl, feel, now)[m].estimate, now) });
 
-test("split is worked out from routines", () => assert.equal(days.length, 4));
 test("suggests the longest-left day that is ready", () => { const { s } = go(); assert.equal(s.kind, "go"); assert.equal(s.at.day.name, "Pull Day"); });
 test("yesterday's muscles are not ready", () => assert.ok(go().rec.Chest.pct < E.READY));
 test("a sore back moves the suggestion on", () => { const { s } = go(say("Back", "sore")); assert.notEqual(s.at.day.name, "Pull Day"); assert.match(s.why, /Pull Day is due first/); });

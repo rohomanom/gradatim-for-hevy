@@ -83,7 +83,7 @@ const Engine = (() => {
   }
 
   /* ---------- the split ---------- */
-  /* log = [{d: "2026-01-05", days: [{id, name, routine}]}], oldest first: each change is dated so past weeks keep the split they had */
+  /* log = [{d: "2026-01-05", days: [{id, name, routines: [routine ids]}]}], oldest first: each change is dated so past weeks keep the split they had */
   function splitAt(log, date) {
     let r = log[0] ? log[0].days : [];
     log.forEach(e => { if (e.d <= date) r = e.days; });
@@ -98,32 +98,36 @@ const Engine = (() => {
     MUSCLES.forEach(m => { const p = a[m] || 0, q = b[m] || 0; dot += p * q; x += p * p; y += q * q; });
     return x && y ? dot / Math.sqrt(x * y) : 0;
   };
+  /* the routines linked to a split day that still exist in Hevy */
+  const linked = (d, routines) => d.routines.map(id => routines.find(r => r.id === id)).filter(Boolean);
   /* which split day a workout was: by routine, then by name, then by the muscles it trained */
   function dayOf(w, days, routines, tpl) {
-    const t = String(w.title || "").trim().toLowerCase(), r = d => routines.find(x => x.id === d.routine);
-    let hit = days.find(d => w.routine_id && d.routine === w.routine_id) ||
-      days.find(d => t && (d.name.trim().toLowerCase() === t || (r(d) && r(d).title.trim().toLowerCase() === t)));
+    const t = String(w.title || "").trim().toLowerCase(), same = s => s.trim().toLowerCase() === t;
+    const hit = days.find(d => w.routine_id && d.routines.includes(w.routine_id)) ||
+      days.find(d => t && linked(d, routines).some(r => same(r.title))) || days.find(d => t && same(d.name));
     if (hit) return hit;
     const vec = load(w.exercises, tpl);
-    const best = days.filter(r).map(d => [d, cosine(vec, load(r(d).exercises, tpl))]).sort((a, b) => b[1] - a[1])[0];
+    const best = days.map(d => [d, Math.max(0, ...linked(d, routines).map(r => cosine(vec, load(r.exercises, tpl))))]).sort((a, b) => b[1] - a[1])[0];
     return best && best[1] >= 0.85 ? best[0] : null;
   }
-  /* a first split, from routines used in the last 60 days, or all of them if there are none */
-  function suggestSplit(workouts, routines, tpl, now = Date.now()) {
-    const all = routines.map(r => ({ id: r.id, name: r.title, routine: r.id }));
-    const used = new Set();
+  /* routines done in the last 60 days, or all of them if there are none */
+  function inUse(workouts, routines, tpl, now = Date.now()) {
+    const all = routines.map(r => ({ id: r.id, name: r.title, routines: [r.id] })), used = new Set();
     workouts.filter(w => now - new Date(w.start_time) < 60 * 864e5).forEach(w => { const d = dayOf(w, all, routines, tpl); if (d) used.add(d.id); });
-    return (used.size ? all.filter(d => used.has(d.id)) : all).slice(0, 8);
+    return used.size ? routines.filter(r => used.has(r.id)) : routines;
   }
 
   /* What to train: the day left longest whose main muscles are all ready. */
   function suggest({ workouts, routines, tpl, days, rec, pick, now = Date.now() }) {
     const ws = newestFirst(workouts), today = ymd(now);
-    const list = days.filter(d => routines.some(r => r.id === d.routine)).map(d => {
-      const vec = load(routines.find(r => r.id === d.routine).exercises, tpl), main = mainMuscles(vec);
+    const list = days.filter(d => linked(d, routines).length).map(d => {
+      /* with several routines linked, it's the turn of the one left longest */
+      const turn = r => { const w = ws.find(w => w.routine_id === r.id || (!w.routine_id && String(w.title).trim().toLowerCase() === r.title.trim().toLowerCase())); return w ? +new Date(w.start_time) : 0; };
+      const routine = linked(d, routines).map(r => [r, turn(r)]).sort((a, b) => a[1] - b[1])[0][0];
+      const main = mainMuscles(load(routine.exercises, tpl));
       const last = ws.find(w => dayOf(w, days, routines, tpl) === d);
       return {
-        day: d, main, last: last ? last.start_time : null, ago: last ? daysAgo(last.start_time, now) : null,
+        day: d, routine, main, last: last ? last.start_time : null, ago: last ? daysAgo(last.start_time, now) : null,
         low: main.filter(m => rec[m].pct < READY).sort((a, b) => rec[a].pct - rec[b].pct),
         score: Math.min(100, ...main.map(m => rec[m].pct))
       };
@@ -260,6 +264,6 @@ const Engine = (() => {
     const r = v / bw, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0;
     return { name: LEVELS[i], i, next: i < 4 ? Math.ceil(t[i] * bw) : null, pct: i > 3 ? 100 : Math.round((i + (r - lo) / (t[i] - lo)) * 25) };
   }
-  return { MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, dayOf, suggestSplit, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, level };
+  return { MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, level };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

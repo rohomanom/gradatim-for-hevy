@@ -15,7 +15,9 @@
   const ago = t => { const n = E.daysAgo(t, Date.now()); return n === 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; };
 
   /* ---------- saved choices ---------- */
-  const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => e && /^\d{4}-\d\d-\d\d$/.test(e.d) && Array.isArray(e.days)).map(e => ({ d: e.d, days: e.days.filter(d => d && d.id).slice(0, 8).map(d => ({ id: String(d.id).slice(0, 40), name: String(d.name || "").slice(0, 30), routine: String(d.routine || "").slice(0, 60) })) })).sort((a, b) => a.d < b.d ? -1 : 1);
+  const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => e && /^\d{4}-\d\d-\d\d$/.test(e.d) && Array.isArray(e.days)).map(e => ({ d: e.d, days: Split.clean(e.days) })).sort((a, b) => a.d < b.d ? -1 : 1);
+  /* a half-finished setup, kept so closing the page doesn't lose it */
+  const cleanDraft = q => q && Array.isArray(q.days) ? { step: q.step === 2 ? 2 : 1, days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
   let S;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   /* switch to a set of workouts, with the choices saved for that person */
@@ -23,10 +25,9 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], feel: {}, minutes: 0, pick: null, bw: null, unit: null };
-    try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split) }; } catch (e) {}
+    S = { split: [], set: false, draft: null, feel: {}, minutes: 0, pick: null, bw: null, unit: null };
+    try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; } catch (e) {}
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
-    if (!S.split.length) { const l = E.suggestSplit(D.workouts, D.routines, tpl); if (l.length) S.split = [{ d: "2000-01-01", days: l }]; }
   }
 
   const days = () => E.splitAt(S.split, E.ymd(Date.now()));
@@ -35,8 +36,9 @@
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick, now }) };
   }
   const top = () => `<div class="top"><span>Primed</span><span id="who">${esc(busy || who.name || "Signed in")}</span></div>${trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : ""}`;
-  const page = (title, why, tiles) => `<div class="in">${top()}<header class="hd"><h1>${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
+  const page = (title, why, tiles) => `<div class="in">${top()}<header class="hd"><h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
+  const mark = d => `<span class="ti" style="--c:${d.color}"><svg viewBox="0 0 24 24" aria-hidden="true">${Split.ICONS[d.icon][1]}</svg></span>`;
   const KEYS = '<p class="key"><span><i style="--c:var(--good)"></i>Ready</span><span><i style="--c:var(--mid)"></i>Nearly there</span><span><i style="--c:#ff7a86"></i>Needs rest</span></p>';
   const pressed = b => `aria-pressed="${!!b}"`;
   const feelSeg = (m, r) => `<div class="seg" role="group" aria-label="How does your ${m.toLowerCase()} feel?">${["fresh", "okay", "sore"].map(v => `<button type="button" id="f-${m}-${v}" data-feel="${m}" data-v="${v}" ${pressed(r.said === v)}>${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div>`;
@@ -45,9 +47,9 @@
   function today() {
     const s = state();
     if (s.kind === "none") return D.routines.length
-      ? page("Set up your split", "Add at least one day with a routine and your first suggestion appears here.", '<a class="big" href="#split">Go to my split</a>')
+      ? page("Link a routine", "Link at least one Hevy routine to a workout and your first suggestion appears here.", '<a class="big" href="#split">Go to my split</a>')
       : page("Nothing to go on yet", "Save a routine in Hevy, or log the same workout twice, then come back. Primed reads those to suggest what to train.", '<button type="button" class="big" id="sync">Check again</button>');
-    const { at, rec } = s, routine = D.routines.find(r => r.id === at.day.routine), perSet = E.pace(D.workouts), f = E.fit(routine, S.minutes, perSet);
+    const { at, rec } = s, routine = at.routine, perSet = E.pace(D.workouts), f = E.fit(routine, S.minutes, perSet);
     const title = s.kind === "rest" ? "Rest or go light" : at.day.name;
     const rows = f.keep.map(q => {
       const t = E.target(q.e, D.workouts, tpl, rec, S.unit === "lb"), w = t.timed ? ["", "As before"] : t.go > 0 ? ["u", t.help ? "Less help" : t.weight ? "Go up" : "More reps"] : t.go < 0 ? ["d", "Ease off"] : ["", t.first ? "First time" : "Same weight"];
@@ -55,13 +57,13 @@
         <small style="grid-column:1/-1"><span class="go ${w[0]}">${w[1]}.</span> ${esc(t.why)}.${q.sets < q.was ? ` Cut from ${q.was} sets.` : ""}</small></li>`;
     }).join("");
     return page(esc(title), s.kind === "done" ? "You've trained today. This is next: " + esc(s.why[0].toLowerCase() + s.why.slice(1)) : esc(s.why), `
-      <div class="chips" style="margin-top:0" role="group" aria-label="Choose a day">${s.list.map(x => `<button type="button" class="chip" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${esc(x.day.name)}</button>`).join("")}</div>
+      <div class="chips" style="margin-top:0" role="group" aria-label="Choose a workout">${s.list.map(x => `<button type="button" class="chip" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}${esc(x.day.name)}</button>`).join("")}</div>
       <section class="glass"><div class="bodies">${Body.draw("front", rec, { focus: at.main, tier })}${Body.draw("back", rec, { focus: at.main, tier })}</div>${KEYS}</section>
       <section class="glass"><h2>How do they feel?</h2><small>Your answer updates today's plan and teaches Primed how fast you recover.</small>
         ${!at.main.length ? '<p class="note">This session has no muscles to track.</p>' : ""}${at.main.map(m => `<div class="feel"><div><b>${m}</b><small>${rec[m].pct}% recovered</small></div>${feelSeg(m, rec[m])}</div>`).join("")}</section>
       <section class="glass"><h2>How long have you got?</h2><small>About ${f.full} minutes in full, going by how long you usually take.</small>
         <div class="chips" role="group" aria-label="Time available">${[0, 30, 40, 50, 60].map(m => `<button type="button" class="chip" id="t-${m}" data-min="${m}" ${pressed(S.minutes === m)}>${m ? m + " min" : "Full session"}</button>`).join("")}</div></section>
-      <section class="glass"><h2>What to lift, about ${f.minutes} min</h2><ul>${rows}</ul>
+      <section class="glass"><h2>What to lift, about ${f.minutes} min</h2><small>From your Hevy routine ${esc(routine.title)}</small><ul>${rows}</ul>
         ${f.dropped.length ? `<p class="cut"><b>Left out to save time:</b> ${esc(E.join(f.dropped.map(q => q.e.title)))}.</p>` : ""}${f.over ? '<p class="cut">This is as short as the routine goes without dropping a main lift.</p>' : ""}
         <p class="note">Weights are a guide from your recent sessions. Go lighter if a warm-up feels wrong, and rest anything that hurts.</p></section>`);
   }
@@ -104,13 +106,52 @@
   }
 
   /* ---------- split ---------- */
-  let msg = "";
+  let msg = "", picking = null, ed = null;
+  /* setup works on a draft; My split changes the real thing */
+  const editing = () => S.draft ? S.draft.days : days();
+  const setEditing = l => { if (S.draft) { S.draft.days = l; save(); } else setDays(l); };
+  const used = r => D.workouts.filter(w => w.routine_id === r.id || (!w.routine_id && w.title.trim().toLowerCase() === r.title.trim().toLowerCase())).length;
+  /* one tile per workout, with the Hevy routines linked to it */
+  function cards() {
+    const L = editing(), all = D.routines.map(r => ({ r, n: used(r), own: L.find(d => d.routines.includes(r.id)) }));
+    const free = all.filter(x => !x.own).map(x => x.r.title);
+    return L.map((d, i) => {
+      const mine = E.linked(d, D.routines), on = picking === d.id;
+      const order = on ? [...all].sort((a, b) => (Split.guess(b.r, tpl) === d.id) - (Split.guess(a.r, tpl) === d.id) || b.n - a.n) : [];
+      return `<section class="glass wo" id="w-${i}"><div class="woh">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="mini" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">Edit</button></div>
+      ${mine.length ? `<ul class="lk">${mine.map(r => `<li>${esc(r.title)}<small>${plural(r.exercises.length, "exercise")}</small></li>`).join("")}</ul>` : D.routines.length ? '<p class="note">No routine linked, so Primed won\'t suggest this one yet.</p>' : ""}
+      ${D.routines.length ? `<button type="button" class="big alt" id="p-${i}" data-pick="${i}" aria-expanded="${on}">${on ? "Done" : mine.length ? "Change routines" : "Link a routine"}</button>` : ""}
+      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}</section>`;
+    }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
+  }
+
+  /* ---------- setup: 1. pick workouts, 2. link routines ---------- */
+  function setup() {
+    if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false };
+    const q = S.draft, n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
+    if (q.step === 1) {
+      const own = [...q.days, ...q.off].filter(d => !Split.READY_MADE.some(p => p.id === d.id)).sort((a, b) => a.id < b.id ? -1 : 1);
+      const tiles = [...Split.READY_MADE.map(p => q.days.find(d => d.id === p.id) || q.off.find(d => d.id === p.id) || p), ...own];
+      return page("What's in your split?", `Pick the workouts you rotate through.${n && !q.again ? " The ones that match your Hevy routines are already ticked." : ""}`, `<p class="step">Step 1 of 2</p>
+        <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}</span></button>`; }).join("")}
+        <button type="button" class="pk new" id="new"${n >= Split.MAX ? " disabled" : ""}><span class="ti" style="--c:#fff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Make your own</span></button></div>
+        <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
+        ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${extra}`);
+    }
+    const ready = q.days.some(d => E.linked(d, D.routines).length);
+    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Primed uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 2</p>${cards()}
+      ${ready || !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
+  }
+  /* make or change a workout: name, icon and colour */
+  function editor() {
+    return page(ed.i == null ? "Make your own workout" : "Edit workout", "", `<section class="glass"><div class="woh" id="look">${mark(ed)}<label class="f" style="flex:1">Name<input id="ed-name" maxlength="30" autocomplete="off" placeholder="e.g. Push A" value="${esc(ed.name)}"></label></div>${msg ? `<p class="alert" role="alert" style="margin-top:12px">${esc(msg)}</p>` : ""}</section>
+      <section class="glass"><h2>Colour</h2><div class="sw" role="group" aria-label="Colour">${Object.entries({ ...Split.COLORS, ...(Split.COLORS[ed.color] ? {} : { [ed.color]: "Current" }) }).map(([c, n]) => `<button type="button" id="c-${c.slice(1)}" data-color="${c}" style="--c:${c}" aria-label="${n}" ${pressed(ed.color === c)}></button>`).join("")}</div></section>
+      <section class="glass"><h2>Icon</h2><div class="ics" role="group" aria-label="Icon">${Object.entries(Split.ICONS).map(([k, [n]]) => `<button type="button" id="i-${k}" data-icon="${k}" aria-label="${n}" ${pressed(ed.icon === k)}>${mark({ icon: k, color: ed.color })}</button>`).join("")}</div></section>
+      <button type="button" class="big" id="ed-save">${ed.i == null ? "Add to my split" : "Save"}</button><button type="button" class="big alt" id="ed-stop">Cancel</button>${ed.i != null && editing().length > 1 ? `<button type="button" class="plain" id="ed-del">Remove ${esc(editing()[ed.i].name)} from my split</button>` : ""}`);
+  }
   function split() {
-    const L = days();
-    return page("My split", "The days you rotate through. Link each one to a Hevy routine and Primed works out which is due.", `
-      <section class="glass"><h2>${plural(L.length, "day")}</h2><small>Call them anything. Changes save as you go, and past weeks keep the split they had.</small>
-      ${L.map((d, i) => `<div class="day"><label class="f">Name<input id="n-${esc(d.id)}" data-name="${i}" maxlength="30" value="${esc(d.name)}"></label><label class="f">Routine<select id="s-${esc(d.id)}" data-routine="${i}"><option value="">Choose one</option>${D.routines.map(r => `<option value="${esc(r.id)}"${r.id === d.routine ? " selected" : ""}>${esc(r.title)}</option>`).join("")}</select></label><button type="button" data-del="${i}" aria-label="Remove ${esc(d.name)}">×</button></div>`).join("")}
-      ${L.length < 8 ? '<button type="button" class="big alt" id="add">Add a day</button>' : ""}<button type="button" class="big alt" id="reset">Suggest a split from my routines</button></section>
+    return page("My split", "The workouts you rotate through, and the Hevy routines behind them.", `${cards()}
+      <button type="button" class="big alt" style="margin-top:0" id="redo">Add or remove workouts</button>
       <section class="glass"><h2>Move it to another device</h2><small>Copy your split here, then paste it in on the other device.</small>
       <label class="f" style="margin-top:12px">Split backup<textarea id="backup" rows="3" spellcheck="false">${esc(JSON.stringify(S.split))}</textarea></label>
       <div class="row"><button type="button" class="big alt" id="copy">Copy</button><button type="button" class="big alt" id="restore">Restore</button></div><p class="note" role="status">${esc(msg)}</p></section>
@@ -141,13 +182,16 @@
 
   /* ---------- drawing and events ---------- */
   const VIEWS = { today, muscles, progress, split }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "today"; };
+  const inSetup = () => !S.set || !!S.draft;
+  /* a new step: start at the top, and tell screen readers where they are */
+  const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
   function draw(keep) {
     const id = document.activeElement && document.activeElement.id, scr = [...view.querySelectorAll(".chips")].map(c => c.scrollLeft), y = scrollY;
     /* on the sign-in page only the tile changes, so the figures don't start their animation again */
     const tile = !who && $(".splash .glass");
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
-    else view.innerHTML = !who ? splash() : !D.synced ? waiting() : VIEWS[here()]();
-    const nav = $("nav"); nav.hidden = !who;
+    else view.innerHTML = !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
+    const nav = $("nav"); nav.hidden = !who || (!!D.synced && (inSetup() || !!ed));
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== here()) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
     if (!keep) return scrollTo(0, 0);
     view.querySelectorAll(".chips").forEach((c, i) => c.scrollLeft = scr[i] || 0);
@@ -155,7 +199,7 @@
     const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true });
   }
   const setDays = l => { S.split = E.changeSplit(S.split, l); save(); };
-  addEventListener("hashchange", () => { msg = ""; draw(); });
+  addEventListener("hashchange", () => { msg = ""; ed = picking = null; draw(); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -171,21 +215,54 @@
     else if (d.unit) S.unit = d.unit;
     else if (b.id === "sync" || b.id === "retry") return void refresh(true);
     else if (b.id === "leave") return void leave();
-    else if (d.del) { const l = days().map(x => ({ ...x })); l.splice(+d.del, 1); setDays(l); }
-    else if (b.id === "add") setDays([...days(), { id: "d" + Date.now().toString(36), name: "Day " + (days().length + 1), routine: "" }]);
-    else if (b.id === "reset") setDays(E.suggestSplit(D.workouts, D.routines, tpl));
+    else if (d.toggle) toggle(d.toggle);
+    else if (d.pick) { const id = editing()[+d.pick].id; picking = picking === id ? null : id; }
+    else if (d.edit) { ed = { ...editing()[+d.edit], i: +d.edit }; return turn(); }
+    else if (b.id === "new") { ed = { i: null, name: "", icon: "db", color: "#7cc4ff" }; return turn(); }
+    else if (d.icon) ed.icon = d.icon;
+    else if (d.color) ed.color = d.color;
+    else if (b.id === "ed-stop") { ed = null; return turn(); }
+    else if (b.id === "ed-save") return saveEd();
+    else if (b.id === "ed-del") { const l = [...editing()], [gone] = l.splice(ed.i, 1); if (S.draft) S.draft.off.push(gone); setEditing(l); ed = null; return turn(); }
+    else if (b.id === "next" || b.id === "prev") { S.draft.step = b.id === "next" ? 2 : 1; save(); return turn(); }
+    else if (b.id === "redo") { S.draft = { step: 1, days: days(), off: [], again: true }; save(); return turn(); }
+    else if (b.id === "stop") { S.draft = null; save(); return turn(); }
+    else if (b.id === "finish") {
+      const again = S.draft.again; S.split = again ? E.changeSplit(S.split, S.draft.days) : [{ d: "2000-01-01", days: S.draft.days }];
+      S.set = true; S.draft = null; save(); history.replaceState(null, "", again ? "#split" : "#today"); return turn();
+    }
     else if (b.id === "copy") { const done = t => { msg = t; draw(true); }; navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(S.split)).then(() => done("Copied."), () => done("Couldn't copy. Select the text and copy it yourself.")) : done("Couldn't copy. Select the text and copy it yourself."); return; }
     else if (b.id === "restore") { let l = []; try { l = cleanLog(JSON.parse($("#backup").value)); } catch (x) {} if (l.length) { S.split = l; msg = "Split restored."; } else msg = "That isn't a split backup. Paste the whole text you copied."; }
     else return;
     save(); draw(true);
   });
+  /* tick or untick a workout in setup; unticked ones are remembered, so ticking again brings their links back */
+  function toggle(id) {
+    const q = S.draft, on = q.days.find(d => d.id === id);
+    if (on) { q.days = q.days.filter(d => d !== on); q.off.push(on); return; }
+    if (q.days.length >= Split.MAX) return;
+    const taken = new Set(q.days.flatMap(d => d.routines)), was = q.off.find(d => d.id === id), d = was || Split.make(Split.READY_MADE.find(p => p.id === id));
+    q.off = q.off.filter(x => x !== was);
+    /* a new tick links the matching routines still in use, or any that match if none are */
+    const match = l => l.filter(r => Split.guess(r, tpl) === id && !taken.has(r.id)).map(r => r.id), now = match(E.inUse(D.workouts, D.routines, tpl));
+    const links = was ? was.routines : now.length ? now : match(D.routines);
+    q.days = [...q.days, { ...d, routines: links.filter(r => !taken.has(r)) }];
+  }
+  function saveEd() {
+    const name = ed.name.trim(), L = editing(), k = name.toLowerCase();
+    msg = !name ? "Give it a name first." : L.some((d, i) => i !== ed.i && d.name.trim().toLowerCase() === k) ? "You already have a workout with that name." : "";
+    if (msg) { draw(true); return $("#ed-name").focus(); }
+    const look = { name, icon: ed.icon, color: ed.color };
+    setEditing(ed.i == null ? [...L, { id: "c" + Date.now().toString(36), ...look, routines: [] }] : L.map((d, i) => i === ed.i ? { ...d, ...look } : d));
+    ed = null; turn();
+  }
+  view.addEventListener("input", e => { if (e.target.id === "ed-name" && ed) ed.name = e.target.value; });
   /* the estimate as it stood before today's answer, so changing your mind doesn't count twice */
   const unanswered = m => { const f = { ...S.feel }, a = f[m]; if (a && a.d === E.ymd(Date.now())) f[m] = { f: a.b, b: a.b, d: null, v: null }; return f; };
   view.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.muscle) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
   view.addEventListener("change", e => {
-    const d = e.target.dataset, l = days().map(x => ({ ...x }));
-    if (d.name) { l[+d.name].name = e.target.value.trim() || "Day " + (+d.name + 1); setDays(l); $("#backup").value = JSON.stringify(S.split); }
-    else if (d.routine) { l[+d.routine].routine = e.target.value; setDays(l); $("#backup").value = JSON.stringify(S.split); }
+    const d = e.target.dataset;
+    if (d.link) { setEditing(Split.link(editing(), editing()[+d.to].id, d.link)); draw(true); }
     else if (e.target.id === "bw") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S.bw = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
   });
   view.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.lift; if (k) openLift = e.target.open ? k : openLift === k ? null : openLift; }, true);
@@ -194,7 +271,7 @@
   const mine = () => BASE + ":" + who.user;
   /* back to the sign-in page, leaving nothing of theirs behind */
   function forget() {
-    who = null; D = null; busy = trouble = ""; gate = "ready";
+    who = null; D = null; ed = picking = null; busy = trouble = ""; gate = "ready";
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     return Hevy.wipe();
   }

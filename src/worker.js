@@ -82,7 +82,11 @@ export default {
     try {
       if (p.startsWith("/api/") && from && from !== "same-origin") return json({ error: "origin" }, 403);
       if (p === "/api/logout" && request.method === "POST") return json({ ok: true }, 200, [set(COOKIE, "", 0)]);
-      if (p === "/api/session" && request.method === "POST") return await session(env, ck);
+      if (p === "/api/session" && request.method === "POST") {
+        const r = await session(env, ck);
+        if (env.TEST_COPY) r.headers.set("x-test-copy", "1"); /* lets the page label itself, so it's never mistaken for the live app */
+        return r;
+      }
       if (request.method !== "GET") return json({ error: "method" }, 405);
       if (p === "/oauth/login") return await login(url, env);
       if (p === "/oauth/callback") return await callback(url, env, ck);

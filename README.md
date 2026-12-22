@@ -12,8 +12,9 @@ Live app: https://primed.primed-app.workers.dev
 
 1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
-3. On **Today**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
-4. To leave, open **My split** and tap **Sign out and delete my data**.
+3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
+4. On **Today**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
+5. To leave, open **My split** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
 
@@ -24,7 +25,7 @@ No saved routines? Workouts you repeat under the same name are used instead.
 - **How long have you got?** Trims the session to fit, based on your own pace, keeping the main lifts
 - **Muscles:** a body map of recovery, and your balance of sets
 - **Progress:** streak, calendar, personal bests, lift charts and rough strength levels
-- **My split:** up to eight days, any names, each linked to a routine
+- **My split:** up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Primed suggests the one left longest.
 
 ## How the estimates work
 
@@ -51,6 +52,8 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 2. Put your client ID in `wrangler.jsonc`, and your contact address in `public/privacy.html`.
 3. `npm install`, then `npx wrangler deploy`
 4. `npx wrangler secret put HEVY_CLIENT_SECRET`
+
+A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `primed-test`, which needs its own redirect URI in Hevy and its own copy of the secret.
 
 Tests: `npm test`
 

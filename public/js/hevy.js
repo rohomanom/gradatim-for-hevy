@@ -12,7 +12,7 @@ const Hevy = (() => {
   /* one at a time, across tabs too: a refresh token can only be used once */
   let asking = null;
   function session() {
-    const ask = async () => { const r = await fetch("/api/session", { method: "POST" }); if (!/json/.test(r.headers.get("content-type") || "")) throw new Fail("no-server"); const o = await r.json(); if (!r.ok) throw new Fail(o.error || "hevy"); return o; };
+    const ask = async () => { const r = await fetch("/api/session", { method: "POST" }); if (!/json/.test(r.headers.get("content-type") || "")) throw new Fail("no-server"); if (r.headers.get("x-test-copy")) document.documentElement.dataset.test = ""; const o = await r.json(); if (!r.ok) throw new Fail(o.error || "hevy"); return o; };
     return asking || (asking = (navigator.locks ? navigator.locks.request("primed-session", ask) : ask()).finally(() => asking = null));
   }
   async function get(path, again = true) {

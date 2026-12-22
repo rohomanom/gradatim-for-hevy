@@ -37,3 +37,4 @@ test("reads are limited to the listed paths, methods and pages", async () => {
   global.fetch = async () => new Response("", { status: 429 }); assert.equal((await run("/api/workouts", { headers: ck })).status, 429);
 });
 test("says so when the secret is missing", async () => { const { run } = await setup(); assert.equal((await (await run("/api/session", { method: "POST" }, { ...env, HEVY_CLIENT_SECRET: "" })).json()).setup, true); });
+test("only the test copy labels itself", async () => { const { run } = await setup(), ask = e => run("/api/session", { method: "POST" }, e); assert.equal((await ask(env)).headers.get("x-test-copy"), null); assert.equal((await ask({ ...env, TEST_COPY: "yes" })).headers.get("x-test-copy"), "1"); });
