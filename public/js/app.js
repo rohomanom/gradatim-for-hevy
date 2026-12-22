@@ -130,7 +130,7 @@
     const tiles = X.map(({ k, was, e, swapped }, i) => {
       const t = E.target(e, D.workouts, tpl, rec, lb), v = t.first ? ["none", "New"] : VERDICT[t.go], sets = Math.max(1, e.sets.filter(q => q.type !== "warmup").length), open = swapping === k;
       const big = t.timed ? "Match last time" : t.first ? "Start light" : t.weight ? wt(t.weight) + (t.help ? " help" : "") : "Bodyweight";
-      return `<section class="glass ex"><div class="exh"><h2>${esc(e.title)}</h2><span class="wav ${v[0]}">${v[1]}</span></div>
+      return `<section class="glass ex"><div class="exh"><h3>${esc(e.title)}</h3><span class="wav ${v[0]}">${v[1]}</span></div>
         <div class="wan">${big}<small>${t.timed || t.first ? plural(sets, "set") : sets + " × " + plural(t.reps, "rep")}</small></div>
         ${t.last ? `<p class="small">${lastTime(t)}</p>` : ""}<p class="small"><b>${esc(t.why.replace(/\.$/, ""))}.</b></p>
         ${swapped ? `<p class="small">Swapped in for ${esc(was.title)}. <button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo</button></p>` : ""}
@@ -139,9 +139,31 @@
     return page(title, esc(next ? "You've trained today. " + at.day.name + " is next. " + s.why : s.why), `
       <section class="glass"><div class="lwr" style="margin:0">${mark(at.day)}<div class="val">${next || s.kind === "rest" ? esc(at.day.name) + "<small>" + plural(X.length, "exercise") + ", " : plural(X.length, "exercise") + "<small>"}about ${Math.round(n * E.pace(D.workouts))} min</small></div><span class="pill ${pill[0]}">${pill[1]}</span></div>
         ${s.list.length > 1 ? `<h3 class="label" id="chg">Change workout</h3><div class="wad" data-keep role="group" aria-labelledby="chg">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>` : ""}</section>
-      ${tiles}
+      <div class="exs" style="--c:${esc(at.day.color)}"><h2 class="label">${esc(at.day.name)} exercises</h2>${tiles}</div>
       <p class="foot">From your Hevy routine ${esc(at.routine.title)}. ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels. Picks and swaps last for today and don't change anything in Hevy.</p>`);
   }
+  /* The workout strip goes round for ever when it's too wide to fit. The strip is made LOOPS turns long and its buttons are moved along to
+     wherever it has been scrolled, because changing scrollLeft mid-swipe would stop the swipe dead on iPhones. Copies fill the turn out to
+     three screens, so fast swipes don't outrun it; screen readers and the keyboard only get the originals. */
+  const LOOPS = 60;
+  let turnW = 0;
+  function loop() {
+    const s = $(".wad"); turnW = 0; if (!s) return;
+    s.querySelectorAll("[aria-hidden=true].wat, .wae").forEach(x => x.remove());
+    const own = [...s.children]; own.forEach(b => b.style.transform = "");
+    if (s.scrollWidth <= s.clientWidth) return;
+    const set = (own[1].offsetLeft - own[0].offsetLeft) * own.length, n = Math.ceil(3 * s.clientWidth / set);
+    for (let i = 1; i < n; i++) own.forEach(b => { const c = b.cloneNode(true); c.removeAttribute("id"); c.setAttribute("aria-hidden", "true"); c.tabIndex = -1; s.append(c); });
+    turnW = set * n;
+    const end = document.createElement("i"); end.className = "wae"; end.style.left = turnW * LOOPS + "px"; s.append(end);
+  }
+  function spin() {
+    const s = $(".wad"); if (!s || !turnW) return;
+    const mid = s.scrollLeft + s.clientWidth / 2;
+    s.querySelectorAll(".wat").forEach(b => { const x = Math.round((mid - b.offsetLeft - b.offsetWidth / 2) / turnW) * turnW + "px"; if (b.dataset.x !== x) { b.dataset.x = x; b.style.transform = `translateX(${x})`; } });
+  }
+  /* back to the middle turn, which looks the same */
+  const recentre = () => { const s = $(".wad"); if (s && turnW) { s.scrollLeft = s.scrollLeft % turnW + turnW * LOOPS / 2; spin(); } };
   /* close matches first, then everything else for the same muscle */
   function swapList(k, was, e, ids, i) {
     const all = E.swaps(was, D.workouts, tpl, ids), best = all.slice(0, 5), rest = all.slice(5).sort((a, b) => a.title < b.title ? -1 : 1);
@@ -436,15 +458,17 @@
     nav.classList.toggle("off", ["settings", "split"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
+    loop();
     const strip = $("#wkd"), picked = $(".wad [aria-pressed=true]");
     if (!keep) {
       scrollTo(0, 0);
       if (strip) { strip.scrollLeft = strip.scrollWidth; weekLabel(); }
-      if (picked) picked.parentNode.scrollLeft = picked.offsetLeft - picked.parentNode.offsetLeft - (picked.parentNode.clientWidth - picked.offsetWidth) / 2;
+      if (picked) picked.parentNode.scrollLeft = picked.offsetLeft - picked.parentNode.offsetLeft - (picked.parentNode.clientWidth - picked.offsetWidth) / 2 + turnW * LOOPS / 2;
+      spin();
       return void (here() === "workouts" && setTimeout(levelUps, 60));
     }
     view.querySelectorAll(".chips, [data-keep]").forEach((c, i) => c.scrollLeft = scr[i] || 0);
-    weekLabel(); scrollTo(0, y);
+    recentre(); weekLabel(); scrollTo(0, y);
     const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true });
   }
   const setDays = l => { S.split = E.changeSplit(S.split, l); save(); };
@@ -524,7 +548,9 @@
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
   view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "rest") openRest = e.target.open; }, true);
-  view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); }, { capture: true, passive: true });
+  view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
+  let wide = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); });
   /* touch or point at a chart to read the nearest value */
   const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; document.body.append(tip);
   let lit = null;

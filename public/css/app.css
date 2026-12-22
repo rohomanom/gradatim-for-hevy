@@ -152,12 +152,18 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 /* today */
 .val small{font-weight:400}.lwr .val small{display:block;margin:3px 0 0;line-height:1.35}
-.wad{display:flex;gap:8px;overflow-x:auto;margin:6px -16px -6px;padding:6px 16px;scrollbar-width:none}.wad::-webkit-scrollbar{display:none}
+.wad{position:relative;display:flex;gap:8px;overflow-x:auto;margin:6px -16px -6px;padding:6px 16px;scrollbar-width:none}.wad::-webkit-scrollbar{display:none}
+.wae{position:absolute;top:0;width:1px;height:1px}
 .wat{position:relative;overflow:hidden;flex:0 0 100px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;border-radius:18px;border:1px solid var(--edge);background:rgba(255,255,255,.1);font-weight:500;font-size:14px;line-height:1.2;text-align:center;overflow-wrap:anywhere}.wat small{margin-top:auto;font-size:12px}
 .wat[aria-pressed=true]{background:rgba(255,255,255,.24);box-shadow:inset 0 0 0 1.5px #fff;border-color:#fff}
 .wat.rec{background:linear-gradient(160deg,rgba(255,224,140,.32),rgba(255,255,255,.08) 55%,rgba(255,190,60,.24));border-color:#ffd35c}
 @media (prefers-reduced-motion:no-preference){.wat.rec::after{content:"";position:absolute;top:0;bottom:0;left:-80%;width:55%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.4),transparent);animation:wash 3.4s ease-in-out infinite;pointer-events:none}}@keyframes wash{0%{left:-80%}60%,100%{left:140%}}
-.exh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.exh h2{font-size:16px;overflow-wrap:anywhere}
+.exh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.exh h2,.exh h3{font:600 16px/1.25 var(--display);overflow-wrap:anywhere}
+/* the exercises are a numbered list of darker tiles edged in the workout's colour, so they don't look like the bright tile that picks the workout */
+.exs{display:flex;flex-direction:column;gap:10px;margin-top:10px;counter-reset:ex}.exs>.label{padding:0 4px}
+.exs .ex{counter-increment:ex;position:relative;overflow:hidden;padding:16px 16px 16px 20px;border-radius:16px;border-color:var(--hair);background:color-mix(in srgb,var(--night) 62%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.exs .ex::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+.exs .exh{justify-content:flex-start}.exs .exh::before{content:counter(ex);flex:none;display:grid;place-items:center;width:26px;height:26px;margin-top:-2px;border-radius:50%;background:var(--c);color:var(--night);font:600 13px var(--display)}.exs .wav{margin-left:auto}
 .wav{flex:none;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}.wav.u{color:var(--good)}.wav.d{color:var(--mid)}
 .wan{margin-top:8px;font:600 24px/1.2 var(--display)}.wan small{margin-left:10px;font:500 15px var(--text)}.ex .small b{font-weight:500;color:var(--ink)}
 .txt{min-height:32px;padding:0 4px;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:3px}.sws{margin-top:12px}
