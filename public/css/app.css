@@ -92,8 +92,8 @@ input[type=checkbox]{flex:none;width:24px;min-height:0;height:24px;margin:0;acce
 .go2{position:relative;display:block;padding-right:48px;color:var(--ink);text-decoration:none}.go2::after{position:absolute;right:22px;top:50%;margin-top:-5px;transform:rotate(225deg)}.marks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.marks .ti{width:36px;height:36px}
 /* home, laid out like Ben's health hub */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.hi{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 4px 4px}.hi h1{font-size:clamp(22px,6.1vw,30px);text-wrap:wrap}.hi h1 span{overflow-wrap:anywhere}.hi h1 .nw{white-space:nowrap}
-.sub{margin-top:4px;white-space:nowrap;color:var(--mute);font-size:14px}[data-test] .sub::after{content:"Test copy";margin-left:10px;padding:2px 9px;border-radius:99px;background:var(--mid);color:var(--night);font-weight:600;font-size:12px}
+.hi{padding:8px 0 4px}.hi h1{font-size:clamp(22px,6.1vw,30px);text-wrap:wrap}.hi h1 span{overflow-wrap:anywhere}.hi h1 .nw{white-space:nowrap}
+.sub{margin-top:4px;white-space:nowrap;color:var(--mute);font-size:14px}
 .tools{display:flex;align-items:center;gap:2px;flex:none;margin:-6px -8px 0 0;font:500 13px var(--text);color:var(--mute)}.top .tools{margin:-10px -4px -10px 0}
 .sync,.gear{display:flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 6px;border:0;border-radius:14px;background:none;color:inherit}
 .sync svg,.gear svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.gear svg{width:21px;height:21px}.sync.on svg{animation:spin 1s linear infinite}
