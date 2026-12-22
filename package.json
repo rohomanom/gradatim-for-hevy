@@ -1,0 +1,6 @@
+{
+  "name": "primed-for-hevy",
+  "private": true,
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node --test test/engine.test.js test/worker.test.js" },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

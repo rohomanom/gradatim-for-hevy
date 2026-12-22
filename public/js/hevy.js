@@ -1,0 +1,67 @@
+/* Reads the signed-in person's Hevy data through the Worker and keeps a trimmed copy in this browser (IndexedDB).
+   First visit: the newest 400 workouts. After that: only what changed since last time. */
+const Hevy = (() => {
+  const MAX_PAGES = 40, HOUR = 36e5;
+  class Fail extends Error { constructor(code) { super(code); this.code = code; } }
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open("primed", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const run = async (mode, f) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction("kv", mode), q = f(t.objectStore("kv")); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
+  const load = () => run("readonly", s => s.get("data")).catch(() => null);
+  const store = o => run("readwrite", s => s.put(o, "data")).catch(() => {});
+  const wipe = () => run("readwrite", s => s.delete("data")).catch(() => {});
+
+  /* one at a time, across tabs too: a refresh token can only be used once */
+  let asking = null;
+  function session() {
+    const ask = async () => { const r = await fetch("/api/session", { method: "POST" }); if (!/json/.test(r.headers.get("content-type") || "")) throw new Fail("no-server"); const o = await r.json(); if (!r.ok) throw new Fail(o.error || "hevy"); return o; };
+    return asking || (asking = (navigator.locks ? navigator.locks.request("primed-session", ask) : ask()).finally(() => asking = null));
+  }
+  async function get(path, again = true) {
+    const r = await fetch("/api/" + path).catch(() => { throw new Fail("offline"); });
+    if (r.ok) return r.json();
+    if (r.status === 404) return null; /* a page past the end */
+    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return get(path, false); }
+    throw new Fail(r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : "hevy");
+  }
+  /* every page, three at a time */
+  async function all(path, field, max = 50, tick = () => {}) {
+    const j = path.includes("?") ? "&" : "?", first = await get(path + j + "page=1"), out = [first ? first[field] || [] : []], n = Math.min(max, first ? first.page_count || 1 : 1);
+    let next = 2, done = 1; tick(done, n);
+    await Promise.all([0, 1, 2].map(async () => { while (next <= n) { const i = next++, p = await get(path + j + "page=" + i); out[i - 1] = p ? p[field] || [] : []; tick(++done, n); } }));
+    return out.flat();
+  }
+  const sets = e => (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps, rpe: s.rpe }));
+  /* only what the maths needs: no notes, photos or descriptions */
+  const slimW = w => ({ id: w.id, title: w.title || "Workout", routine_id: w.routine_id || null, start_time: w.start_time, end_time: w.end_time, exercises: (w.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: sets(e) })) });
+  const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null })) })) });
+  const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [] });
+
+  async function sync(user, old, say = () => {}) {
+    const start = Date.now(), had = old && old.user === user ? old : null, d = { user, workouts: [], routines: [], exercise_templates: had ? had.exercise_templates : [], templatesAt: had ? had.templatesAt : 0, synced: start };
+    if (had) {
+      say("Checking for new workouts");
+      const m = new Map(had.workouts.map(w => [w.id, w])), seen = new Set();
+      /* newest event first, so the first one seen for a workout is the one that counts; ten minutes of overlap for slow clocks */
+      (await all("events?since=" + encodeURIComponent(new Date(had.synced - 6e5).toISOString()), "events", 100)).forEach(e => { const id = e.type === "deleted" ? e.id : e.workout.id; if (seen.has(id)) return; seen.add(id); e.type === "deleted" ? m.delete(id) : m.set(id, slimW(e.workout)); });
+      d.workouts = [...m.values()];
+    } else {
+      d.workouts = (await all("workouts", "workouts", MAX_PAGES, (i, n) => say(`Reading your workouts, ${i} of ${n}`))).map(slimW);
+    }
+    d.workouts = [...new Map(d.workouts.filter(w => !isNaN(Date.parse(w.start_time)) && !isNaN(Date.parse(w.end_time))).map(w => [w.id, w])).values()];
+    say("Reading your routines");
+    d.routines = (await all("routines", "routines")).map(slimR);
+    const known = new Set(d.exercise_templates.map(t => t.id)), missing = [...d.workouts, ...d.routines].some(w => w.exercises.some(e => !known.has(e.exercise_template_id)));
+    if (!known.size || start - d.templatesAt > 24 * HOUR || (missing && start - d.templatesAt > HOUR)) { say("Reading your exercises"); d.exercise_templates = (await all("exercises", "exercise_templates")).map(slimT); d.templatesAt = start; }
+    await store(d);
+    return d;
+  }
+  /* People who don't save routines still get suggestions: workouts they repeat by name stand in for them */
+  function withRepeats(d, now = Date.now()) {
+    if (d.routines.length) return d;
+    const by = new Map();
+    [...d.workouts].filter(w => now - new Date(w.start_time) < 90 * 864e5).sort((a, b) => new Date(b.start_time) - new Date(a.start_time)).forEach(w => { const k = w.title.trim().toLowerCase(); by.has(k) || by.set(k, []); by.get(k).push(w); });
+    return { ...d, repeats: true, routines: [...by].filter(([, a]) => a.length > 1 && a[0].exercises.length).map(([k, a]) => ({ id: "t:" + k, title: a[0].title, exercises: a[0].exercises })) };
+  }
+  const logout = async () => { await wipe(); const r = await fetch("/api/logout", { method: "POST" }); if (!r.ok) throw new Fail("hevy"); };
+  return { session, sync, load, wipe, logout, withRepeats };
+})();
+if (typeof module !== "undefined") module.exports = Hevy;
