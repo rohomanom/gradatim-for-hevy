@@ -25,7 +25,7 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, feel: {}, minutes: 0, pick: null, bw: null, unit: null };
+    S = { split: [], set: false, draft: null, feel: {}, minutes: 0, pick: null, bw: null, unit: null, call: "" };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; } catch (e) {}
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
   }
@@ -35,13 +35,53 @@
     const now = Date.now(), rec = E.recovery(D.workouts, tpl, S.feel, now), pick = S.pick && S.pick.d === E.ymd(now) ? S.pick.id : null;
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick, now }) };
   }
-  const top = () => `<div class="top"><span>Primed</span><span id="who">${esc(busy || who.name || "Signed in")}</span></div>${trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : ""}`;
+  const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
+  /* when it last read Hevy (tap to read again), and the way to Settings */
+  const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a></div>`;
+  const top = () => `<div class="top"><span>Primed</span>${D.synced && !inSetup() && !ed ? tools() : `<span id="who">${esc(who.name || "Signed in")}</span>`}</div>${alertBar()}`;
   const page = (title, why, tiles, back = "") => `<div class="in">${top()}<header class="hd">${back}<h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
   const mark = d => `<span class="ti" style="--c:${d.color}"><svg viewBox="0 0 24 24" aria-hidden="true">${Split.ICONS[d.icon][1]}</svg></span>`;
   const KEYS = '<p class="key"><span><i style="--c:var(--good)"></i>Ready</span><span><i style="--c:var(--mid)"></i>Nearly there</span><span><i style="--c:#ff7a86"></i>Needs rest</span></p>';
   const pressed = b => `aria-pressed="${!!b}"`;
   const feelSeg = (m, r) => `<div class="seg" role="group" aria-label="How does your ${m.toLowerCase()} feel?">${["fresh", "okay", "sore"].map(v => `<button type="button" id="f-${m}-${v}" data-feel="${m}" data-v="${v}" ${pressed(r.said === v)}>${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div>`;
+
+  /* ---------- home ---------- */
+  const clock = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const hello = (h = new Date().getHours()) => h >= 4 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening";
+  const callMe = () => S.call || who.name || "";
+  const length = cm => S.unit === "lb" ? num(Math.round(cm / 2.54 * 10) / 10) + " in" : num(cm) + " cm";
+  /* Hevy's measurements, in the order they're listed. Weight has a tile of its own. */
+  const PARTS = { fat_percent: ["Body fat", v => num(v) + "%"], lean_mass_kg: ["Lean mass", wt], waist: ["Waist", length], chest_cm: ["Chest", length], shoulder_cm: ["Shoulders", length], abdomen: ["Abdomen", length], hips: ["Hips", length], neck_cm: ["Neck", length], left_bicep_cm: ["Left bicep", length], right_bicep_cm: ["Right bicep", length], left_forearm_cm: ["Left forearm", length], right_forearm_cm: ["Right forearm", length], left_thigh: ["Left thigh", length], right_thigh: ["Right thigh", length], left_calf: ["Left calf", length], right_calf: ["Right calf", length] };
+  const day = d => new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  /* the newest value and the one before it */
+  function reading(k, show) {
+    const [a, b] = (D.body || []).filter(x => x[k]);
+    if (!a) return null;
+    const by = b ? show(Math.abs(Math.round((a[k] - b[k]) * 100) / 100)) : "";
+    return { v: a[k], text: show(a[k]), on: day(a.date), was: !b ? "" : a[k] === b[k] ? "Same as " + day(b.date) : (a[k] > b[k] ? "Up " : "Down ") + by + " since " + day(b.date) };
+  }
+  const weighed = () => { const r = reading("weight_kg", wt); return r ? r.v : null; };
+  const bodyweight = () => S.bw || weighed();
+  function home() {
+    const s = state(), { rec } = s, all = E.MUSCLES.map(m => rec[m].pct), score = Math.round(all.reduce((a, b) => a + b, 0) / all.length), ready = all.filter(p => p >= E.READY).length;
+    const worst = [...E.MUSCLES].sort((a, b) => rec[a].pct - rec[b].pct).slice(0, 4), last = E.newestFirst(D.workouts)[0], L = days();
+    const at = s.at, pill = { go: ["", "Train"], rest: ["low", "Recover"], done: ["", "Done today"], pick: ["mid", "Your pick"] }[s.kind];
+    const lastDay = last && E.dayOf(last, L, D.routines, tpl), mins = last ? Math.round((new Date(last.end_time) - new Date(last.start_time)) / 6e4) : 0;
+    const on = new Set(D.workouts.map(w => E.ymd(w.start_time))), mon = E.monday(Date.now()), td = E.ymd(Date.now()), week = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return d; }), n = E.streak(D.workouts, Date.now());
+    const kg = reading("weight_kg", wt), parts = Object.entries(PARTS).map(([k, [t, f]]) => [t, reading(k, f)]).filter(x => x[1]);
+    const row = ([t, r]) => `<div class="rm"><span>${t}<small>${r.was || r.on}</small></span><b>${r.text}</b></div>`;
+    return `<div class="in home"><header class="hi"><div><h1 tabindex="-1"><span class="nw">${hello()}${callMe() ? "," : ""}</span>${callMe() ? ` <span>${esc(callMe())}</span>` : ""}</h1><p class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p></div>${tools()}</header>${alertBar()}
+      <a class="glass tap" href="#muscles"><h2 class="label">Muscle readiness</h2><div class="rdy"><div class="rr ${tier(score)}">${score}<span class="sr">% recovered on average</span></div><div class="rside"><span class="pill ${ready > 6 ? "" : ready > 3 ? "mid" : "low"}">${ready === all.length ? "Everything is ready" : ready + " of " + all.length + " ready"}</span>${worst.map(m => `<div class="rm"><span>${m}</span><b><i class="rq ${tier(rec[m].pct)}"></i>${rec[m].pct}%</b></div>`).join("")}</div></div></a>
+      <a class="glass tap" href="${at || !D.routines.length ? "#today" : "#split"}"><h2 class="label">Today's suggestion</h2>${at ? `<div class="lwr">${mark(at.day)}<div class="val">${s.kind === "rest" ? "Rest or go light" : s.kind === "done" ? "Done for today" : esc(at.day.name)}</div><span class="pill ${pill[0]}">${pill[1]}</span></div><p class="small">${s.kind === "done" ? esc(at.day.name) + " is next. " : ""}${esc(s.why)}</p><p class="more">${s.kind === "done" ? "See what's next" : "See your workout"}, about ${E.fit(at.routine, S.minutes, E.pace(D.workouts)).minutes} min</p>` : `<div class="val">Nothing to go on yet</div><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine in Hevy, or log the same workout twice."}</p>`}</a>
+      <div class="two">
+        <a class="glass tap" href="#progress"><h2 class="label">Last workout</h2>${last ? `<div class="val">${esc(lastDay ? lastDay.name : last.title)}</div><p class="small">${E.daysAgo(last.start_time, Date.now()) < 2 ? ago(last.start_time)[0].toUpperCase() + ago(last.start_time).slice(1) : ago(last.start_time)}, ${mins} min</p>` : '<div class="val">None yet</div>'}</a>
+        ${D.bodyOff ? '<a class="glass tap" href="/oauth/login"><h2 class="label">Weight</h2><p class="small">Hevy isn\'t sharing your measurements yet.</p><p class="more">Sign in again to allow it</p></a>' : `<section class="glass"><h2 class="label">Weight</h2>${kg ? `<div class="val">${kg.text}</div><p class="small">${kg.was || kg.on}</p>` : '<div class="val">Not logged</div><p class="small">Add it under Measures in Hevy</p>'}</section>`}
+      </div>
+      ${parts.length ? `<section class="glass"><h2 class="label">Measurements</h2>${parts.slice(0, 4).map(row).join("")}${parts.length > 4 ? `<details class="rest"${openRest ? " open" : ""}><summary>${parts.length - 4} more</summary>${parts.slice(4).map(row).join("")}</details>` : ""}</section>` : ""}
+      <a class="glass tap" href="#progress"><h2 class="label">This week</h2><div class="week">${week.map(d => { const k = E.ymd(d); return `<div class="${on.has(k) ? "on" : ""}${k === td ? " now" : ""}">${d.toLocaleDateString("en-GB", { weekday: "short" })}<b>${d.getDate()}</b>${on.has(k) ? '<span class="sr">trained</span>' : ""}</div>`; }).join("")}</div><p class="small">${n ? n + (n === 1 ? " week" : " weeks") + " in a row" : "Train this week to start a streak"}</p></a></div>`;
+  }
+  let openRest = false;
 
   /* ---------- today ---------- */
   function today() {
@@ -99,9 +139,9 @@
       <section class="glass"><h2>Last 4 weeks</h2><div class="cal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span>${d}</span>`).join("")}${cells.map(d => { const k = E.ymd(d); return `<i class="${on.has(k) ? "on" : ""}${k === td ? " now" : ""}${k > td ? " next" : ""}"${on.has(k) ? ' aria-label="' + d.getDate() + ', trained"' : ""}>${d.getDate()}</i>`; }).join("")}</div></section>
       <section class="glass"><h2>Latest personal bests</h2><small>By estimated one-rep max, the newest for each lift.</small>
       ${list.map(b => `<div class="pb"><b>${esc(b.title)}</b><b class="n">${wt(b.weight)} × ${b.reps}</b><small>${date(b.t)}</small><small class="go u">+${wt(b.v - b.was)} est. max</small></div>`).join("") || '<p class="note">None in the last 30 days. Your next one will show here.</p>'}</section>
-      <section class="glass"><h2>Lifts</h2><small>Add your bodyweight to see rough strength levels. It stays on this device.</small>
+      <section class="glass"><h2>Lifts</h2><small>${!S.bw && weighed() ? "Strength levels use your latest weight from Hevy, " + wt(weighed()) + ". Type one here to use that instead." : "Add your bodyweight to see rough strength levels. It stays on this device."}</small>
       <div class="bw"><label for="bw"><b>Bodyweight, ${S.unit}</b></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${S.bw ? num(S.unit === "lb" ? Math.round(S.bw * LB * 10) / 10 : S.bw) : ""}" placeholder="${S.unit === "lb" ? "e.g. 175" : "e.g. 80"}"></div>
-      ${lifts.map(L => { const P = L.points, v = P[P.length - 1].v, l = E.level(L.title, v, S.bw); return `<details class="l" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span><b>${esc(L.title)}</b><br><small>${l ? l.name + (l.next ? ", next level at " + wt(l.next) : "") : plural(P.length, "session")}</small></span><b class="n">${wt(v)}</b></summary>${P.length > 1 ? chart(P) : '<p class="note">One session so far. A chart appears after the next.</p>'}</details>`; }).join("")}
+      ${lifts.map(L => { const P = L.points, v = P[P.length - 1].v, l = E.level(L.title, v, bodyweight()); return `<details class="l" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span><b>${esc(L.title)}</b><br><small>${l ? l.name + (l.next ? ", next level at " + wt(l.next) : "") : plural(P.length, "session")}</small></span><b class="n">${wt(v)}</b></summary>${P.length > 1 ? chart(P) : '<p class="note">One session so far. A chart appears after the next.</p>'}</details>`; }).join("")}
       <p class="note">Figures are estimated one-rep maxes. Levels are approximate and don't account for age or sex.</p></section>`);
   }
 
@@ -160,12 +200,13 @@
   /* ---------- settings ---------- */
   function settings() {
     const L = days();
-    return page("Settings", "", `<a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
+    return page("Settings", "", `<section class="glass"><label class="f">What should Primed call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
+      <a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
-      <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + new Date(D.synced).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}. They're kept in this browser only.</p>
+      <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + clock(D.synced) : ""}. They're kept in this browser only.</p>
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Primed's permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
-      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`);
+      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, '<a class="back" href="#home">Home</a>');
   }
 
   /* ---------- sign in ---------- */
@@ -179,15 +220,15 @@
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
       ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: '<a class="big" id="signin" href="/oauth/login">Sign in with Hevy</a>', retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
       <p class="ro">Read-only. Primed can't change anything in Hevy.</p>
-      <details><summary>What Primed reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For recovery, target weights and personal bests</small></li><li><b>Routines</b><small>To pick your next session and trim it to your time</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
+      <details><summary>What Primed reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For recovery, target weights and personal bests</small></li><li><b>Routines</b><small>To pick your next session and trim it to your time</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To show your weight and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
       <p class="note">Your workouts pass through Primed's server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
       <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></div>`;
   }
   /* signed in, but nothing has been read yet */
-  const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : '<section class="glass"><p class="wait" style="margin:0" role="status">This page fills in by itself</p></section>');
+  const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { today, muscles, progress, split, settings }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "today"; };
+  const VIEWS = { home, today, muscles, progress, split, settings }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -198,7 +239,8 @@
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
     else view.innerHTML = !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
     const nav = $("nav"); nav.hidden = !who || (!!D.synced && (inSetup() || !!ed));
-    [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== (here() === "split" ? "settings" : here())) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
+    nav.classList.toggle("off", ["settings", "split"].includes(here()));
+    [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== here()) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
     if (!keep) return scrollTo(0, 0);
     view.querySelectorAll(".chips").forEach((c, i) => c.scrollLeft = scr[i] || 0);
     scrollTo(0, y);
@@ -219,7 +261,7 @@
     else if (d.muscle) { open = d.muscle; draw(true); $("#m-" + open).scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); return; }
     else if (d.range) range = +d.range;
     else if (d.unit) S.unit = d.unit;
-    else if (b.id === "sync" || b.id === "retry") return void refresh(true);
+    else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
     else if (d.toggle) toggle(d.toggle);
     else if (d.pick) { const id = editing()[+d.pick].id; picking = picking === id ? null : id; }
@@ -235,7 +277,7 @@
     else if (b.id === "stop") { S.draft = null; save(); return turn(); }
     else if (b.id === "finish") {
       const again = S.draft.again; S.split = again ? E.changeSplit(S.split, S.draft.days) : [{ d: "2000-01-01", days: S.draft.days }];
-      S.set = true; S.draft = null; save(); history.replaceState(null, "", again ? "#split" : "#today"); return turn();
+      S.set = true; S.draft = null; save(); history.replaceState(null, "", again ? "#split" : "#home"); return turn();
     }
     else if (b.id === "copy") { const done = t => { msg = t; draw(true); }; navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(S.split)).then(() => done("Copied."), () => done("Couldn't copy. Select the text and copy it yourself.")) : done("Couldn't copy. Select the text and copy it yourself."); return; }
     else if (b.id === "restore") { let l = []; try { l = cleanLog(JSON.parse($("#backup").value)); } catch (x) {} if (l.length) { S.split = l; msg = "Split restored."; } else msg = "That isn't a split backup. Paste the whole text you copied."; }
@@ -270,8 +312,9 @@
     const d = e.target.dataset;
     if (d.link) { setEditing(Split.link(editing(), editing()[+d.to].id, d.link)); draw(true); }
     else if (e.target.id === "bw") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S.bw = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
+    else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
-  view.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.lift; if (k) openLift = e.target.open ? k : openLift === k ? null : openLift; }, true);
+  view.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.lift; if (k) openLift = e.target.open ? k : openLift === k ? null : openLift; else if (e.target.className === "rest") openRest = e.target.open; }, true);
   /* ---------- live data ---------- */
   const TROUBLE = { offline: "You're offline.", busy: "Hevy is busy. Wait a few minutes.", hevy: "Couldn't reach Hevy." };
   const mine = () => BASE + ":" + who.user;
@@ -283,7 +326,7 @@
   }
   async function leave() {
     try { await Hevy.logout(); } catch (e) { trouble = "Couldn't sign out. Check your connection."; return draw(true); }
-    await forget(); bye = "You're signed out, and your data has been deleted from this browser."; history.replaceState(null, "", "#today"); draw();
+    await forget(); bye = "You're signed out, and your data has been deleted from this browser."; history.replaceState(null, "", "#home"); draw();
   }
   /* don't redraw under someone who is typing; the next tap or tab shows the new numbers */
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -292,7 +335,7 @@
   async function refresh(force) {
     if (running || !who || (!force && D.synced && Date.now() - D.synced < 3e5)) return;
     running = true; trouble = "";
-    const say = t => { busy = t; const el = $("#who"); if (el) el.textContent = t; };
+    const say = t => { busy = t; const el = $("#busy"), b = $("#resync"); if (el) el.textContent = t; if (b) { b.classList.add("on"); b.lastChild.textContent = "Updating"; } };
     try {
       const me = await Hevy.session();
       if (!me.connected) throw Object.assign(new Error(), { code: "signed-out" });
@@ -320,7 +363,7 @@
     if (!me.connected) { await forget(); if (me.setup) gate = "closed"; if (me.ended) history.replaceState(null, "", "#connect-ended"); return draw(true); }
     who = { user: me.user, name: me.name }; old = await Hevy.load();
     use(old && old.user === who.user ? old : { workouts: [], routines: [], exercise_templates: [] }, mine());
-    if (location.hash.startsWith("#connect")) history.replaceState(null, "", "#today");
+    if (location.hash.startsWith("#connect")) history.replaceState(null, "", "#home");
     if (!D.synced) busy = "Reading your workouts";
     draw(); refresh(true);
   }

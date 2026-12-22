@@ -38,3 +38,10 @@ test("reads are limited to the listed paths, methods and pages", async () => {
 });
 test("says so when the secret is missing", async () => { const { run } = await setup(); assert.equal((await (await run("/api/session", { method: "POST" }, { ...env, HEVY_CLIENT_SECRET: "" })).json()).setup, true); });
 test("only the test copy labels itself", async () => { const { run } = await setup(), ask = e => run("/api/session", { method: "POST" }, e); assert.equal((await ask(env)).headers.get("x-test-copy"), null); assert.equal((await ask({ ...env, TEST_COPY: "yes" })).headers.get("x-test-copy"), "1"); });
+
+test("measurements pass through, and a missing permission is told apart from a fault", async () => {
+  const { run, seal } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "tok", r: "r", x: Date.now() + 36e5, u: "u", n: "jo" }) }, hit = [];
+  global.fetch = async u => { hit.push(u); return Response.json({ page: 1, page_count: 1, body_measurements: [] }); };
+  assert.equal((await run("/api/measurements", { headers: ck })).status, 200); assert.deepEqual(hit, ["https://api.hevyapp.com/v1/body_measurements?page=1&pageSize=10"]);
+  global.fetch = async () => new Response("", { status: 403 }); const r = await run("/api/measurements", { headers: ck }); assert.equal(r.status, 403); assert.equal((await r.json()).error, "scope");
+});

@@ -13,14 +13,15 @@ Live app: https://primed.primed-app.workers.dev
 1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
-4. On **Today**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
-5. To leave, open **Settings** and tap **Sign out and delete my data**.
+4. **Home** shows how recovered you are, what to train, your last workout, and your weight and measurements from Hevy. Open **Workout**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
+5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
 
 ## What it does
 
-- **Today:** which routine to do and why, with a target weight and reps for each exercise
+- **Home:** a greeting, muscle readiness, today's suggestion, your last workout, body measurements and your week
+- **Workout:** which routine to do and why, with a target weight and reps for each exercise
 - **How do they feel?** Fresh, Okay or Sore changes today's plan and gradually adjusts your recovery times
 - **How long have you got?** Trims the session to fit, based on your own pace, keeping the main lifts
 - **Muscles:** a body map of recovery, and your balance of sets

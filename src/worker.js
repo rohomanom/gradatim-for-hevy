@@ -29,7 +29,7 @@ const go = (to, ck = []) => { const h = new Headers({ ...SAFE, location: to }); 
 const site = env => env.HEVY_SITE || "https://hevy.com", api = env => env.HEVY_API || "https://api.hevyapp.com";
 const token = (env, body) => fetch(site(env) + "/api/token", { method: "POST", body: new URLSearchParams({ ...body, client_id: env.HEVY_CLIENT_ID, client_secret: env.HEVY_CLIENT_SECRET }) });
 const expiry = t => Date.now() + (Number(t.expires_in) || 3600) * 1000;
-const READS = { "/api/workouts": ["/v1/workouts", 10], "/api/events": ["/v1/workouts/events", 10], "/api/routines": ["/v1/routines", 10], "/api/exercises": ["/v1/exercise_templates", 100] };
+const READS = { "/api/workouts": ["/v1/workouts", 10], "/api/events": ["/v1/workouts/events", 10], "/api/routines": ["/v1/routines", 10], "/api/exercises": ["/v1/exercise_templates", 100], "/api/measurements": ["/v1/body_measurements", 10] };
 
 async function login(url, env) {
   const state = b64(crypto.getRandomValues(new Uint8Array(24)));
@@ -47,7 +47,7 @@ async function callback(url, env, ck) {
   if (!t.access_token || !t.refresh_token) return go("/#connect-failed", [clear]);
   const s = await seal(env, { a: t.access_token, r: t.refresh_token, x: expiry(t), u: String(t.user_id || ""), n: String(t.username || "").slice(0, 60) });
   if (s.length > 3900) return go("/#connect-failed", [clear]);
-  return go("/#today", [clear, set(COOKIE, s, DAYS * 86400)]);
+  return go("/#home", [clear, set(COOKIE, s, DAYS * 86400)]);
 }
 /* Says who is signed in, and is the only place tokens are refreshed, because each refresh token works once.
    The page calls it on its own before reading anything, never at the same time as another copy of itself. */
@@ -71,7 +71,7 @@ async function read(url, env, ck) {
   if (path.endsWith("/events")) { if (!since || isNaN(Date.parse(since))) return json({ error: "since" }, 400); q.set("since", new Date(since).toISOString()); }
   const r = await fetch(api(env) + path + "?" + q, { headers: { authorization: "Bearer " + s.a } });
   if (r.ok) return new Response(r.body, { headers: { ...SAFE, "content-type": "application/json" } });
-  return json({ error: r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 404 ? "none" : "hevy" }, [401, 404, 429].includes(r.status) ? r.status : 502);
+  return json({ error: r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 404 ? "none" : r.status === 403 ? "scope" : "hevy" }, [401, 403, 404, 429].includes(r.status) ? r.status : 502);
 }
 
 export default {

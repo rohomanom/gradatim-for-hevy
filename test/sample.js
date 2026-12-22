@@ -48,6 +48,8 @@ const Sample = (now = Date.now()) => {
       workouts.push({ id: "w" + c + k, title, routine_id: rid, start_time: d.toISOString(), end_time: new Date(+d + sets * (2.9 + rnd() * 0.5) * 6e4).toISOString(), exercises });
     });
   }
-  return { workouts, routines, exercise_templates };
+  /* a weigh-in each week, newest first, with a tape measure every other time */
+  const body_measurements = Array.from({ length: 14 }, (_, i) => { const d = new Date(now); d.setDate(d.getDate() - 1 - i * 7); return { date: d.toLocaleDateString("en-CA"), weight_kg: Math.round((82.4 + i * 0.3) * 10) / 10, fat_percent: Math.round((17.2 + i * 0.15) * 10) / 10, lean_mass_kg: null, neck_cm: null, chest_cm: i % 2 ? null : 104 - i * 0.25, waist: i % 2 ? null : 84 + i * 0.25, left_bicep_cm: i % 2 ? null : 37.5, right_bicep_cm: i % 2 ? null : 38, left_thigh: i % 2 ? null : 60, right_thigh: i % 2 ? null : 60.5 }; });
+  return { workouts, routines, exercise_templates, body_measurements };
 };
 if (typeof module !== "undefined") module.exports = Sample;

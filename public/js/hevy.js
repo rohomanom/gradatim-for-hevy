@@ -20,7 +20,7 @@ const Hevy = (() => {
     if (r.ok) return r.json();
     if (r.status === 404) return null; /* a page past the end */
     if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return get(path, false); }
-    throw new Fail(r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : "hevy");
+    throw new Fail(r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 403 ? "scope" : "hevy");
   }
   /* every page, three at a time */
   async function all(path, field, max = 50, tick = () => {}) {
@@ -34,6 +34,21 @@ const Hevy = (() => {
   const slimW = w => ({ id: w.id, title: w.title || "Workout", routine_id: w.routine_id || null, start_time: w.start_time, end_time: w.end_time, exercises: (w.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: sets(e) })) });
   const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null })) })) });
   const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [] });
+
+  /* body measurements, newest first. They need their own permission, so being refused here never signs anyone out. */
+  const PARTS = ["weight_kg", "fat_percent", "lean_mass_kg", "neck_cm", "shoulder_cm", "chest_cm", "left_bicep_cm", "right_bicep_cm", "left_forearm_cm", "right_forearm_cm", "abdomen", "waist", "hips", "left_thigh", "right_thigh", "left_calf", "right_calf"];
+  const slimB = b => ({ date: String(b.date || "").slice(0, 10), ...Object.fromEntries(PARTS.filter(k => +b[k] > 0).map(k => [k, +b[k]])) });
+  async function measure(had, start) {
+    const old = had && had.body || [], full = !had || !had.bodyAt || start - had.bodyAt > 24 * HOUR;
+    try {
+      const rows = (await all("measurements", "body_measurements", full ? 10 : 1)).map(slimB).filter(b => /^\d{4}-\d\d-\d\d$/.test(b.date)).sort((a, b) => a.date < b.date ? 1 : -1);
+      /* a quick check reads the newest ten, which replace everything saved from those dates on */
+      return { body: full ? rows : rows.length ? [...rows, ...old.filter(b => b.date < rows[rows.length - 1].date)] : [], bodyAt: full ? start : had.bodyAt, bodyOff: false };
+    } catch (e) {
+      if (e.code === "scope" || e.code === "signed-out") return { body: [], bodyAt: 0, bodyOff: true };
+      return { body: old, bodyAt: had && had.bodyAt || 0, bodyOff: !!(had && had.bodyOff) };
+    }
+  }
 
   async function sync(user, old, say = () => {}) {
     const start = Date.now(), had = old && old.user === user ? old : null, d = { user, workouts: [], routines: [], exercise_templates: had ? had.exercise_templates : [], templatesAt: had ? had.templatesAt : 0, synced: start };
@@ -51,6 +66,8 @@ const Hevy = (() => {
     d.routines = (await all("routines", "routines")).map(slimR);
     const known = new Set(d.exercise_templates.map(t => t.id)), missing = [...d.workouts, ...d.routines].some(w => w.exercises.some(e => !known.has(e.exercise_template_id)));
     if (!known.size || start - d.templatesAt > 24 * HOUR || (missing && start - d.templatesAt > HOUR)) { say("Reading your exercises"); d.exercise_templates = (await all("exercises", "exercise_templates")).map(slimT); d.templatesAt = start; }
+    say("Reading your measurements");
+    Object.assign(d, await measure(had, start));
     await store(d);
     return d;
   }
