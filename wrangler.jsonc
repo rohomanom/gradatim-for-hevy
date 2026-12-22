@@ -10,5 +10,5 @@
   // Off, because request logs would hold sign-in codes.
   "observability": { "enabled": false },
   // The test copy, a separate Worker called gradatim-beta with its own Hevy app, so its own client ID and secret. Deploying it with --env test never touches the live app.
-  "env": { "test": { "name": "gradatim-beta", "vars": { "HEVY_CLIENT_ID": "d3be9bc3aff94cb0e02479bee41e59ed", "TEST_COPY": "yes" } } }
+  "env": { "test": { "name": "gradatim-beta", "vars": { "HEVY_CLIENT_ID": "821fd6cfc93198701ea1d37c74a3b19c", "TEST_COPY": "yes" } } }
 }
