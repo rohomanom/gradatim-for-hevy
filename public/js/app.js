@@ -54,7 +54,7 @@
   /* when it last read Hevy (tap to read again), and the way to Settings */
   const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a></div>`;
   /* the name, with the logo standing in for its plus */
-  const wordmark = px => `<span class="wm"><img src="icon.svg?v=2" alt="" width="${px}" height="${px}"><span role="img" aria-label="Gradatim+">Gradatim<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#7ee0b0" d="M61 31h27a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H61z"/><path fill="#fff" d="M45 8h10a6 6 0 0 1 6 6v72a6 6 0 0 1-6 6H45a6 6 0 0 1-6-6V69H12a6 6 0 0 1-6-6V53a6 6 0 0 1 6-6h27V14a6 6 0 0 1 6-6z"/></svg></span></span>`;
+  const wordmark = px => `<span class="wm"><img src="icon.svg?v=2" alt="" width="${px}" height="${px}">${Intro.NAME}</span>`;
   const top = () => `<div class="top">${wordmark(28)}${D.synced && !inSetup() && !ed ? tools() : `<span id="who">${esc(who.name || "Signed in")}</span>`}</div>${alertBar()}`;
   const page = (title, why, tiles, back = "") => `<div class="in">${top()}<header class="hd">${back}<h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
@@ -720,7 +720,7 @@
   const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
   function splash() {
     const why = trouble || bye || WHY[location.hash.split("-")[1]];
-    return `<div class="in splash"><div class="brand">${wordmark(46)}<p>Latin for “step by step”</p></div>
+    return `<div class="in splash"><div class="brand">${Intro.LOCKUP}</div>
       <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
       <section class="glass"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
@@ -929,5 +929,5 @@
     draw(); refresh(true);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && who) { if (here() !== "split" && !running) redraw(); refresh(); } });
-  start();
+  start().finally(Intro.ready);
 }

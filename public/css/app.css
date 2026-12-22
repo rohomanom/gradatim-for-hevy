@@ -18,7 +18,8 @@
 html{background:var(--night);--foot:max(14px,calc(env(safe-area-inset-bottom,0px) - 12px))}
 body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.45 var(--text);font-variant-numeric:tabular-nums;overflow-x:clip}
 /* the colour field stays still while the glass scrolls over it */
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+body::before{content:"";position:fixed;inset:0;z-index:-1}
+body::before,.intro i{background:
   linear-gradient(to top,var(--night),transparent 150px),
   radial-gradient(max(420px,48vw) max(320px,44vh) at var(--p1),var(--g1) 0,transparent 70%),
   radial-gradient(max(380px,44vw) max(360px,50vh) at var(--p2),var(--g2) 0,transparent 70%),
@@ -229,7 +230,11 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 /* sign-in landing page */
 .splash{max-width:460px;min-height:100dvh;justify-content:center;gap:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-.brand{text-align:center}.brand .wm{gap:12px;font-size:clamp(24px,7.4vw,29px)}.brand p{margin-top:8px;font-size:15px;color:var(--mute)}
+.brand,.lock{text-align:center;font-size:clamp(30px,10vw,40px)}.brand .wm,.lock .wm{font-size:1em}.brand p,.lock p{margin-top:.15em;font-size:max(.42em,15px);line-height:1.4;color:#b9c2d4}
+/* the opening animation covers everything, then hands its name over to the sign-in page's */
+.intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background-color:var(--night);touch-action:none}.intro i{position:absolute;inset:0;background-color:var(--night)}
+.lock{position:relative;font-size:clamp(40px,12.5vw,60px)}.logotype .w{display:inline-block}.logotype svg{overflow:visible}
+[data-intro=out] .intro{background:none}[data-intro] .brand{visibility:hidden}[data-intro=play] .splash .mus{animation:none}
 .splash .body{height:clamp(190px,35dvh,330px);filter:drop-shadow(0 0 22px rgba(126,224,176,.28))}
 .splash .glass{padding:22px 20px 14px}
 .splash details{margin-top:6px}.splash .ro{margin-top:10px;text-align:center;font-size:14px;color:var(--mute)}
