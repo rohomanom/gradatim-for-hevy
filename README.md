@@ -1,8 +1,8 @@
-# Primed for Hevy
+# Gradatim+ for Hevy
 
 **See what to train next, and whether your body and strength are heading where you want.**
 
-Primed is a companion for [Hevy](https://hevy.com). It reads your workouts, routines and body measurements, picks the session in your split that's due and ready, puts the weights you accept into your Hevy routine, and charts your progress against your training phase.
+Gradatim+ is a companion for [Hevy](https://hevy.com). It reads your workouts, routines and body measurements, picks the session in your split that's due and ready, puts the weights you accept into your Hevy routine, and charts your progress against your training phase.
 
 Live app: https://primed.primed-app.workers.dev
 
@@ -27,7 +27,7 @@ No saved routines? Workouts you repeat under the same name are used instead.
 - **Body charts:** weight, body fat, lean mass and tape measurements over a week, a month, 3 months or a year
 - **Fat and lean change:** how much of your weight change was fat
 - **Strength and consistency:** a score out of 100, biggest movers, personal bests, sessions a week, and which workouts are slipping
-- **Settings:** your name, split, phase, goal weight, units and Hevy account. My split holds up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Primed suggests the one left longest.
+- **Settings:** your name, split, phase, goal weight, units and Hevy account. My split holds up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Gradatim+ suggests the one left longest.
 
 ## How the estimates work
 

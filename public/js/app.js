@@ -53,7 +53,9 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* when it last read Hevy (tap to read again), and the way to Settings */
   const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a></div>`;
-  const top = () => `<div class="top"><span>Primed</span>${D.synced && !inSetup() && !ed ? tools() : `<span id="who">${esc(who.name || "Signed in")}</span>`}</div>${alertBar()}`;
+  /* the name, with the logo standing in for its plus */
+  const wordmark = px => `<span class="wm"><img src="icon.svg?v=2" alt="" width="${px}" height="${px}"><span role="img" aria-label="Gradatim+">Gradatim<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#7ee0b0" d="M61 31h27a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H61z"/><path fill="#fff" d="M45 8h10a6 6 0 0 1 6 6v72a6 6 0 0 1-6 6H45a6 6 0 0 1-6-6V69H12a6 6 0 0 1-6-6V53a6 6 0 0 1 6-6h27V14a6 6 0 0 1 6-6z"/></svg></span></span>`;
+  const top = () => `<div class="top">${wordmark(28)}${D.synced && !inSetup() && !ed ? tools() : `<span id="who">${esc(who.name || "Signed in")}</span>`}</div>${alertBar()}`;
   const page = (title, why, tiles, back = "") => `<div class="in">${top()}<header class="hd">${back}<h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
   const mark = d => `<span class="ti" style="--c:${d.color}"><svg viewBox="0 0 24 24" aria-hidden="true">${Split.ICONS[d.icon][1]}</svg></span>`;
@@ -84,7 +86,7 @@
   }
   const fire = on => `<svg viewBox="0 0 24 24" aria-hidden="true"${on ? ' class="lit"' : ""}><path d="M12 2.5c1 4.200 6.500 6.300 6.500 12a6.500 6.500 0 01-13 0c0-2.200 1-3.800 2.200-4.900 0 2.100 1 3.300 2.100 3.300 1.200-3.200-.6-6.300 2.200-10.400z"/>${on ? '<path class="core" d="M12 12.500c.6 1.900 2.700 2.600 2.700 4.700a2.700 2.700 0 01-5.400 0c0-1.700 1.500-2.500 2.700-4.700z"/>' : ""}</svg>`;
   const asks = () => E.checks(D.workouts, tpl, S.sore, Date.now(), S.hours);
-  /* the workouts as cards, in the split's order, and which one Primed would put in front */
+  /* the workouts as cards, in the split's order, and which one Gradatim+ would put in front */
   function deal() {
     const s = state(), L = days(), list = (s.list || []).slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day));
     const own = s.kind === "pick", best = own ? E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: L, rec: s.rec, pick: null }) : s;
@@ -177,7 +179,7 @@
     if (!ci) openCheck();
     const rec = recNow();
     return `<div class="in ci"><div class="top cit"><h1 tabindex="-1">Check-in</h1><div><span id="step"></span><a class="gear" href="#home" aria-label="Close check-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div></div>
-      ${ci.list.length ? `<div class="map" aria-hidden="true">${Body.draw("front", rec, { tier })}${Body.draw("back", rec, { tier })}</div><div id="panel"></div>` : '<p class="why">Nothing to check today. Primed asks the day after you train a muscle, until it stops being sore.</p><a class="big" href="#home">Back to Home</a>'}</div>`;
+      ${ci.list.length ? `<div class="map" aria-hidden="true">${Body.draw("front", rec, { tier })}${Body.draw("back", rec, { tier })}</div><div id="panel"></div>` : '<p class="why">Nothing to check today. Gradatim+ asks the day after you train a muscle, until it stops being sore.</p><a class="big" href="#home">Back to Home</a>'}</div>`;
   }
   /* move the map to the muscle being asked about, or back out to both sides of the body at the end */
   function aim() {
@@ -292,7 +294,7 @@
     const s = state();
     if (s.kind === "none") return D.routines.length
       ? page("Today", "Link at least one Hevy routine to a workout and today's session appears here.", '<a class="big" href="#split">Go to my split</a>')
-      : page("Today", "Save a routine in Hevy, or log the same workout twice, then come back. Primed reads those to plan your session.", '<button type="button" class="big" id="sync">Check again</button>');
+      : page("Today", "Save a routine in Hevy, or log the same workout twice, then come back. Gradatim+ reads those to plan your session.", '<button type="button" class="big" id="sync">Check again</button>');
     const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, L = days(), X = M = slots(at).map(x => model(x, rec));
     const title = next ? "Done for today" : s.kind === "rest" ? "Rest or go light" : esc(at.day.name), n = at.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
     const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
@@ -309,7 +311,7 @@
       <section class="glass"><div class="lwr" style="margin:0">${mark(at.day)}<div class="val">${next || s.kind === "rest" ? esc(at.day.name) + "<small>" + plural(X.length, "exercise") + ", " : plural(X.length, "exercise") + "<small>"}about ${Math.round(n * E.pace(D.workouts))} min</small></div><span class="pill ${pill[0]}">${pill[1]}</span></div>
         ${s.list.length > 1 ? `<h3 class="label" id="chg">Change workout</h3><div class="wad" data-keep role="group" aria-labelledby="chg">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>` : ""}</section>
       <div class="exs" style="--c:${esc(at.day.color)}"><div class="exl"><h2 class="label">${esc(at.day.name)} exercises</h2><span id="all-w">${allBtn()}</span></div>${tiles}</div>
-      <p class="foot">${D.repeats ? `From your repeated workout ${esc(at.routine.title)}. Save it as a routine in Hevy and Primed can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p><div id="svb">${bar()}</div>`);
+      <p class="foot">${D.repeats ? `From your repeated workout ${esc(at.routine.title)}. Save it as a routine in Hevy and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p><div id="svb">${bar()}</div>`);
   }
 
   /* ---------- the Save and Swap popups ---------- */
@@ -317,7 +319,7 @@
   const box = document.createElement("dialog"); box.id = "sheet"; document.body.append(box);
   let sheet = null, sending = false, wrong = "";
   const CLOSE = `<button type="button" class="shx" data-x aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button>`, dot = on => `<i class="dot${on ? " on" : ""}"></i>`;
-  const WRONG = { scope: "Hevy hasn't given Primed permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Primed last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
+  const WRONG = { scope: "Hevy hasn't given Gradatim+ permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Gradatim+ last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
   const fault = () => wrong ? `<p class="alert" role="alert">${esc(WRONG[wrong] || WRONG.hevy)}${wrong === "scope" ? ' <a href="/oauth/login">Sign in again to allow it</a>' : ""}</p>` : "";
   const lastOf = (was, id) => E.target({ ...was, title: tpl[id].title, exercise_template_id: id }, D.workouts, tpl, null, S.unit === "lb").last || null;
   const before = (was, x) => { if (!x.last) return "New to you"; const l = lastOf(was, x.id); return (l && l.weight ? wt(l.weight) + " × " + Math.max(...l.reps) + ", " : "") + ago(x.last); };
@@ -338,8 +340,8 @@
     if (!x) return `${top}<input id="find" type="search" aria-label="Search exercises" placeholder="Search exercises" autocomplete="off" value="${esc(sheet.q)}"><div id="opts">${options()}</div>`;
     const way = (k, name, note) => `<button type="button" class="way" id="m-${k}" data-mode="${k}" ${pressed(mode === k)}>${dot(mode === k)}<span><b>${name}</b><small>${note}</small></span></button>`;
     return `${top}<div class="cho">${pic(x)}<span><b>${esc(tpl[x].title)}</b><small>${before(m.was, { id: x, last: (lastOf(m.was, x) || {}).date })}</small></span><button type="button" class="txt" id="sh-again">Change</button></div>
-      ${way("manual", "Manual change", "Just for today. Primed won't change Hevy, so you'll need to swap it there yourself.")}
-      ${D.repeats ? "" : way("swap", "Replace in my routines…", `Primed changes ${esc(m.r.title)} in Hevy for good.`)}
+      ${way("manual", "Manual change", "Just for today. Gradatim+ won't change Hevy, so you'll need to swap it there yourself.")}
+      ${D.repeats ? "" : way("swap", "Replace in my routines…", `Gradatim+ changes ${esc(m.r.title)} in Hevy for good.`)}
       ${manual ? "" : others.map((r, i) => `<label class="tick"><input type="checkbox" id="a-${i}" data-also="${esc(r.id)}"${also.includes(r.id) ? " checked" : ""}>Also replace it in ${esc(r.title)}</label>`).join("")}${fault()}
       <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : manual ? "OK, I'll swap it in Hevy" : "Replace exercise"}</button>`;
   }
@@ -573,7 +575,7 @@
   const latest = p => p[p.length - 1], pc = v => num(Math.round(v * 10) / 10) + "%";
   /* the top tile: what each metric says about the chosen phase */
   function phaseTile(fat, lean) {
-    if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Primed whether you're cutting, maintaining or bulking, and this will show what your weight, body fat, lean mass and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
+    if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your weight, body fat, lean mass and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
     const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, (t, v) => E.level(t, v, bodyweight())).change, workouts: D.workouts });
     const sign = v => v > 0 ? "+" : v < 0 ? "−" : "", fmt = { weight: v => sign(v) + mass(Math.abs(v), 2) + " a week", fat: (v, n) => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points in " + n + " weeks", lean: (v, n) => sign(v) + mass(Math.abs(v)) + " in " + n + " weeks", strength: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points on last month", training: v => num(Math.round(v * 10) / 10) + " sessions a week" };
     const list = a => E.join(a.map(r => r.name.toLowerCase())), cap = t => t[0].toUpperCase() + t.slice(1), head = { "On track": `Your ${name.toLowerCase()} is on track`, "Mostly on track": `Your ${name.toLowerCase()} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name.toLowerCase()}`, "Not enough data yet": "Not enough data yet" };
@@ -637,7 +639,7 @@
       const mine = E.linked(d, D.routines), on = picking === d.id;
       const order = on ? [...all].sort((a, b) => (Split.guess(b.r, tpl) === d.id) - (Split.guess(a.r, tpl) === d.id) || b.n - a.n) : [];
       return `<section class="glass wo" id="w-${i}"><div class="woh">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="mini" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">Edit</button></div>
-      ${mine.length ? `<ul class="lk">${mine.map(r => `<li>${esc(r.title)}<small>${plural(r.exercises.length, "exercise")}</small></li>`).join("")}</ul>` : D.routines.length ? '<p class="note">No routine linked, so Primed won\'t suggest this one yet.</p>' : ""}
+      ${mine.length ? `<ul class="lk">${mine.map(r => `<li>${esc(r.title)}<small>${plural(r.exercises.length, "exercise")}</small></li>`).join("")}</ul>` : D.routines.length ? '<p class="note">No routine linked, so Gradatim+ won\'t suggest this one yet.</p>' : ""}
       ${D.routines.length ? `<button type="button" class="big alt" id="p-${i}" data-pick="${i}" aria-expanded="${on}">${on ? "Done" : mine.length ? "Change routines" : "Link a routine"}</button>` : ""}
       ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}</section>`;
     }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
@@ -657,7 +659,7 @@
         ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${extra}`);
     }
     const ready = q.days.some(d => E.linked(d, D.routines).length);
-    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Primed uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 2</p>${cards()}
+    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 2</p>${cards()}
       ${ready || !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
@@ -678,7 +680,7 @@
   /* ---------- settings ---------- */
   const inUnit = kg => kg ? num(S.unit === "lb" ? Math.round(kg * LB * 10) / 10 : kg) : "";
   /* what has been read from Hevy, and what to do about anything missing. Repeated workouts stand in for routines when none are saved. */
-  const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.repeats ? 0 : D.routines.length, D.repeats ? "None saved, so Primed uses workouts you repeat" : ""],
+  const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.repeats ? 0 : D.routines.length, D.repeats ? "None saved, so Gradatim+ uses workouts you repeat" : ""],
     D.bodyOff ? ["Body measurements", "Not shared", '<a href="/oauth/login">Sign in again to allow it</a>'] : ["Body measurements", (D.body || []).length, (D.body || []).length ? "Newest from " + day(D.body[0].date) : "Add them under Measures in Hevy"]];
   /* how long muscles take to be ready: one time for all, and any muscle can have its own */
   let openHours = false;
@@ -697,7 +699,7 @@
   }
   function settings() {
     const L = days();
-    return page("Settings", "", `<section class="glass"><label class="f">What should Primed call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
+    return page("Settings", "", `<section class="glass"><label class="f">What should Gradatim+ call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
       <a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
       <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
@@ -709,8 +711,8 @@
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
-        <p class="note">This removes your workouts and choices from this browser. To withdraw Primed's permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
-      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-recovery" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#home">Home</a>');
+        <p class="note">This removes your workouts and choices from this browser. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
+      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-recovery" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   /* ---------- sign in ---------- */
@@ -718,14 +720,14 @@
   const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
   function splash() {
     const why = trouble || bye || WHY[location.hash.split("-")[1]];
-    return `<div class="in splash"><div class="brand"><img src="icon.svg" alt="" width="34" height="34">Primed</div>
+    return `<div class="in splash"><div class="brand">${wordmark(46)}<p>Latin for “step by step”</p></div>
       <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
-      <section class="glass"><h1>Know what to train today</h1><p class="why">Primed reads your Hevy workouts and measurements to suggest your next session and its weights, and to show how your body and strength are changing.</p>
+      <section class="glass"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
       ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: '<a class="big" id="signin" href="/oauth/login">Sign in with Hevy</a>', retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
-      <p class="ro">Primed only changes a routine when you tap to save or replace. It never changes your workouts.</p>
-      <details><summary>What Primed reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
-      <p class="note">Your workouts pass through Primed's server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
+      <p class="ro">It only changes a routine when you tap to save or replace. It never changes your workouts.</p>
+      <details><summary>What Gradatim+ reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
+      <p class="note">Your workouts pass through Gradatim+'s server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
       <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></div>`;
   }
   /* signed in, but nothing has been read yet */

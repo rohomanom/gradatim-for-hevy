@@ -40,7 +40,9 @@ button{cursor:pointer}a{color:inherit}
 .glass>h2+small{display:block;margin-top:4px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;font:600 15px var(--display)}
 #who{max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 13px var(--text);background:var(--glass);border:1px solid var(--edge);border-radius:99px;padding:5px 12px}
-[data-test] .top span:first-child::after,[data-test] .brand::after{content:"Test copy";margin-left:10px;padding:3px 10px;border-radius:99px;background:var(--mid);color:var(--night);font:600 12px var(--text);vertical-align:2px}
+[data-test] .wm::after{content:"Test";padding:3px 9px;border-radius:99px;background:var(--mid);color:var(--night);font:600 12px var(--text);}
+.wm{display:inline-flex;flex:none;align-items:center;gap:8px;font:600 17px/1.2 var(--display);letter-spacing:-.015em;white-space:nowrap}
+.wm img{margin:-4px 0;border-radius:22.5%;box-shadow:0 0 0 1px var(--edge)}.wm svg{width:.74em;height:.74em;margin:0 0 .18em .1em;vertical-align:baseline}
 .hd{padding:10px 0 4px}
 h1:focus{outline:none}
 .why{margin-top:8px;color:var(--mute);line-height:1.42;max-width:46ch}
@@ -227,8 +229,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 /* sign-in landing page */
 .splash{max-width:460px;min-height:100dvh;justify-content:center;gap:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-.brand{display:flex;align-items:center;justify-content:center;gap:10px;font:600 20px var(--display)}
-.brand img{width:34px;height:34px;border-radius:10px;box-shadow:0 0 0 1px var(--edge)}
+.brand{text-align:center}.brand .wm{gap:12px;font-size:clamp(24px,7.4vw,29px)}.brand p{margin-top:8px;font-size:15px;color:var(--mute)}
 .splash .body{height:clamp(190px,35dvh,330px);filter:drop-shadow(0 0 22px rgba(126,224,176,.28))}
 .splash .glass{padding:22px 20px 14px}
 .splash details{margin-top:6px}.splash .ro{margin-top:10px;text-align:center;font-size:14px;color:var(--mute)}
