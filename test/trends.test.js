@@ -28,3 +28,10 @@ test("strength score, and no score without a bodyweight", () => {
   assert.equal(s.main.length, 5); assert.ok(s.score > 0 && s.score <= 100); assert.ok(s.change > 0); assert.equal(s.movers.length, 3); assert.equal(n.score, null); assert.equal(n.movers.length, 3); assert.equal(T.strength([], () => null, now).score, null);
 });
 test("chart survives one flat value and escapes text", () => { const c = T.chart([{ t: 1, v: 5 }, { t: 2, v: 5 }], { say: v => v + "<b>", day: t => "d" + t, label: "x" }); assert.ok(!/NaN|<b>/.test(c)); });
+
+const look = (phase, kg, fat, strength = 0) => { const b = days(9, 7, i => ({ weight_kg: 80 - i * kg, fat_percent: 18 - i * fat })), P = T.parts(b); return T.overview({ phase, weight: T.series(b, "weight_kg"), fat: T.series(b, "fat_percent"), lean: P.map(p => ({ d: p.d, v: p.lean })), strength, workouts: D.workouts }, now); };
+const row = (o, k) => o.rows.find(r => r.key === k);
+test("a good cut reads as on track", () => { const o = look("cut", -0.5, -0.5); assert.equal(o.sum[1], "On track"); assert.equal(o.rows.length, 5); assert.equal(o.missing.length, 0); });
+test("the same numbers read differently in a bulk", () => { const o = look("bulk", -0.5, -0.5); assert.equal(o.sum[1], "Off track"); assert.equal(row(o, "weight").word, "Going down"); assert.equal(row(o, "strength").tone, "mid"); });
+test("a bulk gaining mostly fat is flagged", () => { const o = look("bulk", 0.25, 0.4, 3); assert.equal(row(o, "weight").word, "On track"); assert.equal(row(o, "fat").word, "Rising quickly"); assert.equal(row(o, "lean").tone, "low"); assert.equal(o.sum[1], "Mixed"); });
+test("no readings says so rather than guessing", () => { const o = T.overview({ phase: "cut", weight: [], fat: [], lean: [], strength: null, workouts: D.workouts }, now); assert.equal(o.sum[1], "Not enough data yet"); assert.deepEqual(o.missing, ["weight", "body fat", "lean mass", "strength"]); assert.equal(T.overview({ phase: "cut", weight: [], fat: [], lean: [], strength: null, workouts: [] }, now).rows.length, 0); });

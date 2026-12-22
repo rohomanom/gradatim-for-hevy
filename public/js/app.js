@@ -107,11 +107,19 @@
   }
   const shortDay = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const latest = p => p[p.length - 1], pc = v => num(Math.round(v * 10) / 10) + "%";
-  function phaseTile() {
-    const { w, last, how, weeks } = pace(), P = S.phase && PH[S.phase];
-    return fold("Phase", `${phaseSeg()}${!P ? '<p class="small">Pick one to see whether your weight is moving the way you want.</p>' : !last ? '<p class="small">Log your weight in Hevy to see how it compares.</p>' : !w ? '<p class="small">Needs at least three weigh-ins across ten days in the last four weeks.</p>'
-      : `<div class="val">${w.kg > 0 ? "+" : w.kg < 0 ? "−" : ""}${mass(Math.abs(w.kg), 2)} a week</div><p class="small">${num(Math.abs(Math.round(w.pct * 100) / 100))}% of your bodyweight, from ${w.n} weigh-ins in the last four weeks.${S.goal ? " " + toGoal(last) + (weeks ? ", about " + plural(weeks, "week") + " away at this pace." : ".") : ""}</p>`}
-      ${P ? `<p class="small">${P[1]}</p>` : ""}${S.goal ? "" : '<p class="small"><a href="#settings">Set a goal weight in Settings</a></p>'}`, how ? `<span class="pill ${how[0]}">${how[1]}</span>` : "");
+  /* the top tile: what each metric says about the chosen phase */
+  function phaseTile(fat, lean) {
+    if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Primed whether you're cutting, maintaining or bulking, and this will show what your weight, body fat, lean mass and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
+    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, (t, v) => E.level(t, v, bodyweight())).change, workouts: D.workouts });
+    const sign = v => v > 0 ? "+" : v < 0 ? "−" : "", fmt = { weight: v => sign(v) + mass(Math.abs(v), 2) + " a week", fat: (v, n) => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points in " + n + " weeks", lean: (v, n) => sign(v) + mass(Math.abs(v)) + " in " + n + " weeks", strength: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points on last month", training: v => num(Math.round(v * 10) / 10) + " sessions a week" };
+    const list = a => E.join(a.map(r => r.name.toLowerCase())), cap = t => t[0].toUpperCase() + t.slice(1), head = { "On track": `Your ${name.toLowerCase()} is on track`, "Mostly on track": `Your ${name.toLowerCase()} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name.toLowerCase()}`, "Not enough data yet": "Not enough data yet" };
+    if (S.phase === "maintain") Object.assign(head, { "On track": "You're holding steady", "Mostly on track": "You're mostly holding steady" });
+    return fold("How you're getting on", `<div class="val">${head[o.sum[1]]}</div>
+      ${o.good.length || o.off.length ? `<p class="small">${o.good.length ? "Going well: " + list(o.good) + ". " : ""}${o.off.length ? "Worth watching: " + list(o.off) + "." : ""}</p>` : ""}
+      ${o.rows.map(r => `<div class="rm"><span>${r.name}<small>${fmt[r.key](r.by, r.weeks)}</small></span><b class="says"><i class="rq ${r.tone}"></i>${r.word}</b></div>`).join("")}
+      ${o.missing.length ? `<p class="small">${cap(E.join(o.missing))} ${o.missing.length > 1 ? "need" : "needs"} more recent readings in Hevy before ${o.missing.length > 1 ? "they" : "it"} can be judged.</p>` : ""}
+      ${S.goal && last ? `<p class="small">${toGoal(last)}${weeks ? ", about " + plural(weeks, "week") + " away at this pace" : ""}.</p>` : ""}
+      <p class="small">${PH[S.phase][1]} <a href="#settings-phase">Change phase or goal</a></p>`, `<span class="pill ${o.sum[0]}">${name}</span>`);
   }
   function madeOf() {
     const list = SPANS.slice(1), n = spans.mix || (list.find(([d]) => T.split(D.body, d).fat != null) || [91])[0], m = T.split(D.body, n), seg = spanSeg("mix", n, list);
@@ -142,7 +150,7 @@
     const W = weights(), F = T.series(D.body, "fat_percent"), G = T.series(D.body, "lean_mass_kg"), P = T.parts(D.body), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G, good = { cut: -1, bulk: 1 }[S.phase] || 0;
     const tapes = Object.keys(PARTS).filter(k => !/fat|lean/.test(k) && T.series(D.body, k).length), k = tapes.includes(tape) ? tape : tapes[0], M = k ? T.series(D.body, k) : [];
     const off = D.bodyOff ? '<p class="small">Hevy isn\'t sharing your measurements yet. <a href="/oauth/login">Sign in again to allow it</a>.</p>' : null, none = t => off || `<p class="small">${t}</p>`, on = p => `<small>${shortDay(T.at(latest(p).d))}</small>`;
-    return page("Progress", "", `${phaseTile()}
+    return page("Progress", "", `${phaseTile(F, lean)}
       ${fold("Weight", W.length ? `<div class="val">${mass(latest(W).v, 2)}${on(W)}</div>${S.goal ? `<p class="small">${toGoal(latest(W).v)}</p>` : ""}${track("w", W, { say: v => mass(v, 2), gap: v => mass(v), good, label: "Weight", ref: S.goal, refText: S.goal ? "Goal " + mass(S.goal) : "" })}` : none("Log your weight under Measures in Hevy and it will be charted here."))}
       ${fold("Body fat", F.length ? `<div class="val">${pc(latest(F).v)}${on(F)}</div>${P.length ? `<p class="small">About ${mass(latest(P).fat)} of fat, from your weight and body fat %.</p>` : ""}${track("f", F, { say: pc, gap: v => num(Math.round(v * 10) / 10) + " points", good: -1, color: "#d7a8ff", label: "Body fat" })}` : none("Log your body fat % under Measures in Hevy and it will be charted here."))}
       ${fold("Lean mass", lean.length ? `<div class="val">${mass(latest(lean).v)}${on(lean)}</div><p class="small">${est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."}</p>${track("l", lean, { say: v => mass(v), good: 1, color: "#7ee0b0", label: "Lean mass" })}` : none("Needs lean mass, or a weight and body fat % close together, in Hevy."))}
@@ -211,14 +219,14 @@
     const L = days();
     return page("Settings", "", `<section class="glass"><label class="f">What should Primed call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
       <a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
-      <section class="glass"><h2>Phase and goal</h2>${phaseSeg()}${S.phase ? `<p class="small">${PH[S.phase][1]}</p>` : ""}
+      <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>For strength levels, until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + clock(D.synced) : ""}. They're kept in this browser only.</p>
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Primed's permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
-      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, '<a class="back" href="#home">Home</a>');
+      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   /* ---------- sign in ---------- */
@@ -260,7 +268,7 @@
     const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true });
   }
   const setDays = l => { S.split = E.changeSplit(S.split, l); save(); };
-  addEventListener("hashchange", () => { msg = ""; ed = picking = null; draw(); });
+  addEventListener("hashchange", () => { msg = ""; ed = picking = null; draw(); if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {

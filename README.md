@@ -13,7 +13,7 @@ Live app: https://primed.primed-app.workers.dev
 1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
-4. **Home** shows what to train next, your last workout, and your weight and measurements from Hevy. In **Progress**, pick **Cut**, **Maintain** or **Bulk** to see whether your weight is on track.
+4. **Home** shows what to train next, your last workout, and your weight and measurements from Hevy. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
 5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
@@ -21,7 +21,7 @@ No saved routines? Workouts you repeat under the same name are used instead.
 ## What it does
 
 - **Home:** a greeting, today's suggestion, your last workout, body measurements and your week
-- **Phase:** cut, maintain or bulk, with your weekly weight change compared with the usual guide, and time to your goal weight
+- **How you're getting on:** what your weight, body fat, lean mass, strength and training say about your phase (cut, maintain or bulk), and time to your goal weight
 - **Body charts:** weight, body fat, lean mass and tape measurements over a week, a month, 3 months or a year
 - **Fat and lean change:** how much of your weight change was fat
 - **Strength and consistency:** a score out of 100, biggest movers, personal bests, sessions a week, and which workouts are slipping

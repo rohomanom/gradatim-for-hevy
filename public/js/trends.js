@@ -66,6 +66,35 @@ const Trends = (() => {
     };
   }
 
+  /* change along the trend over the last eight weeks: needs three readings across three weeks */
+  function drift(pts, now = Date.now()) {
+    const p = within(pts, 56, now), s = span(p);
+    return p.length < 3 || s < 21 ? null : { by: slope(p) * s, from: p[0].v, span: s };
+  }
+  /* What each metric says about the phase. tone is "" for good, "mid" for worth watching, "low" for the wrong way.
+     Small moves count as steady, because body fat readings and single sessions are noisy. */
+  function overview({ phase, weight, fat, lean, strength, workouts }, now = Date.now()) {
+    const rows = [], missing = [], add = (key, name, by, tone, word) => rows.push({ key, name, by, tone, word });
+    const w = weekly(weight, now), f = drift(fat, now), l = drift(lean, now), cut = phase === "cut", bulk = phase === "bulk";
+    if (w) add("weight", "Weight", w.kg, ...verdict(phase, w.pct)); else missing.push("weight");
+    if (f) {
+      const d = f.by > 0.4 ? 1 : f.by < -0.4 ? -1 : 0;
+      add("fat", "Body fat", f.by, ...(d < 0 ? ["", "Coming down"] : cut ? (d ? ["low", "Going up"] : ["mid", "Holding steady"]) : bulk ? (f.by > 1.5 ? ["mid", "Rising quickly"] : ["", d ? "Up a little" : "Holding steady"]) : d ? ["mid", "Creeping up"] : ["", "Holding steady"]));
+    } else missing.push("body fat");
+    if (l) {
+      const d = l.by > l.from * 0.007 ? 1 : l.by < -l.from * 0.007 ? -1 : 0;
+      add("lean", "Lean mass", l.by, ...(d > 0 ? ["", "Going up"] : d < 0 ? [bulk ? "low" : "mid", "Dropping"] : bulk ? ["mid", "Not up yet"] : ["", "Holding on to it"]));
+    } else missing.push("lean mass");
+    if (strength != null) add("strength", "Strength", strength, ...(strength > 1 ? ["", "Going up"] : strength < -4 ? ["low", "Dropping"] : strength < -1 ? ["mid", "Dipping"] : bulk ? ["mid", "Holding steady"] : ["", "Holding steady"])); else missing.push("strength");
+    /* sessions a week: the last four weeks against the eight before */
+    const t = workouts.map(x => (now - new Date(x.start_time)) / DAY), a = t.filter(x => x >= 0 && x < 28).length / 4, b = t.filter(x => x >= 28 && x < 84).length / 8;
+    if (a || b) add("training", "Training", a, ...(!a ? ["low", "Stopped"] : a < b * 0.75 ? ["mid", "Less than usual"] : a > b * 1.25 ? ["", "More than usual"] : ["", "Consistent"]));
+    rows.forEach(r => { const q = { fat: f, lean: l }[r.key]; if (q) r.weeks = Math.round(q.span / 7); });
+    const off = rows.filter(r => r.tone), body = rows.filter(r => r.key !== "training"), lead = rows.find(r => r.key === "weight");
+    const sum = !body.length ? ["none", "Not enough data yet"] : lead && lead.tone === "low" ? ["low", "Off track"] : !off.length ? ["", "On track"] : off.some(r => r.tone === "low") || off.length * 2 > rows.length ? ["mid", "Mixed"] : ["", "Mostly on track"];
+    return { rows, missing, sum, good: rows.filter(r => !r.tone), off, w };
+  }
+
   /* A line chart with the hub's look. pts are {t: ms, v}, oldest first. say(v) words a value, day(t) words a date. */
   let id = 0;
   function chart(pts, { color = "#7cc4ff", say, day, ref = null, refText = "", label = "" }) {
@@ -77,6 +106,6 @@ const Trends = (() => {
       ${ref == null ? "" : `<path d="M12 ${ry}H308" stroke="rgba(255,255,255,.5)" stroke-dasharray="4 4"/><text x="14" y="${ry < 24 ? ry + 14 : ry - 6}">${esc(refText)}</text>`}<path d="${line}L${end[0]} 104L14 104Z" fill="url(#${g})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${end[0]}" cy="${end[1]}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2"/>
       <text x="14" y="126">${esc(day(t0))}</text><text x="306" y="126" text-anchor="end">${esc(day(t1))}</text></svg>`;
   }
-  return { DAY, at, series, within, span, slope, weekly, PHASES, verdict, weeksTo, parts, split, strength, chart };
+  return { DAY, at, series, within, span, slope, weekly, PHASES, verdict, drift, overview, weeksTo, parts, split, strength, chart };
 })();
 if (typeof module !== "undefined") module.exports = Trends;

@@ -116,6 +116,7 @@ nav.off::before{opacity:0}
 .fold>summary+*{margin-top:16px}.val small{margin-left:10px;font:400 14px var(--text)}
 h3.label{margin-top:18px;font:500 12px/1.3 var(--text);letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .chips+.val{margin-top:14px}
+.rq{--c:var(--good);display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--c);vertical-align:1px}.rq.mid{--c:var(--mid)}.rq.low{--c:#ff8a94}.rm .says{font-size:14px;font-weight:500}
 .mv{font-weight:600;color:var(--ink);white-space:nowrap}.mv.u{color:var(--good)}.mv.d{color:var(--mid)}
 .score{display:flex;align-items:center;gap:16px}.score>b{flex:none;font:600 44px/1 var(--display)}.score .small{margin:0}
 .fold .rm{padding:10px 0;border-top:0;border-bottom:1px solid var(--hair)}.fold .rm:last-child{border:0;padding-bottom:0}.fold .rm span{overflow-wrap:anywhere}
