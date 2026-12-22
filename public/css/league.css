@@ -1,0 +1,41 @@
+/* The promotion and demotion screens shown when a lift changes level, from Ben's health hub. */
+.lg{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;color:#fff;cursor:pointer;overflow:hidden;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),radial-gradient(circle at 50% 44%,#3a2212 0,#120a06 48%,#000 85%);box-shadow:inset 0 0 140px 40px #000;animation:lgIn .25s ease-out,lgShake .5s 1.12s linear}
+.lg.dn{background:repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 1px,transparent 1px 3px),radial-gradient(circle at 50% 44%,#1c232c 0,#0a0d11 50%,#000 85%);animation:lgIn .25s ease-out,lgThud .35s 1.55s linear}
+.lgk{font:900 42px/1 Impact,"Haettenschweiler","Arial Narrow Bold","Oswald",sans-serif;font-stretch:condensed;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(#fff 0,#d9dee6 45%,#7c8594 55%,#c9cfd8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #000) drop-shadow(0 0 18px rgba(255,120,30,.55));opacity:0;animation:lgStamp .3s 1.12s cubic-bezier(.5,0,.9,.4) forwards}
+.lg.el .lgk{background:linear-gradient(#fff6c2 0,#ffcf3a 40%,#b86a00 58%,#ffd54a 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #000) drop-shadow(0 0 22px rgba(255,170,0,.8))}
+.lg.dn .lgk{filter:drop-shadow(0 2px 0 #000);background:linear-gradient(#c6ccd6,#59616e);-webkit-background-clip:text;background-clip:text;animation-delay:1.55s}
+.lgb{width:200px;height:14px;opacity:0;animation:lgFade .3s 1.3s forwards}.lg.dn .lgb{animation-delay:1.7s;filter:grayscale(1) brightness(.6)}
+.lgs{position:relative;width:240px;height:240px;display:grid;place-items:center}.lgs>*{grid-area:1/1}
+.lgo{animation:lgHeat .55s .1s ease-in both,lgCrush .3s .65s cubic-bezier(.6,0,1,.4) forwards}
+.lgn{opacity:0;animation:lgSlam .24s .9s cubic-bezier(.7,0,1,.5) forwards}
+.lg.el .lgh2{width:280px;height:280px}
+.lgw{width:80px;height:80px;border-radius:50%;border:6px solid rgba(255,190,110,.9);box-shadow:0 0 30px rgba(255,120,30,.8),inset 0 0 20px rgba(255,120,30,.6);opacity:0;animation:lgWave .7s 1.12s cubic-bezier(.1,.6,.3,1) forwards}
+.lgh2{width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,rgba(255,140,40,.55),rgba(255,60,0,.15) 45%,transparent 70%);opacity:0;animation:lgFade .4s 1.12s forwards,lgPulse 1.6s 1.6s ease-in-out infinite}.lg.el .lgh2{background:radial-gradient(circle,rgba(255,215,80,.7),rgba(255,110,0,.25) 45%,transparent 70%)}
+.lgp i{position:absolute;left:50%;top:50%;width:3px;height:var(--l);margin-left:-1.5px;border-radius:2px;background:linear-gradient(#fff,#ffd27a 30%,#ff7a1a 70%,transparent);transform-origin:50% 0;opacity:0;animation:lgSpark .7s calc(1.12s + var(--d)) cubic-bezier(.1,.8,.4,1) forwards}
+.lge i{position:absolute;bottom:-10px;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:#ff8a2a;box-shadow:0 0 6px 2px rgba(255,120,30,.8);opacity:0;animation:lgEmber var(--t) var(--d) linear infinite}.lg.el .lge i{background:#ffd54a;box-shadow:0 0 8px 3px rgba(255,190,40,.9)}
+.lgt{font:800 24px/1.1 Impact,"Arial Narrow Bold","Oswald",sans-serif;font-stretch:condensed;text-transform:uppercase;letter-spacing:.03em;max-width:320px;opacity:0;animation:lgFade .35s 1.4s forwards}.lgt em{font-style:normal;color:#ffb35a}.lg.el .lgt em{color:#ffd54a}.lg.dn .lgt{animation-delay:1.8s;color:#cfd5de}.lg.dn .lgt em{color:#8e98a8}
+.lgt small{display:block;font:500 13px/1.4 var(--text);text-transform:none;letter-spacing:0;color:rgba(230,235,245,.9);margin-top:8px}
+.lgh{min-height:44px;border:0;background:none;cursor:pointer;font:600 12px var(--text);letter-spacing:.18em;text-transform:uppercase;color:rgba(230,235,245,.8);opacity:0;animation:lgFade .4s 2s forwards}.lg.dn .lgh{min-height:44px;border:0;background:none;cursor:pointer;animation-delay:2.2s}
+.lgx{position:absolute;top:max(54px,env(safe-area-inset-top));right:16px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:600 12px var(--text);letter-spacing:.1em;text-transform:uppercase;border-radius:6px;min-height:44px;padding:7px 14px;cursor:pointer}
+.lg.dn .lgo{animation:lgCrackShake .5s .3s linear,lgDrop .55s 1s cubic-bezier(.6,0,1,.5) forwards}
+.lgcr{width:150px;height:150px;pointer-events:none}.lgcr path{fill:none;stroke:#05070a;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120;animation:lgCrack .35s .45s ease-out forwards,lgDrop .55s 1s cubic-bezier(.6,0,1,.5) forwards}.lgcr path+path{stroke:rgba(255,255,255,.35);stroke-width:1;animation-delay:.5s,1s}
+.lg.dn .lgn{animation:lgRise .7s 1.6s ease-out forwards}.lg.dn .lgn{filter:grayscale(.6) brightness(.7)}
+.lgm{display:flex;align-items:center;gap:14px}.lgm span{font:900 30px Impact,sans-serif;color:rgba(255,255,255,.5)}
+@keyframes lgIn{from{opacity:0}}
+@keyframes lgFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes lgHeat{0%{filter:none;transform:none}100%{filter:brightness(1.4) sepia(.6) saturate(3) hue-rotate(-20deg) drop-shadow(0 0 20px #ff6a00);transform:translate(1px,-1px)}}
+@keyframes lgCrush{0%{transform:none;opacity:1}100%{transform:scale(1.6,.05);opacity:0;filter:brightness(5)}}
+@keyframes lgSlam{0%{opacity:0;transform:scale(3.2)}100%{opacity:1;transform:scale(1)}}
+@keyframes lgStamp{0%{opacity:0;transform:scale(2)}100%{opacity:1;transform:scale(1)}}
+@keyframes lgShake{0%,100%{transform:none}10%{transform:translate(-9px,6px)}20%{transform:translate(8px,-7px)}30%{transform:translate(-7px,-4px)}40%{transform:translate(6px,5px)}55%{transform:translate(-4px,3px)}70%{transform:translate(3px,-2px)}85%{transform:translate(-1px,1px)}}
+@keyframes lgThud{0%,100%{transform:none}25%{transform:translateY(7px)}55%{transform:translateY(-3px)}80%{transform:translateY(1px)}}
+@keyframes lgWave{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(5);border-width:1px}}
+@keyframes lgPulse{50%{opacity:.6}}
+@keyframes lgSpark{0%{opacity:1;transform:rotate(var(--a)) translateY(30px) scaleY(.3)}30%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(var(--r)) scaleY(1)}}
+@keyframes lgEmber{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}50%{opacity:.5}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-900px)}}
+@keyframes lgCrackShake{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes lgCrack{to{stroke-dashoffset:0}}
+@keyframes lgDrop{0%{transform:none;opacity:1}100%{transform:translateY(260px) rotate(9deg);opacity:0;filter:grayscale(1) brightness(.4)}}
+@keyframes lgRise{0%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(.9)}}
+@media (prefers-reduced-motion:reduce){.lg,.lg *{animation:none!important;opacity:1!important}.lge,.lgp,.lgw,.lgcr{display:none}}
+.lg:focus{outline:none}

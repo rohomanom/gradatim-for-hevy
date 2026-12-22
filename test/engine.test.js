@@ -27,3 +27,35 @@ test("empty account doesn't break", () => { const rec = E.recovery([], tpl, {}, 
 test("split changes are dated", () => { let l = [{ d: "2026-01-01", days: [1] }]; l = E.changeSplit(l, [2], now); assert.deepEqual(E.splitAt(l, "2026-05-01"), [1]); assert.deepEqual(E.splitAt(l, "2026-12-22"), [2]); l = E.changeSplit(l, [3], now); assert.equal(l.length, 2); });
 test("print the sample day", () => { const { s, rec } = go(); console.log(s.why, Object.fromEntries(E.MUSCLES.map(m => [m, rec[m].pct])), "pace", E.pace(D.workouts), "streak", E.streak(D.workouts, now), "pbs", E.bests(E.lifts(D.workouts)).length); const r = D.routines[3]; console.log(E.fit(r, 0, E.pace(D.workouts)).full, r.exercises.map(e => { const t = E.target(e, D.workouts, tpl, rec); return [e.title, t.go, t.weight, t.reps, t.why, t.last.weight + "x" + t.last.reps].join(" | "); })); });
 test("pounds are spotted, kilos are left alone", () => { assert.equal(E.looksLikePounds(D.workouts), false); const lb = JSON.parse(JSON.stringify(D.workouts)); lb.forEach(w => w.exercises.forEach(e => e.sets.forEach(s => { if (s.weight_kg) s.weight_kg = Math.round(s.weight_kg / 2.5) * 5 / 2.20462; }))); assert.equal(E.looksLikePounds(lb), true); });
+
+const lift = (sets, ago = 7, id = "bench", title = "Bench Press (Barbell)") => ({ id: "x" + ago, title: "T", start_time: new Date(now - ago * 864e5).toISOString(), end_time: new Date(now - ago * 864e5 + 36e5).toISOString(), exercises: [{ title, exercise_template_id: id, sets: sets.map(([w, reps, rpe]) => ({ type: "normal", weight_kg: w, reps, rpe })) }] });
+const advise = (sets, range, prev) => E.target({ title: "Bench Press (Barbell)", exercise_template_id: "bench", sets: [{ type: "normal", range }] }, [lift(sets), ...(prev ? [lift(prev, 14)] : [])], tpl, null);
+test("RPE decides go up, stay or go down", () => {
+  const a = advise([[60, 8], [60, 8, 7.5]]); assert.equal(a.go, 1); assert.equal(a.weight, 62.5);
+  const b = advise([[60, 8], [60, 7, 9]]); assert.equal(b.go, 0); assert.equal(b.weight, 60); assert.equal(b.reps, 8);
+  const c = advise([[60, 6], [60, 4, 10]]); assert.equal(c.go, -1); assert.equal(c.weight, 57.5);
+  assert.equal(advise([[60, 5], [60, 4, 7]]).go, 0);
+});
+test("a rep range from the routine is used", () => {
+  assert.equal(advise([[60, 9], [60, 9, 7]], [8, 12]).go, 0);
+  const t = advise([[60, 12], [60, 12, 8]], [8, 12]); assert.equal(t.go, 1); assert.equal(t.reps, 8);
+  assert.equal(advise([[60, 5], [60, 5]], [3, 5]).go, 1); assert.equal(advise([[60, 5], [60, 5]]).go, 0);
+});
+test("swaps match the muscle, closest first, and skip what's already planned", () => {
+  const s = E.swaps(D.routines[0].exercises[0], D.workouts, tpl, ["incline"]);
+  assert.ok(s.length >= 3 && s.every(x => tpl[x.id].primary_muscle_group === "chest" && x.id !== "bench" && x.id !== "incline")); assert.ok(s.slice(0, 2).every(x => x.same)); assert.equal(s[s.length - 1].id, "fly");
+  assert.ok(!E.swaps({ exercise_template_id: "pulldown" }, D.workouts, tpl).some(x => x.id === "run")); assert.deepEqual(E.swaps({ exercise_template_id: "gone" }, D.workouts, tpl), []);
+});
+test("history handles bodyweight, assisted and repeated exercises", () => {
+  const w = [lift([[60, 10]], 2), lift([[50, 10]], 40), lift([[null, 8], [null, 11]], 3, "pullup", "Pull Up"), lift([[20, 8], [15, 6]], 4, "assist", "Pull Up (Assisted)")], twice = lift([[60, 5]], 1); twice.exercises.push(...lift([[80, 5]], 1).exercises);
+  const H = E.history([...w, twice]); assert.equal(H.pullup.points[0].v, 11); assert.ok(H.pullup.bw); assert.equal(H.assist.points[0].v, 15); assert.equal(H.bench.points.length, 3); assert.equal(H.bench.points[2].sets.length, 2);
+  const f = E.form(H.bench, now); assert.equal(f.cur, 93.3); assert.ok(Math.abs(f.by - 26.6) < 0.1);
+});
+test("levels follow bodyweight, and only main lifts count to the score", () => {
+  const b = E.level("Bench Press (Barbell)", 100, 80); assert.equal(b.name, "Intermediate"); assert.equal(b.pct, 50); assert.ok(b.main); assert.equal(E.level("Bench Press (Barbell)", 200, 80).i, 4);
+  assert.equal(E.level("Bicep Curl (Dumbbell)", 16, 80).main, false); assert.equal(E.level("Bench Press (Barbell)", 100, null), null); assert.equal(E.level("Pull Up (Assisted)", 20, 80), null);
+});
+test("personal bests only look backwards", () => {
+  const a = lift([[60, 8]], 20), b = lift([[65, 8]], 10), c = lift([[70, 8]], 1), P = E.pbs(b, [a, b, c], () => true);
+  assert.deepEqual(P.map(p => p.kind).sort(), ["e1rm", "session", "volume", "weight"]); assert.equal(P.find(p => p.kind === "weight").was, 60); assert.deepEqual(E.pbs(a, [a, b, c], () => true), []);
+});

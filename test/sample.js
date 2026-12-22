@@ -21,6 +21,9 @@ const Sample = (now = Date.now()) => {
     ["plank", "Hanging Leg Raise", "abdominals", [], 0, 0, 10]
   ];
   const exercise_templates = X.map(([id, title, m, s]) => ({ id, title, type: id === "plank" ? "reps_only" : "weight_reps", primary_muscle_group: m, secondary_muscle_groups: s, is_custom: false }));
+  /* exercises in Hevy's list that this person has never done, for the swaps */
+  [["benchdb", "Bench Press (Dumbbell)", "chest", ["triceps", "shoulders"]], ["benchm", "Chest Press (Machine)", "chest", ["triceps", "shoulders"]], ["fly", "Cable Fly Crossovers", "chest", []], ["pullup", "Pull Up", "lats", ["biceps"], "bodyweight_weighted"], ["assist", "Pull Up (Assisted)", "lats", ["biceps"], "bodyweight_assisted_reps"], ["dbrow", "Dumbbell Row", "upper_back", ["biceps", "lats"]], ["run", "Running", "cardio", [], "distance_duration"]]
+    .forEach(([id, title, m, s, type = "weight_reps"]) => exercise_templates.push({ id, title, type, primary_muscle_group: m, secondary_muscle_groups: s, is_custom: false }));
   const get = id => X.find(x => x[0] === id);
   const R = [
     ["r-push", "Push Day", [["bench", 4], ["ohp", 3], ["incline", 3], ["lateral", 4], ["pushdown", 3]]],

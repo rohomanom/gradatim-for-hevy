@@ -56,7 +56,7 @@ const Trends = (() => {
   function strength(lifts, level, now = Date.now()) {
     const ago = (p, a, b) => { const n = (now - new Date(p.t)) / DAY; return n >= a && n < b; }, best = a => a.length ? Math.max(...a.map(p => p.v)) : null;
     const all = lifts.map(L => ({ L, n: L.points.filter(p => ago(p, 0, 90)).length, now: best(L.points.filter(p => ago(p, 0, 30))), was: best(L.points.filter(p => ago(p, 30, 60))) })).filter(x => x.n);
-    const main = all.map(x => ({ ...x, v: x.now != null ? x.now : x.L.points[x.L.points.length - 1].v })).filter(x => level(x.L.title, x.v)).sort((a, b) => b.n - a.n).slice(0, 5);
+    const main = all.map(x => ({ ...x, v: x.now != null ? x.now : x.L.points[x.L.points.length - 1].v })).filter(x => (level(x.L.title, x.v) || {}).main).sort((a, b) => b.n - a.n).slice(0, 5);
     const pct = v => x => level(x.L.title, v(x)).pct, both = main.filter(x => x.now != null && x.was != null);
     return {
       main, score: main.length ? Math.round(mean(main.map(pct(x => x.v)))) : null,

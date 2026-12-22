@@ -195,20 +195,32 @@ const Engine = (() => {
     const at = s.filter(q => (q.weight_kg || 0) === top), reps = at.map(q => q.reps), min = Math.min(...reps), avg = reps.reduce((a, b) => a + b, 0) / reps.length;
     const rp = at.map(q => q.rpe).filter(v => v != null), rpe = rp.length ? Math.max(...rp) : null;
     const pr = ws[1] ? setsOf(ws[1]).filter(q => (q.weight_kg || 0) === top).map(q => q.reps) : [], pa = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
-    let go = 0, why;
-    if (rpe != null && rpe >= 9.5 && min < 6) { go = -1; why = "Last time was close to your limit"; }
-    else if (rpe != null && rpe <= 8 && min >= 6) { go = 1; why = "RPE " + rpe + " last time, so there's more in you"; }
-    else if (rpe != null) why = rpe >= 9 ? "RPE " + rpe + " was hard, so match it first" : "RPE " + rpe + " was about right, so add a rep";
+    /* a rep range set on the routine in Hevy decides when the weight goes up; without one, 6 reps is the floor */
+    const R = (ex.sets || []).map(q => q.range).find(Boolean), lo = R ? R[0] : 6, hi = R ? R[1] : null;
+    let go = 0, why, match = false;
+    if (rpe != null) {
+      if (rpe >= 9.5 && min < lo) { go = -1; why = "RPE " + rpe + " and down to " + min + " reps"; }
+      else if (rpe >= 9) { match = true; why = "RPE " + rpe + " was hard, so match it first"; }
+      else if (rpe > 8) why = "RPE " + rpe + " was about right, so build your reps";
+      else if (min >= (hi || 6)) { go = 1; why = "RPE " + rpe + (hi ? " at the top of your " + lo + " to " + hi + " range" : ", so you had more in the tank"); }
+      else why = hi ? "RPE " + rpe + ", so add reps until every set reaches " + hi : "Only " + min + " reps on a set, so build reps first";
+    }
+    else if (hi) {
+      if (min >= hi) { go = 1; why = "Every set reached " + hi + " reps, the top of your range"; }
+      else if (min < lo && pa != null && avg < pa) { go = -1; why = "Reps fell to " + min + ", below your " + lo + " to " + hi + " range"; }
+      else why = "Build up to " + hi + " reps on every set first";
+    }
     else if (min >= 12) { go = 1; why = "Every set reached 12 reps"; }
     else if (pa != null && min >= 8 && avg >= pa) { go = 1; why = "8 or more reps on every set, two sessions running"; }
-    else if (pa != null && min < 5 && avg < pa) { go = -1; why = "Reps dropped to " + min; }
+    else if (pa != null && min < 5 && avg < pa) { go = -1; why = "Reps fell to " + min + ", fewer than the time before"; }
     else why = "Build your reps before adding weight";
     const m = Object.entries(musclesOf(id, tpl)).find(q => q[1] === 1), p = m && rec ? rec[m[0]].pct : 100;
     if (p < 60) { go = Math.max(-1, go - 1); why = m[0] + " only " + p + "% recovered, so " + (go < 0 ? "go easier" : "hold for now"); }
-    else if (p < READY && go > 0) { go = 0; why = m[0] + " " + p + "% recovered, so hold for now"; }
+    else if (p < READY && go > 0) { go = 0; match = true; why = m[0] + " " + p + "% recovered, so hold for now"; }
     const st = step(id, ex.title, workouts, lb), weight = top ? Math.max(0, Math.round((top + (help ? -go : go) * st) * 100) / 100) : 0;
-    const aim = top ? (go > 0 ? Math.max(5, min - 1) : go < 0 ? min : min + 1) : Math.max(1, min + (go < 0 ? -1 : 1));
-    return { go, weight, reps: aim, help, why, last: { weight: top, reps, date: ws[0].start_time } };
+    const more = match ? Math.max(min, Math.round(avg)) : hi ? Math.max(min, Math.min(hi, min + 1)) : min + 1;
+    const aim = top ? (go > 0 ? (R ? lo : Math.max(5, min - 1)) : go < 0 ? min : more) : go < 0 ? Math.max(1, min - 1) : go > 0 ? min + 1 : more;
+    return { go, weight, reps: aim, help, why, last: { weight: top, reps, rpe, all: at.length === s.length, date: ws[0].start_time } };
   }
 
   /* true when most logged weights are whole pounds and not whole or half kilos */
@@ -253,17 +265,87 @@ const Engine = (() => {
   }
   /* rough strength standards as multiples of bodyweight, for the start of Novice, Intermediate, Advanced and Elite */
   const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
+  /* main: the big lifts that count towards the strength score. Anything unlisted uses a general scale. */
   function level(title, v, bw) {
-    if (!(bw > 0)) return null;
+    if (!(bw > 0) || /assist/i.test(title)) return null;
     const d = /dumbbell/i.test(title), R = [
-      [/leg extension|leg curl/i, [.4, .7, 1, 1.4]], [/deadlift/i, [1, 1.5, 2, 2.5]], [/leg press|hack/i, [1.5, 2.5, 3.5, 4.5]],
-      [/squat|lunge/i, d ? [.4, .65, .9, 1.2] : [.9, 1.4, 2, 2.5]], [/bench|chest press/i, d ? [.2, .35, .5, .7] : [.75, 1.25, 1.75, 2.25]],
-      [/pulldown|pull up|chin/i, [.75, 1.1, 1.5, 2]], [/row/i, d ? [.2, .35, .5, .7] : [.6, 1, 1.4, 1.9]], [/shoulder press|overhead press/i, d ? [.2, .3, .45, .6] : [.5, .8, 1.1, 1.5]]];
-    const t = (R.find(q => q[0].test(title)) || [])[1];
-    if (!t) return null;
-    const r = v / bw, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0;
-    return { name: LEVELS[i], i, next: i < 4 ? Math.ceil(t[i] * bw) : null, pct: i > 3 ? 100 : Math.round((i + (r - lo) / (t[i] - lo)) * 25) };
+      [/leg extension|leg curl/i, [.4, .7, 1, 1.4], 1], [/deadlift/i, [1, 1.5, 2, 2.5], 1], [/leg press|hack/i, [1.5, 2.5, 3.5, 4.5], 1],
+      [/squat|lunge/i, d ? [.4, .65, .9, 1.2] : [.9, 1.4, 2, 2.5], 1], [/incline bench/i, d ? [.25, .4, .6, .8] : [.75, 1.25, 1.75, 2.25], 1], [/bench|chest press/i, d ? [.2, .35, .5, .7] : [.75, 1.25, 1.75, 2.25], 1],
+      [/pulldown|pull up|chin/i, [.75, 1.1, 1.5, 2], 1], [/upright row/i, d ? [.12, .2, .3, .45] : [.3, .5, .8, 1.1]], [/row/i, d ? [.2, .35, .5, .7] : [.6, 1, 1.4, 1.9], 1], [/shoulder press|overhead press/i, d ? [.2, .3, .45, .6] : [.5, .8, 1.1, 1.5], 1],
+      [/arnold/i, [.2, .3, .45, .6]], [/raise|rear delt|reverse fly/i, /calf/i.test(title) ? [.5, 1, 1.5, 2.2] : d ? [.08, .15, .22, .3] : [.2, .4, .6, .9]], [/fly|crossover|pec deck/i, d ? [.2, .35, .5, .7] : [.75, 1.25, 1.75, 2.25]],
+      [/curl/i, d ? [.12, .2, .3, .45] : [.3, .5, .8, 1.1]], [/triceps|skull|pushdown|extension|dip/i, d ? [.1, .2, .3, .45] : [.3, .5, .8, 1.1]], [/shrug/i, d ? [.25, .45, .7, 1] : [.5, .9, 1.4, 2]], [/calf/i, [.5, 1, 1.5, 2.2]], [/./, [.5, .9, 1.4, 2]]];
+    const [, t, main] = R.find(q => q[0].test(title)) || R[R.length - 1], r = v / bw, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0, part = i > 3 ? 1 : (r - lo) / (t[i] - lo);
+    return { name: LEVELS[i], i, main: !!main, next: i < 4 ? Math.ceil(t[i] * bw) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25) };
   }
-  return { MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, level };
+
+  /* Every exercise over time, oldest first, one point per workout. v is the estimated one-rep max, the most reps when it's
+     bodyweight only (bw), or the least help when the machine assists (help). */
+  function history(workouts) {
+    const o = {};
+    newestFirst(workouts).reverse().forEach(w => w.exercises.forEach(e => {
+      const s = work(e), k = e.exercise_template_id; if (!s.length) return;
+      const L = o[k] || (o[k] = { id: k, points: [] }), last = L.points[L.points.length - 1];
+      L.title = e.title;
+      if (last && last.id === w.id) last.sets.push(...s); else L.points.push({ id: w.id, t: w.start_time, sets: [...s] });
+    }));
+    Object.values(o).forEach(L => {
+      const loaded = p => p.sets.some(s => s.weight_kg > 0), newest = L.points[L.points.length - 1];
+      L.help = /assist/i.test(L.title); L.bw = !L.help && !loaded(newest);
+      L.points = L.points.filter(p => L.bw ? !loaded(p) : loaded(p) || (L.help && p === newest));
+      L.points.forEach(p => p.v = L.bw ? Math.max(...p.sets.map(s => s.reps)) : L.help ? Math.min(...p.sets.map(s => s.weight_kg || 0)) : Math.round(Math.max(...p.sets.filter(s => s.weight_kg > 0).map(e1rm)) * 10) / 10);
+    });
+    return o;
+  }
+  /* the best of the last 30 days (or the latest, if there's nothing since) and how that compares with the 30 before */
+  function form(L, now = Date.now()) {
+    const best = (a, b) => { const v = L.points.filter(p => { const n = (now - new Date(p.t)) / 864e5; return n >= a && n < b; }).map(p => p.v); return v.length ? Math[L.help ? "min" : "max"](...v) : null; };
+    const a = best(0, 30), b = best(30, 60), cur = a != null ? a : L.points[L.points.length - 1].v;
+    return { cur, by: b == null ? 0 : cur - b };
+  }
+
+  const volume = w => w.exercises.reduce((a, e) => a + work(e).reduce((x, s) => x + (s.weight_kg || 0) * s.reps, 0), 0);
+  /* Personal bests set in one workout, judged only against the workouts before it. A first go or a tie doesn't count, and assisted
+     lifts are skipped because more weight there means more help. sameDay(x) says whether another workout is the same kind of session. */
+  function pbs(w, all, sameDay = () => false) {
+    const stats = x => {
+      const by = {}, out = {};
+      x.exercises.forEach(e => { const s = work(e); if (s.length && !/assist/i.test(e.title)) (by[e.exercise_template_id] || (by[e.exercise_template_id] = { title: e.title, s: [] })).s.push(...s); });
+      for (const id in by) { const s = by[id].s, k = s.filter(q => q.weight_kg > 0); out[id] = { title: by[id].title, v: k.length ? { e1rm: Math.round(Math.max(...k.map(e1rm)) * 10) / 10, weight: Math.max(...k.map(q => q.weight_kg)), volume: Math.round(k.reduce((a, q) => a + q.weight_kg * q.reps, 0)) } : { reps: Math.max(...s.map(q => q.reps)) } }; }
+      return out;
+    };
+    const cur = stats(w), best = {}, out = []; let session = 0;
+    all.filter(x => x.id !== w.id && new Date(x.start_time) < new Date(w.start_time)).forEach(x => {
+      const s = stats(x);
+      for (const id in s) if (cur[id]) for (const k in s[id].v) { const key = id + k; best[key] = Math.max(best[key] || 0, s[id].v[k]); }
+      if (sameDay(x)) session = Math.max(session, Math.round(volume(x)));
+    });
+    if (session && Math.round(volume(w)) > session) out.push({ kind: "session", id: null, title: null, was: session, v: Math.round(volume(w)) });
+    for (const id in cur) for (const k in cur[id].v) { const b = best[id + k]; if (b && cur[id].v[k] > b) out.push({ kind: k, id, title: cur[id].title, was: b, v: cur[id].v[k] }); }
+    return out;
+  }
+
+  /* ---------- swaps ---------- */
+  /* the movement a name describes, most exact first */
+  const MOVES = [["legcurl", /leg curl|nordic|hamstring curl/], ["legext", /leg extension/], ["thrust", /hip thrust|glute bridge/], ["hinge", /deadlift|good morning|back extension|hyperextension|pull through/], ["calf", /calf/], ["lunge", /lunge|split squat|step.?up/], ["squat", /squat|leg press|hack|pendulum/],
+    ["rear", /rear delt|reverse fly|face pull/], ["lateral", /lateral raise/], ["front", /front raise/], ["fly", /fly|crossover|pec deck|butterfly/], ["ohp", /(shoulder|overhead|military|arnold|push) press/], ["incline", /incline.*(bench|press)/], ["dip", /\bdips?\b/], ["bench", /bench|chest press|push.?up|floor press/],
+    ["pulldown", /pulldown|pull.?up|chin.?up/], ["pullover", /pullover|straight arm/], ["shrug", /shrug|upright row/], ["row", /\brow/], ["triceps", /triceps|pushdown|skull|kickback/], ["hammer", /hammer/], ["curl", /curl/], ["legraise", /leg raise|knee raise/], ["crunch", /crunch|sit.?up|\bab\b/]];
+  const moveOf = t => (MOVES.find(m => m[1].test(t.toLowerCase())) || [null])[0];
+  const NEAR = { incline: "bench", bench: "incline", hammer: "curl", curl: "hammer", lunge: "squat", squat: "lunge", dip: "triceps" };
+  /* what it's done on, from the end of Hevy's name: "Bench Press (Barbell)" */
+  const gearOf = t => ((t.match(/\(([^)]+)\)\s*$/) || [])[1] || "").toLowerCase();
+  /* Exercises for the same main muscle, closest first: the same movement, then ones this person has done, then different equipment,
+     since whatever was planned is busy. skip: exercise ids already in the session. */
+  function swaps(ex, workouts, tpl, skip = []) {
+    const id = ex.exercise_template_id, t = tpl[id], main = t && GROUP[t.primary_muscle_group], done = {};
+    if (!main) return [];
+    newestFirst(workouts).forEach(w => w.exercises.forEach(e => { if (work(e).length && !done[e.exercise_template_id]) done[e.exercise_template_id] = w.start_time; }));
+    const move = moveOf(t.title), gear = gearOf(t.title), timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x), side = new Set((t.secondary_muscle_groups || []).map(g => GROUP[g]));
+    return Object.values(tpl).filter(x => x.id !== id && !skip.includes(x.id) && GROUP[x.primary_muscle_group] === main && timed(x.type) === timed(t.type)).map(x => {
+      const m = moveOf(x.title), same = !!move && m === move;
+      return { id: x.id, title: x.title, last: done[x.id] || null, same,
+        score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (done[x.id] ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };
+    }).sort((a, b) => b.score - a.score || (a.title < b.title ? -1 : 1));
+  }
+  return { MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

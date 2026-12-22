@@ -13,7 +13,7 @@ Live app: https://primed.primed-app.workers.dev
 1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
-4. **Home** shows what to train next, your last workout, and your weight and measurements from Hevy. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
+4. **Home** shows what to train next, your last workout, and your weight and measurements from Hevy. **Today** gives the weight to use for each exercise, and a swap if a machine is busy. **Workouts** has your history, recovery and levels. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
 5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
@@ -21,6 +21,8 @@ No saved routines? Workouts you repeat under the same name are used instead.
 ## What it does
 
 - **Home:** a greeting, today's suggestion, your last workout, body measurements and your week
+- **Today:** the suggested session, or one you pick yourself. Each exercise says go up, stay or go down, from your reps and RPE last time, and offers swaps for the same muscle.
+- **Workouts:** a five-week date slider, streak, muscle recovery and balance, every session with its personal bests, and a level for each lift from Beginner to Elite, with a promotion screen when one moves up
 - **How you're getting on:** what your weight, body fat, lean mass, strength and training say about your phase (cut, maintain or bulk), and time to your goal weight
 - **Body charts:** weight, body fat, lean mass and tape measurements over a week, a month, 3 months or a year
 - **Fat and lean change:** how much of your weight change was fat
@@ -32,6 +34,9 @@ No saved routines? Workouts you repeat under the same name are used instead.
 All the maths is in [`public/js/engine.js`](public/js/engine.js) and [`public/js/trends.js`](public/js/trends.js), with tests.
 
 - **Recovery:** each session needs 24 hours plus 5 per set for a muscle, up to 96. Helper muscles count as half a set. The least recovered recent session decides.
+- **Go up, stay or go down:** RPE 8 or less with 6 or more reps on every top set means go up; RPE 9.5 or more with fewer than 6 means go down. If the routine has a rep range in Hevy, its top and bottom are used instead of 6. Without RPE, it goes by reps alone. A muscle that isn't recovered holds the weight or brings it down.
+- **Swaps:** the same main muscle, ranked by the same movement, whether you've done it before, and different equipment.
+- **Levels:** estimated one-rep max as a multiple of bodyweight, against approximate standards.
 - **Weekly weight change:** a straight line through the last four weeks of weigh-ins. It needs at least three, across ten days.
 - **Phase guide:** losing 0.5 to 1% of bodyweight a week in a cut ([Helms and others, 2014](https://pubmed.ncbi.nlm.nih.gov/24864135/)), gaining 0.25 to 0.5% in a bulk ([Iraki and others, 2019](https://pubmed.ncbi.nlm.nih.gov/31247944/)).
 - **Fat and lean change:** weight times body fat %, trended with a straight line. Lean is everything else, including water.

@@ -32,7 +32,7 @@ const Hevy = (() => {
   const sets = e => (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps, rpe: s.rpe }));
   /* only what the maths needs: no notes, photos or descriptions */
   const slimW = w => ({ id: w.id, title: w.title || "Workout", routine_id: w.routine_id || null, start_time: w.start_time, end_time: w.end_time, exercises: (w.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: sets(e) })) });
-  const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null })) })) });
+  const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null, ...(s.rep_range && s.rep_range.start && s.rep_range.end > s.rep_range.start ? { range: [s.rep_range.start, s.rep_range.end] } : {}) })) })) });
   const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [] });
 
   /* body measurements, newest first, up to 400. They need their own permission, so being refused here never signs anyone out. */
