@@ -53,7 +53,7 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { welcome: "Welcome", pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings" };
+  const HELP = { welcome: "Welcome", pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", about: "About Gradatim+" };
   const helpKey = () => !who ? "welcome" : ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
   const helpButton = () => { const k = helpKey(); return `<button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>`; };
   const film = document.createElement("dialog"); film.id = "help"; film.setAttribute("aria-labelledby", "help-t"); document.body.append(film);
@@ -735,8 +735,17 @@
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
+      <a class="glass go2" href="#about"><h2>About Gradatim+</h2><small>What it's for and what the name means</small></a>
       <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-recovery" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#home">Home</a>');
   }
+
+  const about = () => page("About Gradatim+", "Lift a little more, step by step.", `<section class="glass"><h2>What it's for</h2>
+        <p class="why">You already have a split you like. Gradatim+ helps you get stronger on it, whether you train 2 days a week or 6.</p>
+        <p class="why">You build strength and muscle by asking a little more of your body over time. That's called progressive overload. The hard part is knowing when to add weight and when to wait, so Gradatim+ works it out from the workouts you log in Hevy.</p></section>
+      <section class="glass"><h2>How it helps</h2><ul class="reads"><li><b>Picks your next workout</b><small>The one in your split that's due, with muscles that have recovered</small></li><li><b>Suggests each weight</b><small>Go up, stay or go down, based on how your last sets went</small></li><li><b>Shows your progress</b><small>Whether your body and strength are heading where you want</small></li></ul>
+        <p class="note">Suggestions are a guide, not medical or coaching advice. You decide what to lift.</p></section>
+      <section class="glass"><h2>The name</h2><p class="why">Gradatim is Latin for "step by step". Small steps, repeated, add up.</p></section>
+      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, '<a class="back" href="#settings">Settings</a>');
 
   /* ---------- add to the Home Screen ---------- */
   /* Comes after signing in and before setup. An iPhone's Home Screen app can't see a sign-in or a setup done in Safari, and signing in from inside it
@@ -791,7 +800,7 @@
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { home, today, workouts, workout, progress, split, settings, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
+  const VIEWS = { home, today, workouts, workout, progress, split, settings, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -803,7 +812,7 @@
     else view.innerHTML = adding ? addStep() : !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
-    nav.classList.toggle("off", ["settings", "split"].includes(here()));
+    nav.classList.toggle("off", ["settings", "split", "about"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
     loop(); deck(); if (D && here() === "checkin") startCheck(); else ci = null;

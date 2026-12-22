@@ -59,7 +59,7 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 
 The **?** at the top of each screen plays `public/videos/<name>.mp4`. Until a file is there it says the video is coming soon, so adding one is only adding the file. Use H.264 MP4s under 25 MB (Cloudflare's limit for one file).
 
-Names: `welcome` (sign-in page), `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home`, `checkin`, `today`, `workouts`, `workout` (one past session), `progress`, `split`, `settings`.
+Names: `welcome` (sign-in page), `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home`, `checkin`, `today`, `workouts`, `workout` (one past session), `progress`, `split`, `settings`, `about`.
 
 ## Run it yourself
 
