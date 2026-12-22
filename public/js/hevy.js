@@ -1,7 +1,7 @@
-/* Reads the signed-in person's Hevy data through the Worker and keeps a trimmed copy in this browser (IndexedDB).
+/* Reads the signed-in person's Hevy data through the Worker, sends the routine changes they save, and keeps a trimmed copy in this browser (IndexedDB).
    First visit: the newest 400 workouts. After that: only what changed since last time. */
 const Hevy = (() => {
-  const MAX_PAGES = 40, HOUR = 36e5;
+  const MAX_PAGES = 40, HOUR = 36e5, PICS = "https://pump-app.s3.eu-west-2.amazonaws.com/";
   class Fail extends Error { constructor(code) { super(code); this.code = code; } }
   const db = () => new Promise((ok, no) => { const r = indexedDB.open("primed", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const run = async (mode, f) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction("kv", mode), q = f(t.objectStore("kv")); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
@@ -33,7 +33,7 @@ const Hevy = (() => {
   /* only what the maths needs: no notes, photos or descriptions */
   const slimW = w => ({ id: w.id, title: w.title || "Workout", routine_id: w.routine_id || null, start_time: w.start_time, end_time: w.end_time, exercises: (w.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: sets(e) })) });
   const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null, ...(s.rep_range && s.rep_range.start && s.rep_range.end > s.rep_range.start ? { range: [s.rep_range.start, s.rep_range.end] } : {}) })) })) });
-  const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [] });
+  const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [], ...(String(t.thumbnail_url || "").startsWith(PICS) ? { pic: t.thumbnail_url } : {}) });
 
   /* body measurements, newest first, up to 400. They need their own permission, so being refused here never signs anyone out. */
   const PARTS = ["weight_kg", "fat_percent", "lean_mass_kg", "neck_cm", "shoulder_cm", "chest_cm", "left_bicep_cm", "right_bicep_cm", "left_forearm_cm", "right_forearm_cm", "abdomen", "waist", "hips", "left_thigh", "right_thigh", "left_calf", "right_calf"];
@@ -51,7 +51,7 @@ const Hevy = (() => {
   }
 
   async function sync(user, old, say = () => {}) {
-    const start = Date.now(), had = old && old.user === user ? old : null, d = { user, workouts: [], routines: [], exercise_templates: had ? had.exercise_templates : [], templatesAt: had ? had.templatesAt : 0, synced: start };
+    const start = Date.now(), had = old && old.user === user ? old : null, d = { user, workouts: [], routines: [], exercise_templates: had ? had.exercise_templates : [], templatesAt: had && had.templatesV === 2 ? had.templatesAt : 0, templatesV: 2, synced: start };
     if (had) {
       say("Checking for new workouts");
       const m = new Map(had.workouts.map(w => [w.id, w])), seen = new Set();
@@ -71,6 +71,22 @@ const Hevy = (() => {
     await store(d);
     return d;
   }
+  /* Change one routine in Hevy. Gives back the routine as Hevy now has it, and each changed exercise as it was. */
+  async function edit(id, changes, again = true) {
+    const r = await fetch("/api/routine?id=" + encodeURIComponent(id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) }).catch(() => { throw new Fail("offline"); });
+    if (r.ok) return r.json();
+    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return edit(id, changes, false); }
+    /* signed in, and still refused: the permission to edit routines is missing */
+    throw new Fail({ 401: "scope", 403: "scope", 404: "changed", 409: "changed", 429: "busy" }[r.status] || "hevy");
+  }
+  /* put a changed routine into the saved copy */
+  async function keep(d, routine) {
+    const names = Object.fromEntries(d.exercise_templates.map(t => [t.id, t.title])), q = slimR(routine);
+    q.exercises.forEach(e => { e.title = names[e.exercise_template_id] || e.title || "Exercise"; });
+    const next = { ...d, routines: d.routines.map(r => r.id === q.id ? q : r) };
+    await store(next);
+    return next;
+  }
   /* People who don't save routines still get suggestions: workouts they repeat by name stand in for them */
   function withRepeats(d, now = Date.now()) {
     if (d.routines.length) return d;
@@ -79,6 +95,6 @@ const Hevy = (() => {
     return { ...d, repeats: true, routines: [...by].filter(([, a]) => a.length > 1 && a[0].exercises.length).map(([k, a]) => ({ id: "t:" + k, title: a[0].title, exercises: a[0].exercises })) };
   }
   const logout = async () => { await wipe(); const r = await fetch("/api/logout", { method: "POST" }); if (!r.ok) throw new Fail("hevy"); };
-  return { session, sync, load, wipe, logout, withRepeats };
+  return { session, sync, edit, keep, load, wipe, logout, withRepeats };
 })();
 if (typeof module !== "undefined") module.exports = Hevy;

@@ -102,3 +102,14 @@ test("the hours shown are when a 10-set muscle turns ready", () => {
   for (const all of [24, 56, 96]) { assert.ok(E.recovery(w(all + 1), T, {}, now, { all, by: {} }).Chest.pct >= E.READY); assert.ok(E.recovery(w(all - 2), T, {}, now, { all, by: {} }).Chest.pct < E.READY); }
 });
 test("bad saved hours are dropped", () => assert.deepEqual(E.cleanHours({ all: "x", by: { Chest: 9999, Back: 72, Nope: 48 } }), { all: 56, by: { Back: 72 } }));
+test("search finds any exercise by its words, done ones first, and never mixes timed with counted", () => {
+  const ex = { exercise_template_id: "bench" }, ids = (q, skip) => E.find(ex, q, D.workouts, tpl, skip).map(x => x.id);
+  assert.deepEqual(ids("press machine").sort(), ["benchm", "legpress"]); assert.equal(ids("press machine")[0], "legpress");
+  assert.deepEqual(ids("running"), []); assert.deepEqual(ids("  "), []); assert.ok(!ids("press", ["ohp"]).includes("ohp")); assert.ok(!ids("bench").includes("bench"));
+});
+test("planned reads the top working sets of a routine", () => {
+  const p = E.planned({ sets: [{ type: "warmup", weight_kg: 90, reps: 5 }, { type: "normal", weight_kg: 65, reps: 8 }, { type: "normal", weight_kg: 75, reps: 6 }, { type: "normal", weight_kg: 75, reps: 4 }] });
+  assert.deepEqual(p, { top: 75, sets: 2, range: null, reps: [4, 6] });
+  assert.equal(E.planned({ sets: [{ type: "normal", weight_kg: 40 }, { type: "normal", weight_kg: 30 }] }, true).top, 30);
+  assert.deepEqual(E.planned({ sets: [{ type: "normal", weight_kg: null, reps: 8 }] }), { top: null, sets: 1, range: null, reps: [8, 8] });
+});

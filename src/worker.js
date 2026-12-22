@@ -1,4 +1,4 @@
-/* Primed's backend. It signs people in with Hevy and passes read-only requests on. It has no database:
+/* Primed's backend. It signs people in with Hevy, passes reads on, and makes one kind of change: editing a routine the person asked to edit. It has no database:
    Hevy's tokens live in an encrypted cookie that only this Worker can open, and workouts pass straight through to the browser. */
 const COOKIE = "__Host-primed", STATE = "__Host-primed-state", DAYS = 90;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -71,7 +71,54 @@ async function read(url, env, ck) {
   if (path.endsWith("/events")) { if (!since || isNaN(Date.parse(since))) return json({ error: "since" }, 400); q.set("since", new Date(since).toISOString()); }
   const r = await fetch(api(env) + path + "?" + q, { headers: { authorization: "Bearer " + s.a } });
   if (r.ok) return new Response(r.body, { headers: { ...SAFE, "content-type": "application/json" } });
-  return json({ error: r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 404 ? "none" : r.status === 403 ? "scope" : "hevy" }, [401, 403, 404, 429].includes(r.status) ? r.status : 502);
+  return refused(r);
+}
+const refused = r => json({ error: r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 404 ? "none" : r.status === 403 ? "scope" : "hevy" }, [401, 403, 404, 429].includes(r.status) ? r.status : 502);
+
+/* ---------- editing a routine ---------- */
+/* Hevy replaces the whole routine on every edit, so it is read fresh, changed as little as possible and sent back with everything else as it was.
+   What Hevy sends and what it accepts differ: supersets_id comes back as superset_id, and rest can arrive as text. */
+const value = v => v === undefined || v === "" ? null : v;
+const tidySet = s => ({ type: s.type || "normal", weight_kg: value(s.weight_kg), reps: value(s.reps), distance_meters: value(s.distance_meters), duration_seconds: value(s.duration_seconds), custom_metric: value(s.custom_metric), ...(s.rep_range ? { rep_range: { start: value(s.rep_range.start), end: value(s.rep_range.end) } } : {}) });
+const tidy = e => ({ exercise_template_id: e.exercise_template_id, superset_id: value(e.supersets_id !== undefined ? e.supersets_id : e.superset_id), rest_seconds: value(e.rest_seconds) == null ? null : Number(e.rest_seconds), notes: value(e.notes), sets: (e.sets || []).map(tidySet) });
+const ID = /^[\w-]{1,64}$/, whole = (v, max) => v == null || (Number.isInteger(v) && v > 0 && v <= max), load = v => v == null || (Number.isFinite(v) && v >= 0 && v <= 1000);
+/* i and id say which exercise, and must still match. Then one of:
+   kg (and reps): the new working weight. Only the sets at the top weight move, so warm-ups and lighter sets stay. help: assisted, so the top is the lightest.
+   to (and kg): another exercise in the same place, with the same sets, reps and rest.
+   restore: an exercise as it was before a swap. */
+const valid = c => c && Number.isInteger(c.i) && c.i >= 0 && ID.test(c.id) && (c.restore ? ID.test(c.restore.exercise_template_id) && Array.isArray(c.restore.sets) && c.restore.sets.length <= 60 : c.to != null ? ID.test(c.to) && load(c.kg) : c.kg != null && load(c.kg) && whole(c.reps, 200));
+export function edit(routine, changes) {
+  const exercises = (routine.exercises || []).map(tidy), before = [];
+  for (const c of changes) {
+    const e = exercises[c.i];
+    if (!e || e.exercise_template_id !== c.id) return null;
+    before.push(structuredClone(e));
+    const work = e.sets.filter(s => s.type !== "warmup");
+    if (c.restore) exercises[c.i] = tidy(c.restore);
+    else if (c.to != null) { e.exercise_template_id = c.to; e.sets.forEach(s => s.weight_kg = s.type === "warmup" ? null : value(c.kg)); }
+    else {
+      const kg = work.map(s => s.weight_kg).filter(v => v > 0), top = kg.length ? Math[c.help ? "min" : "max"](...kg) : null;
+      work.filter(s => top == null || (s.weight_kg > 0 && Math.abs(s.weight_kg - top) < 0.01)).forEach(s => { s.weight_kg = c.kg; if (c.reps && !s.rep_range) s.reps = c.reps; });
+    }
+  }
+  return { before, body: { routine: { title: routine.title, ...(routine.notes ? { notes: routine.notes } : {}), exercises } } };
+}
+async function change(url, request, env, ck) {
+  const s = ck[COOKIE] && await open(env, ck[COOKIE]);
+  if (!s) return json({ error: "signed-out" }, 401);
+  const id = url.searchParams.get("id") || "", b = await request.json().catch(() => null), list = b && b.changes;
+  if (!ID.test(id) || !Array.isArray(list) || !list.length || list.length > 60 || !list.every(valid)) return json({ error: "changes" }, 400);
+  const at = api(env) + "/v1/routines/" + id, headers = { authorization: "Bearer " + s.a };
+  const get = async () => { const r = await fetch(at, { headers }); if (!r.ok) return [r]; const o = await r.json(), q = o.routine || o; return [r, Array.isArray(q) ? q[0] : q]; };
+  const [r, now] = await get();
+  if (!r.ok) return refused(r);
+  const next = now && edit(now, list);
+  if (!next) return json({ error: "changed" }, 409);
+  const put = await fetch(at, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(next.body) });
+  if (!put.ok) return refused(put);
+  /* read it back, so the page shows what Hevy really stored */
+  const [, saved] = await get().catch(() => []);
+  return json({ before: next.before, routine: saved || { ...now, exercises: next.body.routine.exercises } });
 }
 
 export default {
@@ -87,6 +134,7 @@ export default {
         if (env.TEST_COPY) r.headers.set("x-test-copy", "1"); /* lets the page label itself, so it's never mistaken for the live app */
         return r;
       }
+      if (p === "/api/routine" && request.method === "POST") return await change(url, request, env, ck);
       if (request.method !== "GET") return json({ error: "method" }, 405);
       if (p === "/oauth/login") return await login(url, env);
       if (p === "/oauth/callback") return await callback(url, env, ck);

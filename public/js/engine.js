@@ -394,6 +394,20 @@ const Engine = (() => {
         score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (done[x.id] ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };
     }).sort((a, b) => b.score - a.score || (a.title < b.title ? -1 : 1));
   }
-  return { HOURS, hoursFor, cleanHours, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
+  /* any exercise whose name has all the words, ones this person has done first. Timed and counted exercises aren't mixed, because the sets carry over. */
+  function find(ex, q, workouts, tpl, skip = []) {
+    const words = plain(q).split(" ").filter(Boolean), t = tpl[ex.exercise_template_id], timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x), done = {};
+    if (!words.length) return [];
+    newestFirst(workouts).forEach(w => w.exercises.forEach(e => { if (work(e).length && !done[e.exercise_template_id]) done[e.exercise_template_id] = w.start_time; }));
+    return Object.values(tpl).filter(x => x.id !== ex.exercise_template_id && !skip.includes(x.id) && (!t || timed(x.type) === timed(t.type)) && words.every(w => plain(x.title).includes(w)))
+      .map(x => ({ id: x.id, title: x.title, last: done[x.id] || null })).sort((a, b) => !!b.last - !!a.last || a.title.length - b.title.length || (a.title < b.title ? -1 : 1));
+  }
+  /* what the routine has now for an exercise: the top working weight (the least help when it's assisted), and the sets at that weight */
+  function planned(ex, help) {
+    const s = (ex.sets || []).filter(q => q.type !== "warmup"), kg = s.map(q => q.weight_kg).filter(v => v > 0), top = kg.length ? Math[help ? "min" : "max"](...kg) : null;
+    const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
+    return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
+  }
+  return { find, planned, HOURS, hoursFor, cleanHours, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

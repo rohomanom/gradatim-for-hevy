@@ -45,3 +45,43 @@ test("measurements pass through, and a missing permission is told apart from a f
   assert.equal((await run("/api/measurements", { headers: ck })).status, 200); assert.deepEqual(hit, ["https://api.hevyapp.com/v1/body_measurements?page=1&pageSize=10"]);
   global.fetch = async () => new Response("", { status: 403 }); const r = await run("/api/measurements", { headers: ck }); assert.equal(r.status, 403); assert.equal((await r.json()).error, "scope");
 });
+
+/* ---------- editing a routine ---------- */
+const PLAN = () => ({ id: "r1", title: "Push", folder_id: 3, notes: "Go steady", exercises: [
+  { index: 0, title: "Bench", exercise_template_id: "bench", supersets_id: 2, rest_seconds: "120", notes: "Elbows in", sets: [{ index: 0, type: "warmup", weight_kg: 75, reps: 10 }, { index: 1, type: "normal", weight_kg: 65, reps: 8 }, { index: 2, type: "normal", weight_kg: 75, reps: 8 }, { index: 3, type: "normal", weight_kg: 75, reps: null, rep_range: { start: 6, end: 8 } }] },
+  { index: 1, title: "Plank", exercise_template_id: "plank", supersets_id: null, rest_seconds: 0, notes: "", sets: [{ index: 0, type: "normal", duration_seconds: 60 }] }] });
+test("a new weight moves only the top working sets, and everything else goes back as it was", async () => {
+  const { edit } = await setup(), { body, before } = edit(PLAN(), [{ i: 0, id: "bench", kg: 77.5, reps: 7 }]), [b, p] = body.routine.exercises;
+  assert.deepEqual(b.sets.map(s => [s.type, s.weight_kg, s.reps]), [["warmup", 75, 10], ["normal", 65, 8], ["normal", 77.5, 7], ["normal", 77.5, null]]);
+  assert.deepEqual(b.sets[3].rep_range, { start: 6, end: 8 }); assert.deepEqual([b.superset_id, b.rest_seconds, b.notes], [2, 120, "Elbows in"]);
+  assert.deepEqual([p.superset_id, p.rest_seconds, p.notes, p.sets[0].duration_seconds], [null, 0, null, 60]);
+  assert.deepEqual([body.routine.title, body.routine.notes, "folder_id" in body.routine, "supersets_id" in b, "index" in b.sets[0]], ["Push", "Go steady", false, false, false]);
+  assert.equal(before[0].sets[2].weight_kg, 75);
+});
+test("a swap keeps the sets, and restoring it puts back exactly what was there", async () => {
+  const { edit } = await setup(), a = edit(PLAN(), [{ i: 0, id: "bench", to: "machine", kg: 60 }]), m = a.body.routine.exercises[0];
+  assert.deepEqual([m.exercise_template_id, m.superset_id, m.rest_seconds, m.sets.map(s => s.weight_kg)], ["machine", 2, 120, [null, 60, 60, 60]]);
+  const back = edit(a.body.routine, [{ i: 0, id: "machine", restore: a.before[0] }]);
+  assert.deepEqual(back.body, edit(PLAN(), []).body);
+  assert.equal(edit(PLAN(), [{ i: 1, id: "bench", kg: 80 }]), null); assert.equal(edit(PLAN(), [{ i: 9, id: "bench", kg: 80 }]), null);
+});
+test("sets with no weight take the new one, and assisted lifts go by the least help", async () => {
+  const { edit } = await setup(), kg = (sets, c) => edit({ title: "x", exercises: [{ exercise_template_id: "a", sets }] }, [{ i: 0, id: "a", ...c }]).body.routine.exercises[0].sets.map(s => s.weight_kg);
+  assert.deepEqual(kg([{ type: "normal", weight_kg: null }, { type: "normal" }], { kg: 20 }), [20, 20]);
+  assert.deepEqual(kg([{ type: "normal", weight_kg: 40 }, { type: "normal", weight_kg: 30 }], { kg: 25, help: true }), [40, 25]);
+});
+test("a routine is read, changed, written and read back", async () => {
+  const { run, seal } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "tok", r: "r", x: 9e15, u: "u" }) }, hit = []; let now = PLAN();
+  const post = (id, changes, h = {}) => run("/api/routine?id=" + id, { method: "POST", headers: { ...ck, ...h }, body: JSON.stringify({ changes }) });
+  global.fetch = async (u, o = {}) => { hit.push([o.method || "GET", u, o.headers.authorization]); if (o.method === "PUT") { now = { ...now, ...JSON.parse(o.body).routine }; return Response.json({}); } return Response.json({ routine: now }); };
+  const r = await post("r1", [{ i: 0, id: "bench", kg: 80, reps: 6 }]), o = await r.json(), at = "https://api.hevyapp.com/v1/routines/r1";
+  assert.equal(r.status, 200); assert.equal(o.routine.exercises[0].sets[2].weight_kg, 80); assert.equal(o.before[0].sets[2].weight_kg, 75); assert.deepEqual(hit, [["GET", at, "Bearer tok"], ["PUT", at, "Bearer tok"], ["GET", at, "Bearer tok"]]);
+  hit.length = 0;
+  assert.equal((await post("r1", [{ i: 0, id: "other", kg: 80 }])).status, 409); assert.equal(hit.filter(h => h[0] === "PUT").length, 0);
+  hit.length = 0;
+  for (const bad of [[], [{ i: 0, id: "bench" }], [{ i: 0, id: "bench", kg: -5 }], [{ i: 0, id: "bench", kg: "80" }], [{ i: 0, id: "bench", kg: 80, reps: 1.5 }], [{ i: 0, id: "bench", to: "../x" }], [null]]) assert.equal((await post("r1", bad)).status, 400);
+  assert.equal((await post("..%2Fworkouts", [{ i: 0, id: "bench", kg: 80 }])).status, 400); assert.equal((await post("r1", [{ i: 0, id: "bench", kg: 80 }], { "sec-fetch-site": "cross-site" })).status, 403);
+  assert.equal((await run("/api/routine?id=r1", { method: "POST", body: "{}" })).status, 401); assert.equal(hit.length, 0);
+  global.fetch = async (u, o = {}) => o.method === "PUT" ? new Response("", { status: 403 }) : Response.json({ routine: now });
+  const no = await post("r1", [{ i: 0, id: "bench", kg: 80 }]); assert.equal(no.status, 403); assert.equal((await no.json()).error, "scope");
+});

@@ -36,7 +36,7 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, levels: null, hours: null, sore: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, levels: null, hours: null, sore: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
@@ -137,7 +137,7 @@
     const n = deckCards().length; i = ((i % n) + n) % n;
     if (i !== deckAt) {
       const c = deal(), id = c.list[i].day.id;
-      S.pick = i === c.first ? null : { d: E.ymd(Date.now()), id, t: Date.now() }; swapping = null; save(); deckAt = i;
+      S.pick = i === c.first ? null : { d: E.ymd(Date.now()), id, t: Date.now() }; calm(); save(); deckAt = i;
       const to = deal(); deckCards().forEach((el, k) => { const t = tagOf(to, k), g = el.querySelector(".tag"); g.className = "tag " + t[0]; g.textContent = t[1]; });
       $("#under").innerHTML = underCards(to);
     }
@@ -214,44 +214,214 @@
   const toGoal = kg => { const g = Math.abs(S.goal - kg); return g < 0.05 ? "At your goal" : mass(g) + (kg > S.goal ? " above" : " below") + " your goal"; };
 
   /* ---------- today ---------- */
-  let swapping = null;
-  const swapsNow = () => S.swaps && S.swaps.d === E.ymd(Date.now()) ? S.swaps.m : {};
-  function setSwap(k, id) { const m = { ...swapsNow() }; if (id) m[k] = id; else delete m[k]; S.swaps = { d: E.ymd(Date.now()), m }; swapping = null; }
-  /* the session's exercises with today's swaps applied. k names the slot, was is what the routine had there. */
-  const slots = at => at.routine.exercises.map((e, i) => { const k = at.routine.id + "|" + i + "|" + e.exercise_template_id, to = tpl[swapsNow()[k]]; return { k, was: e, e: to ? { ...e, title: to.title, exercise_template_id: to.id } : e, swapped: !!to }; });
+  /* Two kinds of change. Weights wait in S.pend until Save. A swap is either a note for today that the person carries out in Hevy (S.swaps),
+     or a replacement that goes into their routines straight away, with what was there kept for the day in S.undo.
+     All are keyed by slot: routine | position | exercise. */
+  const isToday = o => !!o && o.d === E.ymd(Date.now());
+  const swapsNow = () => isToday(S.swaps) ? S.swaps.m : {}, pendNow = () => isToday(S.pend) ? S.pend.m : {}, undoNow = () => isToday(S.undo) ? S.undo.m : {};
+  const put = (name, m, k, v) => { m = { ...m }; if (v) m[k] = v; else delete m[k]; S[name] = { d: E.ymd(Date.now()), m }; };
+  /* armed: the slot asking "Accept?". tuning: the slot whose weight is being set by hand. rolling: the weight change to animate, once. closing: the slot sliding shut */
+  let armed = null, tuning = null, rolling = null, closing = null, M = [], said = "", saidT;
+  const still = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const calm = () => { armed = tuning = rolling = closing = null; };
+  /* the session's exercises with today's swaps applied. k names the slot, was is what the routine has there. */
+  const slots = at => at.routine.exercises.map((e, i) => { const k = at.routine.id + "|" + i + "|" + e.exercise_template_id, to = tpl[swapsNow()[k]]; return { k, i, r: at.routine, was: e, e: to ? { ...e, title: to.title, exercise_template_id: to.id } : e, swapped: !!to }; });
   function pickDay(id) {
-    const s = state(); swapping = null;
+    const s = state(); calm();
     S.pick = s.auto && s.auto.day.id === id ? null : { d: E.ymd(Date.now()), id, t: Date.now() };
   }
   const reps = a => a.join(", ");
-  function lastTime(t, title) {
+  function lastTime(t) {
     const l = t.last; if (!l) return "";
-    return `Last: ${l.weight ? wt(l.weight) + (t.help ? " help" : "") : "bodyweight"} × ${reps(l.reps)}${l.all ? "" : " (top sets)"}, ${l.rpe == null ? "no RPE logged" : "RPE " + num(l.rpe)}, ${ago(l.date)}`;
+    return `Last: ${l.weight ? wt(l.weight) + (t.help ? " help" : "") : "bodyweight"} × ${reps(l.reps)}${l.all ? "" : " (top sets)"}${l.rpe == null ? "" : " at RPE " + num(l.rpe)}, ${ago(l.date)}`;
   }
-  const VERDICT = { 1: ["u", "↑ Go up"], 0: ["", "= Stay"], "-1": ["d", "↓ Go down"] };
+  const ICO = (d, w = 2.4) => `<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:${w}"><path d="${d}"/></svg>`;
+  const BULB = ICO("M9 18h6M10 21h4M8.5 15c0-1.5-2.5-3-2.5-6a6 6 0 0112 0c0 3-2.5 4.5-2.5 6z", 1.8), UP = ICO("M12 19V5M6 11l6-6 6 6"), DOWN = ICO("M12 5v14M6 13l6 6 6-6"), UNDO = ICO("M8 5L4 9l4 4M4 9h10a5 5 0 010 10H9"), TICK = ICO("M5 12.5l5 5 9-11"), SWAP = ICO("M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4", 1.9);
+  const pic = id => tpl[id] && tpl[id].pic ? `<img class="pic" src="${esc(tpl[id].pic)}" alt="" width="60" height="60">` : "";
+  /* Everything a tile needs. plan: what the routine has now. base: the weight to start from. offer: the suggestion differs from the routine.
+     can: the weight can be saved, so there is a real routine and a weight in it. */
+  function model(x, rec) {
+    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb"), plan = E.planned(x.was, t.help), can = !D.repeats && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
+    const base = can ? plan.top != null ? plan.top : t.last.weight : t.weight || null, offer = can && t.weight > 0 && wt(base) !== wt(t.weight);
+    return { ...x, t, plan, can, base, offer, step: can ? E.step(x.e.exercise_template_id, x.e.title, D.workouts, S.unit === "lb") : 0 };
+  }
+  const due = () => M.filter(m => m.offer && !pendNow()[m.k]);
+  const waitingOn = () => M.filter(m => m.can && pendNow()[m.k]);
+  /* pounds go to Hevy as exact pounds, or it would show 24.9 for 25 */
+  const exact = kg => S.unit === "lb" ? Math.round(kg * LB * 2) / 2 * 0.45359237 : kg;
+  const nb = t => t.replace(/ /g, "\u00a0");
+  const span = r => r[0] === r[1] ? plural(r[0], "rep") : r[0] + "–" + r[1] + " reps";
+  function lift(m) {
+    const { t, plan, k, base } = m, p = m.can ? pendNow()[k] : null, kg = p ? p.kg : base, open = armed === k, n = m.i;
+    const own = plan.reps ? span(plan.reps) : t.reps ? plural(t.reps, "rep") : "", aim = t.reps ? plural(t.reps, "rep") : "";
+    const count = !m.can || (p ? p.sug && !plan.range : !m.offer && !t.go) ? aim : own;
+    const sets = m.can ? plan.sets : Math.max(1, m.e.sets.filter(q => q.type !== "warmup").length);
+    const [v, u] = kg > 0 ? wt(kg).split(" ") : [], roll = rolling && rolling.k === k && !still() ? rolling : null;
+    let reel = "";
+    if (roll) { const a = Array.from({ length: 6 }, (_, j) => wt(roll.a + (roll.b - roll.a) * j / 5).split(" ")[0]); a[5] = v; if (roll.b < roll.a) a.reverse(); reel = `<i class="reel ${roll.b < roll.a ? "dn" : "up"}" aria-hidden="true">${a.map(q => `<i>${q}</i>`).join("")}</i>`; }
+    const head = kg > 0 ? `<span class="nm${roll ? " on" : ""}"><span>${v}</span>${reel}</span><small>${u}${t.help ? " help" : ""}</small>` : t.timed ? "Match last time" : t.first ? "Start light" : "Bodyweight";
+    const big = m.can ? `<button type="button" class="hw" id="w-${n}" data-tune="${esc(k)}" aria-expanded="${tuning === k}" aria-label="${v} ${u}${t.help ? " help" : ""}. Set your own weight">${head}</button>` : `<div class="hw${kg > 0 ? "" : " wd"}">${head}</div>`;
+    const up = t.weight > base, better = t.help ? !up : up, btn = (c, d, label, inner) => `<button type="button" class="${c}" id="r-${n}" ${d}="${esc(k)}" aria-label="${esc(label)}">${inner}</button>`;
+    const side = m.swapped ? '<span class="amber">Swap<br>in Hevy</span>'
+      : p ? p.sug ? btn("yes", "data-back", `Accepted ${wt(kg)}. Undo`, BULB + "<span>Undo</span>") : btn("own", "data-back", `Changed to ${wt(kg)}. Undo`, UNDO + "<span>Undo</span>")
+      : m.offer ? open ? btn("ask " + (better ? "u" : "d"), "data-accept", `Accept recommendation ${wt(t.weight)} for ${m.e.title}?`, `<span>Accept recommendation ${wt(t.weight)}?</span>`) : btn("tip " + (better ? "u" : "d"), "data-arm", `Recommendation for ${m.e.title}: go ${up ? "up" : "down"} to ${wt(t.weight)}`, BULB + (up ? UP : DOWN))
+      : m.can ? t.go ? `<span class="in">${TICK}In Hevy</span>` : "<span>Same<br>weight</span>"
+      : t.first ? "<span>New<br>to you</span>" : t.timed ? "" : t.go ? `<span class="${t.go > 0 ? "good" : "amber"}">Go ${t.go > 0 ? "up" : "down"}</span>` : "<span>Stay</span>";
+    return `<div class="lift${open ? " open" : closing === k ? " shut" : ""}" data-lift="${n}"><div class="lp"><div class="ln">${big}<span class="rx">${nb(plural(sets, "set"))}${count && !t.timed && !t.first ? " " + nb("× " + count) : ""}</span></div>${side ? `<div class="sg">${side}</div>` : ""}</div>
+      ${m.can && tuning === k ? `<div class="tune"><button type="button" id="tl-${n}" data-nudge="${esc(k)}" data-by="-1">− ${wt(m.step)}</button><button type="button" id="tm-${n}" data-nudge="${esc(k)}" data-by="1">+ ${wt(m.step)}</button><button type="button" id="td-${n}" data-tune="${esc(k)}">Done</button></div>` : ""}</div>`;
+  }
+  const allBtn = () => { const n = due().length; return n > 1 ? `<button type="button" class="txt" id="all">Accept ${n === 2 ? "both" : "all " + n}</button>` : ""; };
+  const bar = () => { const n = waitingOn().length; return n ? `<div class="svb"><span role="status">${plural(n, "unsaved weight change")}</span><button type="button" id="save-w">Save</button></div>` : said ? `<div class="svb ok"><span role="status">${esc(said)}</span></div>` : ""; };
+  /* redraw only the parts that move, so the pictures don't blink */
+  function patch() {
+    if (here() !== "today" || !$("#svb")) return;
+    const id = (document.activeElement || {}).id;
+    view.querySelectorAll("[data-lift]").forEach(el => { const m = M[+el.dataset.lift], h = document.createElement("template"); h.innerHTML = lift(m); if (h.innerHTML !== el.outerHTML) el.replaceWith(h.content.firstElementChild); });
+    $("#all-w").innerHTML = allBtn(); $("#svb").innerHTML = bar(); rolling = closing = null;
+    const el = id && document.activeElement === document.body && document.getElementById(id); if (el) el.focus({ preventScroll: true });
+  }
+  function disarm() { if (armed == null) return; closing = armed; armed = null; patch(); }
+  /* kg null puts the routine's own weight back */
+  function setWeight(m, kg, sug) {
+    const p = pendNow()[m.k], from = p ? p.kg : m.base, to = kg == null ? m.base : kg;
+    put("pend", pendNow(), m.k, wt(to) === wt(m.base) ? null : { kg: to, sug: !!sug });
+    rolling = wt(from) === wt(to) ? null : { k: m.k, a: from, b: to };
+  }
+  function tell(t) { said = t; clearTimeout(saidT); saidT = setTimeout(() => { said = ""; if ($("#svb")) $("#svb").innerHTML = bar(); }, 5000); }
   function today() {
     const s = state();
     if (s.kind === "none") return D.routines.length
       ? page("Today", "Link at least one Hevy routine to a workout and today's session appears here.", '<a class="big" href="#split">Go to my split</a>')
       : page("Today", "Save a routine in Hevy, or log the same workout twice, then come back. Primed reads those to plan your session.", '<button type="button" class="big" id="sync">Check again</button>');
-    const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, lb = S.unit === "lb", X = slots(at), ids = X.flatMap(x => [x.e.exercise_template_id, x.was.exercise_template_id]), L = days();
+    const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, L = days(), X = M = slots(at).map(x => model(x, rec));
     const title = next ? "Done for today" : s.kind === "rest" ? "Rest or go light" : esc(at.day.name), n = at.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
     const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
-    const tiles = X.map(({ k, was, e, swapped }, i) => {
-      const t = E.target(e, D.workouts, tpl, rec, lb), v = t.first ? ["none", "New"] : VERDICT[t.go], sets = Math.max(1, e.sets.filter(q => q.type !== "warmup").length), open = swapping === k;
-      const big = t.timed ? "Match last time" : t.first ? "Start light" : t.weight ? wt(t.weight) + (t.help ? " help" : "") : "Bodyweight";
-      return `<section class="glass ex"><div class="exh"><h3>${esc(e.title)}</h3><span class="wav ${v[0]}">${v[1]}</span></div>
-        <div class="wan">${big}<small>${t.timed || t.first ? plural(sets, "set") : sets + " × " + plural(t.reps, "rep")}</small></div>
-        ${t.last ? `<p class="small">${lastTime(t)}</p>` : ""}<p class="small"><b>${esc(t.why.replace(/\.$/, ""))}.</b></p>
-        ${swapped ? `<p class="small">Swapped in for ${esc(was.title)}. <button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo</button></p>` : ""}
-        <button type="button" class="mini sws" id="sw-${i}" data-swap="${esc(k)}" aria-expanded="${open}">${open ? "Close" : "Machine busy? Swap it"}</button>${open ? swapList(k, was, e, ids, i) : ""}</section>`;
+    const tiles = X.map(m => {
+      const { k, was, e, swapped, t, i } = m, img = pic(e.exercise_template_id), undo = undoNow()[k];
+      return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3><p class="small">${swapped ? "In place of " + esc(was.title) : lastTime(t) || "Not in your workouts yet"}</p></div></div>
+        ${lift(m)}
+        ${swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>${t.last ? `<p class="small">${lastTime(t)}</p>` : ""}` : `<p class="small"><b>${esc(t.why.replace(/\.$/, ""))}.</b></p>`}
+        ${undo ? `<p class="small">Replaced ${esc(undo.was)} in ${esc(E.join(undo.list.map(q => q.title)))}.</p>` : ""}
+        <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
     }).join("");
+    rolling = closing = null;
     return page(title, esc(next ? "You've trained today. " + at.day.name + " is next. " + s.why : s.why), `
       <section class="glass"><div class="lwr" style="margin:0">${mark(at.day)}<div class="val">${next || s.kind === "rest" ? esc(at.day.name) + "<small>" + plural(X.length, "exercise") + ", " : plural(X.length, "exercise") + "<small>"}about ${Math.round(n * E.pace(D.workouts))} min</small></div><span class="pill ${pill[0]}">${pill[1]}</span></div>
         ${s.list.length > 1 ? `<h3 class="label" id="chg">Change workout</h3><div class="wad" data-keep role="group" aria-labelledby="chg">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>` : ""}</section>
-      <div class="exs" style="--c:${esc(at.day.color)}"><h2 class="label">${esc(at.day.name)} exercises</h2>${tiles}</div>
-      <p class="foot">From your Hevy routine ${esc(at.routine.title)}. ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels. Picks and swaps last for today and don't change anything in Hevy.</p>`);
+      <div class="exs" style="--c:${esc(at.day.color)}"><div class="exl"><h2 class="label">${esc(at.day.name)} exercises</h2><span id="all-w">${allBtn()}</span></div>${tiles}</div>
+      <p class="foot">${D.repeats ? `From your repeated workout ${esc(at.routine.title)}. Save it as a routine in Hevy and Primed can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p><div id="svb">${bar()}</div>`);
   }
+
+  /* ---------- the Save and Swap popups ---------- */
+  /* sheet: null, {save: true}, or a swap: {m, q: search text, x: the chosen exercise, mode: "manual" or "swap", also: other routines to change} */
+  const box = document.createElement("dialog"); box.id = "sheet"; document.body.append(box);
+  let sheet = null, sending = false, wrong = "";
+  const CLOSE = `<button type="button" class="shx" data-x aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button>`, dot = on => `<i class="dot${on ? " on" : ""}"></i>`;
+  const WRONG = { scope: "Hevy hasn't given Primed permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Primed last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
+  const fault = () => wrong ? `<p class="alert" role="alert">${esc(WRONG[wrong] || WRONG.hevy)}${wrong === "scope" ? ' <a href="/oauth/login">Sign in again to allow it</a>' : ""}</p>` : "";
+  const lastOf = (was, id) => E.target({ ...was, title: tpl[id].title, exercise_template_id: id }, D.workouts, tpl, null, S.unit === "lb").last || null;
+  const before = (was, x) => { if (!x.last) return "New to you"; const l = lastOf(was, x.id); return (l && l.weight ? wt(l.weight) + " × " + Math.max(...l.reps) + ", " : "") + ago(x.last); };
+  /* other routines with the same exercise in */
+  const elsewhere = m => D.repeats ? [] : D.routines.filter(r => r.id !== m.r.id && r.exercises.some(e => e.exercise_template_id === m.was.exercise_template_id));
+  function options() {
+    const { m, q } = sheet, skip = M.flatMap(x => [x.e.exercise_template_id, x.was.exercise_template_id]), words = q.trim(), a = words ? E.find(m.was, words, D.workouts, tpl, skip) : E.swaps(m.was, D.workouts, tpl, skip), show = a.slice(0, words ? 40 : 8);
+    return `<h3 class="label" role="status">${words ? a.length ? plural(a.length, "match").replace("matchs", "matches") : "No matches. Try fewer words." : a.length ? "Good alternatives" : "Nothing else in your Hevy list trains the same muscle. Try a search."}</h3><ul class="opts">${show.map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before(m.was, x)}</small></span></button></li>`).join("")}</ul>`;
+  }
+  function sheetHtml() {
+    if (sheet.save) {
+      const W = waitingOn(), r = M[0].r;
+      return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy.</p>
+        <ul class="chg">${W.map(m => `<li><span>${esc(m.e.title)}</span><b>${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</b></li>`).join("")}</ul><p class="small">Warm-ups and lighter sets stay as they are.</p>${fault()}
+        <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : "Save to Hevy"}</button><button type="button" class="more2" data-x>Keep editing</button>`;
+    }
+    const { m, x, mode, also } = sheet, manual = mode === "manual", others = elsewhere(m), top = `<div class="shh"><h2 id="sht">Swap exercise</h2>${CLOSE}</div><p class="small">In place of ${esc(m.was.title)}</p>`;
+    if (!x) return `${top}<input id="find" type="search" aria-label="Search exercises" placeholder="Search exercises" autocomplete="off" value="${esc(sheet.q)}"><div id="opts">${options()}</div>`;
+    const way = (k, name, note) => `<button type="button" class="way" id="m-${k}" data-mode="${k}" ${pressed(mode === k)}>${dot(mode === k)}<span><b>${name}</b><small>${note}</small></span></button>`;
+    return `${top}<div class="cho">${pic(x)}<span><b>${esc(tpl[x].title)}</b><small>${before(m.was, { id: x, last: (lastOf(m.was, x) || {}).date })}</small></span><button type="button" class="txt" id="sh-again">Change</button></div>
+      ${way("manual", "Manual change", "Just for today. Primed won't change Hevy, so you'll need to swap it there yourself.")}
+      ${D.repeats ? "" : way("swap", "Replace in my routines…", `Primed changes ${esc(m.r.title)} in Hevy for good.`)}
+      ${manual ? "" : others.map((r, i) => `<label class="tick"><input type="checkbox" id="a-${i}" data-also="${esc(r.id)}"${also.includes(r.id) ? " checked" : ""}>Also replace it in ${esc(r.title)}</label>`).join("")}${fault()}
+      <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : manual ? "OK, I'll swap it in Hevy" : "Replace exercise"}</button>`;
+  }
+  function drawSheet() {
+    const id = (document.activeElement || {}).id; box.className = sheet.save ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
+    if (!box.open) box.showModal();
+    const el = id && box.querySelector("#" + CSS.escape(id)); if (el) el.focus();
+  }
+  function openSheet(o) { wrong = ""; sheet = o; armed = closing = null; drawSheet(); }
+  function shutSheet() { if (sending) return; sheet = null; if (box.open) box.close(); }
+  box.addEventListener("cancel", e => { if (sending) e.preventDefault(); });
+  box.addEventListener("close", () => { sheet = null; });
+  /* One change at a time, and never while Hevy is being read, or the older copy would land on top. jobs: [{r: routine, changes}].
+     Stops at the first that fails and reports it; the ones before it did go through. */
+  async function send(jobs) {
+    sending = true; wrong = ""; drawSheet();
+    const done = [];
+    while (running) await new Promise(r => setTimeout(r, 120));
+    running = true;
+    try {
+      for (const j of jobs) {
+        const o = await Hevy.edit(j.r.id, j.changes);
+        D = await Hevy.keep(D, o.routine);
+        done.push({ ...j, before: o.before });
+      }
+    } catch (e) { wrong = e.code || "hevy"; }
+    running = sending = false;
+    if (wrong === "signed-out") { box.close(); await forget(); history.replaceState(null, "", "#connect-ended"); draw(); return null; }
+    if (wrong === "changed") refresh(true);
+    return done;
+  }
+  async function saveWeights() {
+    const W = waitingOn(), r = M[0].r, P = pendNow();
+    const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(P[m.k].sug && m.t.reps ? { reps: m.t.reps } : {}) })) }]);
+    if (!done) return;
+    if (!done.length) return drawSheet();
+    W.forEach(m => put("pend", pendNow(), m.k, null)); calm(); save(); shutSheet(); tell("Saved to Hevy"); draw(true);
+  }
+  async function replaceIt() {
+    const { m, x, also } = sheet, id = m.was.exercise_template_id, l = lastOf(m.was, x), kg = l && l.weight ? l.weight : null;
+    const jobs = [m.r, ...elsewhere(m).filter(r => also.includes(r.id))].map(r => ({ r, changes: r.exercises.map((e, i) => ({ i, id, to: x, kg })).filter(c => r === m.r ? c.i === m.i : r.exercises[c.i].exercise_template_id === id) }));
+    const done = await send(jobs);
+    if (!done) return;
+    if (!done.length) return drawSheet();
+    put("pend", pendNow(), m.k, null); put("swaps", swapsNow(), m.k, null);
+    put("undo", undoNow(), [m.r.id, m.i, x].join("|"), { was: m.was.title, list: done.map(j => ({ id: j.r.id, title: j.r.title, back: j.changes.map((c, n) => ({ i: c.i, id: x, restore: j.before[n] })) })) });
+    const missed = jobs.slice(done.length).map(j => j.r.title); calm(); save(); shutSheet(); wrong = "";
+    tell(missed.length ? `Replaced in ${E.join(done.map(j => j.r.title))}, but not in ${E.join(missed)}` : "Replaced in Hevy"); draw(true);
+  }
+  /* put the exercises back as they were, in every routine the swap changed */
+  async function putBack(k) {
+    const u = undoNow()[k]; if (!u || sending) return;
+    const b = view.querySelector("[data-putback]"); if (b) { b.disabled = true; b.textContent = "Updating Hevy"; }
+    sending = true; while (running) await new Promise(r => setTimeout(r, 120)); running = true;
+    const left = [...u.list]; let bad = "";
+    try { while (left.length) { const o = await Hevy.edit(left[0].id, left[0].back); D = await Hevy.keep(D, o.routine); left.shift(); } } catch (e) { bad = e.code || "hevy"; }
+    running = sending = false;
+    if (bad === "signed-out") { await forget(); history.replaceState(null, "", "#connect-ended"); return draw(); }
+    /* the first in the list is the one on screen; once it's back its slot has gone, so what's left is only reported */
+    put("undo", undoNow(), k, left.length === u.list.length ? u : null); put("pend", pendNow(), k, null); calm(); save();
+    tell(!bad ? "Put back in Hevy" : left.length === u.list.length ? WRONG[bad] || WRONG.hevy : "Not put back in " + E.join(left.map(q => q.title)) + ". Change it in Hevy."); draw(true);
+    if (bad === "changed") refresh(true);
+  }
+  box.addEventListener("click", e => {
+    if (e.target === box) return shutSheet();
+    const b = e.target.closest("button"); if (!b || sending) return;
+    const d = b.dataset;
+    if ("x" in d) return shutSheet();
+    if (d.choose) { wrong = ""; sheet.x = d.choose; drawSheet(); return $("#sh-again", box).focus(); }
+    if (b.id === "sh-again") { wrong = ""; sheet.x = null; drawSheet(); return $("#find", box).focus(); }
+    if (d.mode) { wrong = ""; sheet.mode = d.mode; return drawSheet(); }
+    if (b.id !== "sh-go") return;
+    if (sheet.save) return void saveWeights();
+    if (sheet.mode === "swap") return void replaceIt();
+    const { m, x } = sheet; put("swaps", swapsNow(), m.k, x); put("pend", pendNow(), m.k, null); calm(); save(); shutSheet(); draw(true);
+  });
+  box.addEventListener("input", e => {
+    if (e.target.id === "find") { sheet.q = e.target.value; $("#opts", box).innerHTML = options(); }
+    else if (e.target.dataset.also) { const id = e.target.dataset.also; sheet.also = e.target.checked ? [...sheet.also, id] : sheet.also.filter(q => q !== id); }
+  });
+  /* a picture that won't load leaves the plain numbered tile */
+  [view, box].forEach(n => n.addEventListener("error", e => { if (e.target.className !== "pic") return; const h = e.target.closest(".exh"); if (h) h.classList.remove("p"); e.target.remove(); }, true));
   /* The workout strip goes round for ever when it's too wide to fit. The strip is made LOOPS turns long and its buttons are moved along to
      wherever it has been scrolled, because changing scrollLeft mid-swipe would stop the swipe dead on iPhones. Copies fill the turn out to
      three screens, so fast swipes don't outrun it; screen readers and the keyboard only get the originals. */
@@ -274,13 +444,6 @@
   }
   /* back to the middle turn, which looks the same */
   const recentre = () => { const s = $(".wad"); if (s && turnW) { s.scrollLeft = s.scrollLeft % turnW + turnW * LOOPS / 2; spin(); } };
-  /* close matches first, then everything else for the same muscle */
-  function swapList(k, was, e, ids, i) {
-    const all = E.swaps(was, D.workouts, tpl, ids), best = all.slice(0, 5), rest = all.slice(5).sort((a, b) => a.title < b.title ? -1 : 1);
-    if (!all.length) return '<p class="small">Nothing in your Hevy exercise list trains the same muscle.</p>';
-    const say = x => { if (!x.last) return "New to you"; const t = E.target({ ...was, title: x.title, exercise_template_id: x.id }, D.workouts, tpl, null, S.unit === "lb"); return (t.last && t.last.weight ? wt(t.last.weight) + " × " + Math.max(...t.last.reps) + ", " : "") + ago(x.last); };
-    return `<ul class="swl">${best.map((x, j) => `<li><button type="button" id="to-${i}-${j}" data-to-swap="${esc(x.id)}" data-k="${esc(k)}"><span><b>${esc(x.title)}</b><small>${say(x)}</small></span></button></li>`).join("")}</ul>${rest.length ? `<label class="f">Or choose another for the same muscle<select id="any-${i}" data-any="${esc(k)}"><option value="">Choose an exercise</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select></label>` : ""}`;
-  }
 
   /* ---------- workouts, laid out like the health hub ---------- */
   const OTHER = { id: "other", name: "Other", icon: "db", color: "#b9c4dd" }, PLATE = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg>';
@@ -557,11 +720,11 @@
     const why = trouble || bye || WHY[location.hash.split("-")[1]];
     return `<div class="in splash"><div class="brand"><img src="icon.svg" alt="" width="34" height="34">Primed</div>
       <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
-      <section class="glass"><h1>Know what to train today</h1><p class="why">Primed reads your Hevy workouts and measurements to suggest your next session, and to show how your body and strength are changing.</p>
+      <section class="glass"><h1>Know what to train today</h1><p class="why">Primed reads your Hevy workouts and measurements to suggest your next session and its weights, and to show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
       ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: '<a class="big" id="signin" href="/oauth/login">Sign in with Hevy</a>', retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
-      <p class="ro">Read-only. Primed can't change anything in Hevy.</p>
-      <details><summary>What Primed reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
+      <p class="ro">Primed only changes a routine when you tap to save or replace. It never changes your workouts.</p>
+      <details><summary>What Primed reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
       <p class="note">Your workouts pass through Primed's server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
       <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></div>`;
   }
@@ -601,10 +764,12 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = ""; ed = picking = swapping = null; draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } const part = who && { "#settings-phase": "#phase", "#settings-recovery": "#recovery" }[location.hash]; if (part && $(part)) $(part).scrollIntoView({ block: "center" }); });
+    msg = ""; ed = picking = null; calm(); if (sheet) shutSheet(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } const part = who && { "#settings-phase": "#phase", "#settings-recovery": "#recovery" }[location.hash]; if (part && $(part)) $(part).scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
+    /* a tap anywhere else closes the question without accepting */
+    if (!e.target.closest("[data-accept], [data-arm]")) disarm();
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
     if (b.id === "again") return void start();
@@ -613,9 +778,21 @@
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }
     if (b.id === "ci-skip" || b.id === "ci-back") { ci.i += b.id === "ci-skip" ? 1 : -1; ci.near = true; return step(true); }
     if (d.day) { pickDay(d.day); save(); return draw(true); }
-    else if (d.swap) swapping = swapping === d.swap ? null : d.swap;
-    else if (d.toSwap || d.unswap) { const card = b.closest(".ex"), i = [...view.querySelectorAll(".ex")].indexOf(card); setSwap(d.k || d.unswap, d.toSwap); save(); draw(true); const to = $("#sw-" + i); if (to) to.focus({ preventScroll: true }); return; }
-    else if (d.week) { const s = $("#wkd"); return s.scrollBy({ left: +d.week * s.scrollWidth / WEEKS, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
+    if (d.arm || d.accept || d.back || d.tune || d.nudge || b.id === "all") {
+      const m = M.find(q => q.k === (d.arm || d.accept || d.back || d.tune || d.nudge));
+      if (d.arm) { closing = armed; armed = m.k; }
+      else if (d.accept) { armed = null; closing = m.k; setWeight(m, m.t.weight, true); }
+      else if (d.back) setWeight(m, null);
+      else if (d.tune) tuning = tuning === m.k ? null : m.k;
+      else if (d.nudge) { const p = pendNow()[m.k], v = Math.max(m.step, Math.round(((p ? p.kg : m.base) + d.by * m.step) * 100) / 100); setWeight(m, v, wt(v) === wt(m.t.weight)); }
+      else due().forEach(q => setWeight(q, q.t.weight, true));
+      save(); return patch();
+    }
+    if (b.id === "save-w") return openSheet({ save: true });
+    if (d.swap) return openSheet({ m: M[+d.swap], q: "", x: null, mode: "manual", also: [] });
+    if (d.putback) return void putBack(d.putback);
+    if (d.unswap) { const id = b.id.replace("un-", "sw-"); put("swaps", swapsNow(), d.unswap, null); save(); draw(true); const to = document.getElementById(id); if (to) to.focus({ preventScroll: true }); return; }
+    if (d.week) { const s = $("#wkd"); return s.scrollBy({ left: +d.week * s.scrollWidth / WEEKS, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
     else if (d.lifts) { liftDay = d.lifts; moreLifts = false; openRow = null; }
     else if (b.id === "mlf") moreLifts = !moreLifts;
     else if (b.id === "mrs") moreMonth = !moreMonth;
@@ -674,13 +851,13 @@
   view.addEventListener("input", e => { if (e.target.id === "rng") { reach = +e.target.value; e.target.setAttribute("aria-valuetext", REACH[reach][1]); $("#radar").innerHTML = radar(); } if (e.target.id === "ed-name" && ed) ed.name = e.target.value; });
   view.addEventListener("change", e => {
     const d = e.target.dataset;
-    if (d.any) { if (e.target.value) { setSwap(d.any, e.target.value); save(); draw(true); } }
-    else if (d.link) { setEditing(Split.link(editing(), editing()[+d.to].id, d.link)); draw(true); }
+    if (d.link) { setEditing(Split.link(editing(), editing()[+d.to].id, d.link)); draw(true); }
     else if (e.target.id === "bw" || e.target.id === "goal") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S[e.target.id] = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
   view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "hrs") openHours = e.target.open; }, true);
   view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
+  addEventListener("keydown", e => { if (e.key === "Escape") disarm(); });
   let wide = innerWidth;
   addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); aim(); });
   /* touch or point at a chart to read the nearest value */
@@ -701,7 +878,7 @@
   const mine = () => BASE + ":" + who.user;
   /* back to the sign-in page, leaving nothing of theirs behind */
   function forget() {
-    who = null; D = null; ed = picking = null; busy = trouble = ""; gate = "ready";
+    who = null; D = null; ed = picking = null; calm(); M = []; busy = trouble = ""; gate = "ready";
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     paint();
     return Hevy.wipe();
@@ -712,7 +889,7 @@
   }
   /* don't redraw under someone who is typing; the next tap or tab shows the new numbers */
   const typing = () => (document.activeElement || {}).type !== "range" && /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
-  const redraw = () => { if (!typing()) draw(true); };
+  const redraw = () => { if (!typing() && !sheet && armed == null) draw(true); };
   let running = false;
   async function refresh(force) {
     if (running || !who || (!force && D.synced && Date.now() - D.synced < 3e5)) return;

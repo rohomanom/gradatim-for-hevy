@@ -2,7 +2,7 @@
 
 **See what to train next, and whether your body and strength are heading where you want.**
 
-Primed is a companion for [Hevy](https://hevy.com). It reads your workouts, routines and body measurements, picks the session in your split that's due and ready, and charts your progress against your training phase.
+Primed is a companion for [Hevy](https://hevy.com). It reads your workouts, routines and body measurements, picks the session in your split that's due and ready, puts the weights you accept into your Hevy routine, and charts your progress against your training phase.
 
 Live app: https://primed.primed-app.workers.dev
 
@@ -10,10 +10,10 @@ Live app: https://primed.primed-app.workers.dev
 
 ## Try it
 
-1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
+1. Open the link and tap **Sign in with Hevy**, then approve access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
-4. **Home** puts the suggested workout in front; swipe the cards to pick another. **Check in** asks how sore recently trained muscles are. **Today** gives the weight to use for each exercise, and a swap if a machine is busy. **Workouts** has your history, recovery and levels. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
+4. **Home** puts the suggested workout in front; swipe the cards to pick another. **Check in** asks how sore recently trained muscles are. **Today** suggests a weight for each exercise: tap the lightbulb to accept it, then **Save** to put it in your Hevy routine. If a machine is busy, swap the exercise for the day or replace it in your routines. **Workouts** has your history, recovery and levels. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
 5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
@@ -36,6 +36,7 @@ All the maths is in [`public/js/engine.js`](public/js/engine.js) and [`public/js
 - **Recovery:** each session needs 24 hours plus 5 per set for a muscle, up to 96. Helper muscles count as half a set. The least recovered recent session decides.
 - **Check-in:** asks about each session's main muscles from the next day. 1 halves the time left, 2 leaves it, and 3, 4 and 5 add 12, 24 and 48 hours (never past five days). It asks daily until the answer is 1. Without an answer, the clock decides. These amounts are a rule of thumb.
 - **Go up, stay or go down:** RPE 8 or less with 6 or more reps on every top set means go up; RPE 9.5 or more with fewer than 6 means go down. If the routine has a rep range in Hevy, its top and bottom are used instead of 6. Without RPE, it goes by reps alone. A muscle that isn't recovered holds the weight or brings it down.
+- **Saving to Hevy:** the routine is read fresh, only the chosen exercise changes, and the rest goes back as it was. A new weight goes on the sets at the top weight, so warm-ups and lighter sets stay. Accepting a suggestion sets its reps too, unless the set has a rep range.
 - **Swaps:** the same main muscle, ranked by the same movement, whether you've done it before, and different equipment.
 - **Levels:** estimated one-rep max as a multiple of bodyweight, against approximate standards.
 - **Weekly weight change:** a straight line through the last four weeks of weigh-ins. It needs at least three, across ten days.
@@ -49,7 +50,8 @@ These are rules of thumb, not medical or coaching advice.
 
 Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 
-- Read-only scopes: `read-workout`, `read-routine`, `read-exercise`, `read-body-measurement`
+- Scopes: `read-workout`, `read-routine`, `read-exercise`, `read-body-measurement`, and `modify-routine` for saving weights and replacing exercises. Nothing is written without a tap on Save or Replace, and workouts are never changed.
+- Exercise pictures load from Hevy's own image store.
 - No database. Tokens are kept in an AES-GCM encrypted, HttpOnly cookie, and workouts are kept in your browser.
 - Each Hevy refresh token works once, so refreshing happens in one place and is locked across tabs.
 
