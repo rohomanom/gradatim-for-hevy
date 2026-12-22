@@ -5,6 +5,15 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const BASE = "primed-v1";
   let D, tpl, lifts, bests, KEY;
+  /* The background belongs to this browser rather than the account, so it's already right while the sign-in is being checked.
+     Its key starts with BASE, so signing out clears it with everything else. The colours are in app.css. */
+  const BGS = { aurora: "Aurora", ocean: "Ocean", sunset: "Sunset", forest: "Forest", ember: "Ember", midnight: "Midnight", mono: "Graphite" }, BG = BASE + "-bg";
+  let bg = "aurora";
+  function paint(k) {
+    bg = BGS[k] ? k : "aurora"; document.documentElement.dataset.bg = bg;
+    $("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--dusk").trim();
+  }
+  try { paint(localStorage.getItem(BG)); } catch (e) { paint(); }
   /* who: null until signed in, then {user, name}. gate: what the sign-in page offers: "checking", "ready", "retry" or "closed" */
   let who = null, gate = "checking", busy = "", trouble = "", bye = "";
   const num = v => String(Math.round(v * 100) / 100), LB = 2.20462;
@@ -373,6 +382,9 @@
 
   /* ---------- settings ---------- */
   const inUnit = kg => kg ? num(S.unit === "lb" ? Math.round(kg * LB * 10) / 10 : kg) : "";
+  /* what has been read from Hevy, and what to do about anything missing. Repeated workouts stand in for routines when none are saved. */
+  const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.repeats ? 0 : D.routines.length, D.repeats ? "None saved, so Primed uses workouts you repeat" : ""],
+    D.bodyOff ? ["Body measurements", "Not shared", '<a href="/oauth/login">Sign in again to allow it</a>'] : ["Body measurements", (D.body || []).length, (D.body || []).length ? "Newest from " + day(D.body[0].date) : "Add them under Measures in Hevy"]];
   function settings() {
     const L = days();
     return page("Settings", "", `<section class="glass"><label class="f">What should Primed call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
@@ -381,8 +393,10 @@
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>For strength levels, until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
+      <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
       <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a lift moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
-      <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + clock(D.synced) : ""}. They're kept in this browser only.</p>
+      <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
+        ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Primed's permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
       <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
@@ -457,6 +471,7 @@
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;
     else if (d.unit) S.unit = d.unit;
+    else if (d.bg) { paint(d.bg); try { localStorage.setItem(BG, bg); } catch (x) {} }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
     else if (d.toggle) toggle(d.toggle);
@@ -530,6 +545,7 @@
   function forget() {
     who = null; D = null; ed = picking = null; busy = trouble = ""; gate = "ready";
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    paint();
     return Hevy.wipe();
   }
   async function leave() {
