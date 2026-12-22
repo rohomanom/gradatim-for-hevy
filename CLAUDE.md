@@ -1,0 +1,31 @@
+# Gradatim+ for Hevy
+
+Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare Worker. No build step. Read only the files a change touches. How the estimates work is in README.md.
+
+## Branches and deploy
+- Work on `test`. Pushing it deploys the beta: https://gradatim-beta.gradatim-app.workers.dev. Pull first; other threads push there too.
+- Never push `main` (the live app) unless Ben says to go live.
+- Watch the `gradatim-beta` check on the commit, then allow about 20 seconds. A failed `gradatim` check on a `test` push is harmless.
+- The cloud container can't reach the beta address. Confirm served files in the built-in browser, if connected (`fetch` with `cache: "no-store"`).
+- Phones can show an old copy, so give links a fresh number, such as `/?v=40#today`.
+- Change Hevy client IDs in `wrangler.jsonc`, not the Cloudflare dashboard: deploys overwrite the dashboard. `HEVY_CLIENT_SECRET` lives only in Cloudflare.
+
+## Layout
+- `src/worker.js`: Hevy sign-in, the Hevy proxy, routine writes (`POST /api/routine`), and `/videos/*` in ranges for iPhones. No database; the token sits in an encrypted cookie.
+- `public/js/app.js`: every screen. `VIEWS` maps `#route` to a function; `HELP` lists the help videos, and a new screen needs an entry.
+- `public/js/engine.js`: suggestions, recovery, target weights, levels, swaps. `trends.js`: Progress maths. `split.js`: ready-made workouts. `hevy.js`: fetching and tidying Hevy data. `body.js`: muscle figure. `art.js`: badges. `league.js`: level-up screens. `intro.js`: opening animation and the app's name.
+- `public/css/app.css`: all styling except `league.css`. `.glass` is a tile, `.dock` the fade behind the tabs, `.lid` the top edge.
+- Hevy data is in IndexedDB; choices are in localStorage (`primed-v1:<user>`).
+
+## Rules
+- Keep the internal `primed` names (storage keys, `__Host-primed` cookie, encryption salt): changing them signs people out or loses their choices. On-screen text says Gradatim+.
+- Use `--night`, `--dusk` and `--bar` for background colours, not fixed navy: there are seven backgrounds.
+- The content policy blocks inline scripts. Inline styles are fine.
+- iPhone Safari's address bar takes its colour from the full-width fixed element at the bottom, so keep `.dock` solid.
+
+## Checks
+- `npm test` takes seconds.
+- Browser checks, for screen changes: `mkdir -p /tmp/h && cp /mnt/project-files/primed/harness/* /tmp/h/ && cd /tmp/h && npm install && bash run.sh`. About a minute, prints `ok` or `FAIL`. Its README lists the extra script for each feature; run only the one that fits.
+- "Pictures in workout details" fails in the container because the picture host is blocked. It isn't a bug.
+- iPhone Safari can't be tested here; ask Ben to look.
+- Batch edits, then check once. One screenshot is usually enough.
