@@ -35,18 +35,18 @@ const Hevy = (() => {
   const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null })) })) });
   const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [] });
 
-  /* body measurements, newest first. They need their own permission, so being refused here never signs anyone out. */
+  /* body measurements, newest first, up to 400. They need their own permission, so being refused here never signs anyone out. */
   const PARTS = ["weight_kg", "fat_percent", "lean_mass_kg", "neck_cm", "shoulder_cm", "chest_cm", "left_bicep_cm", "right_bicep_cm", "left_forearm_cm", "right_forearm_cm", "abdomen", "waist", "hips", "left_thigh", "right_thigh", "left_calf", "right_calf"];
   const slimB = b => ({ date: String(b.date || "").slice(0, 10), ...Object.fromEntries(PARTS.filter(k => +b[k] > 0).map(k => [k, +b[k]])) });
   async function measure(had, start) {
-    const old = had && had.body || [], full = !had || !had.bodyAt || start - had.bodyAt > 24 * HOUR;
+    const old = had && had.body || [], full = !had || !had.bodyAt || had.bodyV !== 2 || start - had.bodyAt > 72 * HOUR;
     try {
-      const rows = (await all("measurements", "body_measurements", full ? 10 : 1)).map(slimB).filter(b => /^\d{4}-\d\d-\d\d$/.test(b.date)).sort((a, b) => a.date < b.date ? 1 : -1);
+      const rows = (await all("measurements", "body_measurements", full ? MAX_PAGES : 1)).map(slimB).filter(b => /^\d{4}-\d\d-\d\d$/.test(b.date)).sort((a, b) => a.date < b.date ? 1 : -1);
       /* a quick check reads the newest ten, which replace everything saved from those dates on */
-      return { body: full ? rows : rows.length ? [...rows, ...old.filter(b => b.date < rows[rows.length - 1].date)] : [], bodyAt: full ? start : had.bodyAt, bodyOff: false };
+      return { body: full ? rows : rows.length ? [...rows, ...old.filter(b => b.date < rows[rows.length - 1].date)] : [], bodyAt: full ? start : had.bodyAt, bodyV: 2, bodyOff: false };
     } catch (e) {
       if (e.code === "scope" || e.code === "signed-out") return { body: [], bodyAt: 0, bodyOff: true };
-      return { body: old, bodyAt: had && had.bodyAt || 0, bodyOff: !!(had && had.bodyOff) };
+      return { body: old, bodyAt: had && had.bodyAt || 0, bodyV: had && had.bodyV, bodyOff: !!(had && had.bodyOff) };
     }
   }
 

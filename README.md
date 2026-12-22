@@ -1,8 +1,8 @@
 # Primed for Hevy
 
-**Open it, see what to train, how long it'll take and what to lift.**
+**See what to train next, and whether your body and strength are heading where you want.**
 
-Primed is a companion for [Hevy](https://hevy.com). It reads your workouts and routines, estimates which muscles have recovered, and picks the session in your split that's due and ready.
+Primed is a companion for [Hevy](https://hevy.com). It reads your workouts, routines and body measurements, picks the session in your split that's due and ready, and charts your progress against your training phase.
 
 Live app: https://primed.primed-app.workers.dev
 
@@ -13,29 +13,29 @@ Live app: https://primed.primed-app.workers.dev
 1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
-4. **Home** shows how recovered you are, what to train, your last workout, and your weight and measurements from Hevy. Open **Workout**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
+4. **Home** shows what to train next, your last workout, and your weight and measurements from Hevy. In **Progress**, pick **Cut**, **Maintain** or **Bulk** to see whether your weight is on track.
 5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
 
 ## What it does
 
-- **Home:** a greeting, muscle readiness, today's suggestion, your last workout, body measurements and your week
-- **Workout:** which routine to do and why, with a target weight and reps for each exercise
-- **How do they feel?** Fresh, Okay or Sore changes today's plan and gradually adjusts your recovery times
-- **How long have you got?** Trims the session to fit, based on your own pace, keeping the main lifts
-- **Muscles:** a body map of recovery, and your balance of sets
-- **Progress:** streak, calendar, personal bests, lift charts and rough strength levels
-- **Settings:** your split, units and Hevy account. My split holds up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Primed suggests the one left longest.
+- **Home:** a greeting, today's suggestion, your last workout, body measurements and your week
+- **Phase:** cut, maintain or bulk, with your weekly weight change compared with the usual guide, and time to your goal weight
+- **Body charts:** weight, body fat, lean mass and tape measurements over a week, a month, 3 months or a year
+- **Fat and lean change:** how much of your weight change was fat
+- **Strength and consistency:** a score out of 100, biggest movers, personal bests, sessions a week, and which workouts are slipping
+- **Settings:** your name, split, phase, goal weight, units and Hevy account. My split holds up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Primed suggests the one left longest.
 
 ## How the estimates work
 
-All the maths is in [`public/js/engine.js`](public/js/engine.js), with tests.
+All the maths is in [`public/js/engine.js`](public/js/engine.js) and [`public/js/trends.js`](public/js/trends.js), with tests.
 
 - **Recovery:** each session needs 24 hours plus 5 per set for a muscle, up to 96. Helper muscles count as half a set. The least recovered recent session decides.
-- **Learning:** if your answer disagrees with the estimate, that muscle's recovery time moves by 15%, once a day at most.
-- **Time:** the median minutes per set across your last 20 sessions.
-- **Weights:** based on reps and RPE in your last two sessions, held back when the muscle isn't ready.
+- **Weekly weight change:** a straight line through the last four weeks of weigh-ins. It needs at least three, across ten days.
+- **Phase guide:** losing 0.5 to 1% of bodyweight a week in a cut ([Helms and others, 2014](https://pubmed.ncbi.nlm.nih.gov/24864135/)), gaining 0.25 to 0.5% in a bulk ([Iraki and others, 2019](https://pubmed.ncbi.nlm.nih.gov/31247944/)).
+- **Fat and lean change:** weight times body fat %, trended with a straight line. Lean is everything else, including water.
+- **Strength score:** estimated one-rep max against bodyweight for your five most-logged main lifts, using approximate standards.
 
 These are rules of thumb, not medical or coaching advice.
 
@@ -43,7 +43,7 @@ These are rules of thumb, not medical or coaching advice.
 
 Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 
-- Read-only scopes: `read-workout`, `read-routine`, `read-exercise`
+- Read-only scopes: `read-workout`, `read-routine`, `read-exercise`, `read-body-measurement`
 - No database. Tokens are kept in an AES-GCM encrypted, HttpOnly cookie, and workouts are kept in your browser.
 - Each Hevy refresh token works once, so refreshing happens in one place and is locked across tabs.
 
