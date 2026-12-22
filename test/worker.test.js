@@ -85,3 +85,11 @@ test("a routine is read, changed, written and read back", async () => {
   global.fetch = async (u, o = {}) => o.method === "PUT" ? new Response("", { status: 403 }) : Response.json({ routine: now });
   const no = await post("r1", [{ i: 0, id: "bench", kg: 80 }]); assert.equal(no.status, 403); assert.equal((await no.json()).error, "scope");
 });
+test("videos can be sent in pieces, which iPhones need", async () => {
+  const { run } = await setup(), e = { ...env, ASSETS: { fetch: r => r.url.endsWith("/home.mp4") ? new Response("0123456789", { headers: { "content-type": "video/mp4" } }) : new Response("", { status: 404 }) } };
+  const ask = (range, f = "home") => run(`/videos/${f}.mp4`, range ? { headers: { range } } : {}, e);
+  for (const [range, text, says] of [["bytes=0-1", "01", "bytes 0-1/10"], ["bytes=7-", "789", "bytes 7-9/10"], ["bytes=-2", "89", "bytes 8-9/10"], ["bytes=5-99", "56789", "bytes 5-9/10"]]) {
+    const r = await ask(range); assert.equal(r.status, 206); assert.equal(await r.text(), text); assert.equal(r.headers.get("content-range"), says); assert.equal(r.headers.get("content-type"), "video/mp4");
+  }
+  assert.equal((await ask("bytes=10-")).status, 416); assert.equal((await ask()).status, 200); assert.equal((await ask("bytes=0-1", "today")).status, 404);
+});

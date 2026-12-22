@@ -4,7 +4,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/oauth/*"], "not_found_handling": "none" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/oauth/*", "/videos/*"], "not_found_handling": "none" },
   // The client ID is public. The secret, HEVY_CLIENT_SECRET, is set in Cloudflare and never goes in this repository.
   "vars": { "HEVY_CLIENT_ID": "5099db3a569211c9ad8530cf13c7dd10" },
   // Off, because request logs would hold sign-in codes.

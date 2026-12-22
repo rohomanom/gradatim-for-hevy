@@ -55,6 +55,12 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 - No database. Tokens are kept in an AES-GCM encrypted, HttpOnly cookie, and workouts are kept in your browser.
 - Each Hevy refresh token works once, so refreshing happens in one place and is locked across tabs.
 
+## Help videos
+
+The **?** at the top of each screen plays `public/videos/<name>.mp4`. Until a file is there it says the video is coming soon, so adding one is only adding the file. Use H.264 MP4s under 25 MB (Cloudflare's limit for one file).
+
+Names: `welcome` (sign-in page), `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home`, `checkin`, `today`, `workouts`, `workout` (one past session), `progress`, `split`, `settings`.
+
 ## Run it yourself
 
 1. Create an OAuth app at [developers.hevy.com](https://developers.hevy.com) with the redirect URI `https://YOUR-WORKER/oauth/callback`.
