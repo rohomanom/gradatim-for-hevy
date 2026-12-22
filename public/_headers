@@ -6,5 +6,5 @@
 
 
 # Keep the test copy out of search engines
-https://primed-test.primed-app.workers.dev/*
+https://gradatim-test.gradatim-app.workers.dev/*
   X-Robots-Tag: noindex

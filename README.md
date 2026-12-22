@@ -4,7 +4,7 @@
 
 Gradatim+ is a companion for [Hevy](https://hevy.com). It reads your workouts, routines and body measurements, picks the session in your split that's due and ready, puts the weights you accept into your Hevy routine, and charts your progress against your training phase.
 
-Live app: https://primed.primed-app.workers.dev
+Live app: https://gradatim.gradatim-app.workers.dev
 
 > Independent project. Not made or endorsed by Hevy.
 
@@ -62,7 +62,7 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 3. `npm install`, then `npx wrangler deploy`
 4. `npx wrangler secret put HEVY_CLIENT_SECRET`
 
-A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `primed-test`, with its own Hevy app: its client ID is under `env.test` in `wrangler.jsonc`, and its secret is set on that Worker.
+A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `gradatim-test`, with its own Hevy app: its client ID is under `env.test` in `wrangler.jsonc`, and its secret is set on that Worker.
 
 Tests: `npm test`
 

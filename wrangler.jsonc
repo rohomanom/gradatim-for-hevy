@@ -1,6 +1,6 @@
 {
   // The name must match the Worker's name in Cloudflare: it is part of the sign-in address registered with Hevy.
-  "name": "primed",
+  "name": "gradatim",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
@@ -9,6 +9,6 @@
   "vars": { "HEVY_CLIENT_ID": "5099db3a569211c9ad8530cf13c7dd10" },
   // Off, because request logs would hold sign-in codes.
   "observability": { "enabled": false },
-  // The test copy, a separate Worker called primed-test with its own Hevy app, so its own client ID and secret. Deploying it with --env test never touches the live app.
+  // The test copy, a separate Worker called gradatim-test with its own Hevy app, so its own client ID and secret. Deploying it with --env test never touches the live app.
   "env": { "test": { "vars": { "HEVY_CLIENT_ID": "d3be9bc3aff94cb0e02479bee41e59ed", "TEST_COPY": "yes" } } }
 }
