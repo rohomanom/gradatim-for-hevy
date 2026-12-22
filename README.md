@@ -61,6 +61,8 @@ The **?** at the top of each screen plays `public/videos/<name>.mp4`. Until a fi
 
 Names: `welcome` (sign-in page), `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home`, `checkin`, `today`, `workouts`, `workout` (one past session), `progress`, `split`, `settings`, `about`.
 
+`onboarding.mp4` is different: it plays once, for someone new, after the Home Screen step and before setup. If it can't load, setup opens straight away.
+
 ## Run it yourself
 
 1. Create an OAuth app at [developers.hevy.com](https://developers.hevy.com) with the redirect URI `https://YOUR-WORKER/oauth/callback`.

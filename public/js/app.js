@@ -72,6 +72,36 @@
   /* taking the video away stops its sound. The page may have been redrawn meanwhile, so focus goes to the "?" that's there now. */
   film.addEventListener("close", () => { film.innerHTML = ""; const b = $("#help-b"); if (b) b.focus({ preventScroll: true }); });
 
+  /* ---------- welcome video ---------- */
+  /* Plays once, for someone new: after the Home Screen step, before setup. The key doesn't start with BASE, so signing out doesn't bring it back. */
+  const WELCOMED = "gradatim-welcomed", welcomed = () => { try { return !!localStorage.getItem(WELCOMED); } catch (e) { return false; } };
+  const tour = document.createElement("dialog"); tour.id = "tour"; tour.setAttribute("aria-label", "Welcome video"); document.body.append(tour);
+  let greeted = false;
+  function greet() {
+    if (greeted || welcomed()) return;
+    greeted = true;
+    tour.innerHTML = `<div class="trt"><button type="button" class="txt" id="tour-skip">Skip</button></div><video playsinline tabindex="-1" autofocus preload="auto" src="videos/onboarding.mp4"></video><div class="trb"><button type="button" class="big" id="tour-go" hidden></button></div>`;
+    const v = $("video", tour), go = $("#tour-go", tour);
+    /* what the one button does depends on what the browser allowed */
+    const show = () => { const t = v.paused && !v.ended ? "Play" : v.muted ? "Tap for sound" : ""; go.hidden = !t; go.textContent = t; };
+    const quiet = () => { v.muted = true; v.play().catch(show); };
+    const tap = () => { if (v.muted) { v.muted = false; v.currentTime = 0; v.play().catch(quiet); } else if (v.paused) v.play().catch(quiet); else v.pause(); };
+    ["play", "pause", "volumechange"].forEach(t => v.addEventListener(t, show));
+    v.addEventListener("ended", () => tour.close());
+    /* if it can't load, carry on to setup, and offer it again next time */
+    v.addEventListener("error", () => { if (v.isConnected) { tour.dataset.failed = "1"; tour.close(); } });
+    v.addEventListener("click", tap); go.addEventListener("click", tap); $("#tour-skip", tour).addEventListener("click", () => tour.close());
+    /* the video opens with the same animation, so don't show it twice */
+    const intro = $(".intro", document); if (intro) intro.click();
+    tour.showModal();
+    /* sound needs a recent tap, which there hasn't been when the app is opened from the Home Screen. Then it starts silent, with its captions. */
+    v.play().catch(e => { if (e.name === "NotAllowedError") quiet(); });
+  }
+  tour.addEventListener("close", () => {
+    if (!tour.dataset.failed) try { localStorage.setItem(WELCOMED, "1"); } catch (e) {}
+    delete tour.dataset.failed; tour.innerHTML = ""; const h = $("h1"); if (h) h.focus({ preventScroll: true });
+  });
+
   /* when it last read Hevy (tap to read again), help, and the way to Settings */
   const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button>${helpButton()}<a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a></div>`;
   const top = () => `<div class="top"><span class="wm">${Intro.NAME}</span>${D.synced && !inSetup() && !ed ? tools() : `<div class="tools"><span id="who">${esc(who.name || "Signed in")}</span>${D.synced ? helpButton() : ""}</div>`}</div>${alertBar()}`;
@@ -810,6 +840,7 @@
     const tile = !who && !adding && $(".splash .glass");
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
     else view.innerHTML = adding ? addStep() : !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
+    if (who && !adding && !S.set) greet();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
     nav.classList.toggle("off", ["settings", "split", "about"].includes(here()));
