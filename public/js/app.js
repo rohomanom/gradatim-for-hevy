@@ -629,16 +629,20 @@
   const editing = () => S.draft ? S.draft.days : days();
   const setEditing = l => { if (S.draft) { S.draft.days = l; save(); } else setDays(l); };
   const used = r => D.workouts.filter(w => w.routine_id === r.id || (!w.routine_id && w.title.trim().toLowerCase() === r.title.trim().toLowerCase())).length;
-  /* one tile per workout, with the Hevy routines linked to it */
+  const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 0l.5.5a2.1 2.1 0 010 3L8.5 19 4 20zM14.5 6l3.5 3.5"/></svg>';
+  const CHAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>';
+  /* one tile per workout: the workout on the left, a chain link, and its Hevy routines on the right */
   function cards() {
     const L = editing(), all = D.routines.map(r => ({ r, n: used(r), own: L.find(d => d.routines.includes(r.id)) }));
     const free = all.filter(x => !x.own).map(x => x.r.title);
     return L.map((d, i) => {
       const mine = E.linked(d, D.routines), on = picking === d.id;
       const order = on ? [...all].sort((a, b) => (Split.guess(b.r, tpl) === d.id) - (Split.guess(a.r, tpl) === d.id) || b.n - a.n) : [];
-      return `<section class="glass wo" id="w-${i}"><div class="woh">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="mini" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">Edit</button></div>
-      ${mine.length ? `<ul class="lk">${mine.map(r => `<li>${esc(r.title)}<small>${plural(r.exercises.length, "exercise")}</small></li>`).join("")}</ul>` : D.routines.length ? '<p class="note">No routine linked, so Gradatim+ won\'t suggest this one yet.</p>' : ""}
-      ${D.routines.length ? `<button type="button" class="big alt" id="p-${i}" data-pick="${i}" aria-expanded="${on}">${on ? "Done" : mine.length ? "Change routines" : "Link a routine"}</button>` : ""}
+      const half = mine.length ? `<span class="lk">${mine.map(r => `<span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span>`).join("")}</span>` : `<span class="lk"><span><b>${D.routines.length ? "Link a routine" : "No routines yet"}</b><small>${D.routines.length ? "Not linked yet" : "Save one in Hevy"}</small></span></span>`;
+      return `<section class="glass wo" id="w-${i}" style="--c:${d.color}"><div class="pair${mine.length ? " on" : ""}">
+        <div class="day">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="pen" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">${PEN}</button></div>
+        <span class="chain">${CHAIN}</span>
+        ${D.routines.length ? `<button type="button" class="rtn" id="p-${i}" data-pick="${i}" aria-expanded="${on}"><span class="sr">Hevy routine for ${esc(d.name)}: </span>${half}<span class="rtm">${on ? "Done" : mine.length ? "Change" : "Choose"}</span></button>` : `<div class="rtn">${half}</div>`}</div>
       ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}</section>`;
     }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
   }
