@@ -222,6 +222,8 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 /* home: one screen, no scrolling. The cards take whatever height is left. */
 .home{height:100vh;height:100svh;min-height:540px;gap:8px;padding-bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 80px)}
+/* iPhone Safari bounces and hides its bar even when a page fits, so Home takes no up and down drags. Shorter screens can still scroll. */
+@media (min-height:540px){html:has(.home),body:has(.home){height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none}.home{height:100dvh}body:has(.home),body:has(.home) *{touch-action:pinch-zoom}}
 .home h1{margin-top:4px;text-align:center;font-size:clamp(24px,8vw,34px);overflow-wrap:anywhere}
 .deck{position:relative;flex:1;min-height:0;max-height:460px;margin:4px -16px 0;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}
 .wcard{position:absolute;left:50%;top:0;width:clamp(190px,56%,290px);height:100%;overflow:hidden;border-radius:28px;border:1px solid rgba(255,255,255,.34);background:linear-gradient(165deg,color-mix(in srgb,var(--c) 42%,var(--dusk)),color-mix(in srgb,var(--c) 12%,var(--dusk)) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .38s}
