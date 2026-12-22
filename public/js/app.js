@@ -480,20 +480,20 @@
   const flame = n => { const [, h, a, b, c, g] = [[2, 38, "#ff8a3d", "#ffd9a0", "#fff3d6", "255,138,61"], [4, 44, "#ff6a13", "#ffb43d", "#fff3b0", "255,106,19"], [8, 52, "#ff6a13", "#ffe03d", "#fff6c2", "255,170,30"], [13, 58, "#ff2e3a", "#ffb23d", "#fff0b0", "255,60,50"], [26, 64, "#2f6bff", "#8fe3ff", "#f0fbff", "70,140,255"], [1e9, 70, "#8a3dff", "#ff7ae0", "#fff0fb", "170,80,255"]].find(x => n < x[0]);
     return `<svg viewBox="0 0 24 24" width="${h * 0.8}" height="${h}" aria-hidden="true" style="flex:none;filter:drop-shadow(0 0 8px rgba(${g},.65))"><defs><linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-2.4 1.2-3.8 2.4-5 .2 1.6.9 2.4 1.8 2.8C10 8 10.6 5 12 2z" fill="url(#fl)"/><path d="M12 20a3 3 0 01-3-3c0-1.8 1.6-2.6 3-4.6 1.4 2 3 2.8 3 4.6a3 3 0 01-3 3z" fill="${c}"/></svg>`; };
   const WEEKS = 5;
-  /* the date slider: five weeks, newest on the right */
+  /* the date slider: 35 days in pages of seven, ending with today on the far right */
   function slider() {
-    const mon = E.monday(Date.now()), td = E.ymd(Date.now()), by = new Map();
+    const td = E.ymd(Date.now()), by = new Map();
     [...E.newestFirst(D.workouts)].reverse().forEach(w => by.set(E.ymd(w.start_time), w));
-    return `<section class="wk"><div class="wkh"><button type="button" class="wkn" id="wk-b" data-week="-1" aria-label="Back one week">‹</button><h2 class="label" id="wkl">This week</h2><button type="button" class="wkn" id="wk-f" data-week="1" aria-label="Forward one week">›</button><span class="small" id="wkc"></span></div>
-      <div class="wkd" id="wkd" data-keep tabindex="0" role="group" aria-label="Last five weeks">${[...Array(WEEKS * 7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i - (WEEKS - 1) * 7); const k = E.ymd(d), w = by.get(k); return `<div class="wc${k === td ? " now" : ""}"><span>${"MTWTFSS"[i % 7]}</span><b>${d.getDate()}</b>${w ? `<a href="${wlink(w)}" aria-label="${esc(w.title)}, ${date(w.start_time)}">${mark(kind(w))}</a>` : `<span class="ti off${k === td ? " td" : ""}"></span>`}</div>`; }).join("")}</div></section>`;
+    return `<section class="wk"><div class="wkh"><button type="button" class="wkn" id="wk-b" data-week="-1" aria-label="Back one week">‹</button><h2 class="label" id="wkl">Last 7 days</h2><button type="button" class="wkn" id="wk-f" data-week="1" aria-label="Forward one week">›</button><span class="small" id="wkc"></span></div>
+      <div class="wkd" id="wkd" data-keep tabindex="0" role="group" aria-label="Last five weeks">${[...Array(WEEKS * 7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i - WEEKS * 7 + 1); const k = E.ymd(d), w = by.get(k); return `<div class="wc${k === td ? ' now" aria-current="date' : ""}"><span>${"SMTWTFS"[d.getDay()]}</span><b>${d.getDate()}</b>${w ? `<a href="${wlink(w)}" aria-label="${esc(w.title)}, ${date(w.start_time)}">${mark(kind(w))}</a>` : `<span class="ti off${k === td ? " td" : ""}"></span>`}</div>`; }).join("")}</div></section>`;
   }
   const wlink = w => "#workout-" + encodeURIComponent(w.id);
-  /* names the week in view and greys out the arrows at each end */
+  /* names the seven days in view and greys out the arrows at each end */
   function weekLabel() {
     const s = $("#wkd"); if (!s) return;
-    const i = Math.round(s.scrollLeft / (s.scrollWidth / WEEKS)), mon = E.monday(Date.now()); mon.setDate(mon.getDate() - (WEEKS - 1 - i) * 7);
-    const end = new Date(mon); end.setDate(end.getDate() + 6); const a = E.ymd(mon), b = E.ymd(end), n = D.workouts.filter(w => { const k = E.ymd(w.start_time); return k >= a && k <= b; }).length;
-    $("#wkl").textContent = i === WEEKS - 1 ? "This week" : i === WEEKS - 2 ? "Last week" : day(a) + " to " + day(b); $("#wkc").textContent = plural(n, "session");
+    const i = Math.round(s.scrollLeft / (s.scrollWidth / WEEKS)), end = new Date(); end.setDate(end.getDate() - (WEEKS - 1 - i) * 7);
+    const from = new Date(end); from.setDate(from.getDate() - 6); const a = E.ymd(from), b = E.ymd(end), n = D.workouts.filter(w => { const k = E.ymd(w.start_time); return k >= a && k <= b; }).length;
+    $("#wkl").textContent = i === WEEKS - 1 ? "Last 7 days" : day(a) + " to " + day(b); $("#wkc").textContent = plural(n, "session");
     $("#wk-b").disabled = i === 0; $("#wk-f").disabled = i === WEEKS - 1;
   }
   const HEAT = [["Chest"], ["Back", "Lats"], ["Shoulders"], ["Biceps"], ["Triceps"], ["Quads"], ["Hamstrings"], ["Glutes"]];

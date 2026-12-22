@@ -210,8 +210,8 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 /* workouts, laid out like Ben's health hub */
 .wk{padding:0 2px}.wkh{display:flex;align-items:center}.wkh .small{margin:0 0 0 auto}.wkn{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:22px;line-height:1}.wkn:first-child{margin-left:-14px}.wkn:disabled,.arr:disabled{opacity:.3;cursor:default}
 .wkd{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:4px 0}.wkd::-webkit-scrollbar{display:none}
-.wc{flex:0 0 calc((100% - 24px)/7);display:grid;justify-items:center;gap:5px;font-size:12px;color:var(--mute)}.wc:nth-child(7n){scroll-snap-align:end}.wc b{font:600 14px var(--display);color:var(--ink)}.wc a{border-radius:50%}.wc .ti{width:min(42px,11vw);height:min(42px,11vw)}.wc.now>span:first-child{color:#fff;font-weight:600}
-.ti.off{border:1.5px dashed rgba(255,255,255,.28);background:none;box-shadow:none}.ti.td{border:1.5px solid #fff}
+.wc{flex:0 0 calc((100% - 24px)/7);display:grid;justify-items:center;gap:5px;font-size:12px;color:var(--mute)}.wc:nth-child(7n){scroll-snap-align:end}.wc b{font:600 14px var(--display);color:var(--ink)}.wc a{border-radius:50%}.wc .ti{width:min(42px,11vw);height:min(42px,11vw)}.wc.now>span:first-child,.wc.now b{color:#ffb86b;font-weight:600}
+.ti.off{border:1.5px dashed rgba(255,255,255,.28);background:none;box-shadow:none}.ti.td{border:1.5px solid #ffb86b}
 .strk{display:flex;align-items:center;gap:10px}.t2 .val{margin-top:6px}.t2 .small{margin-top:2px}
 .pl{width:14px;height:14px;margin-right:4px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .chev.side{transform:rotate(-45deg);margin:0 4px 0 0}
