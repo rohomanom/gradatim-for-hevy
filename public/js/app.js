@@ -53,8 +53,8 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { welcome: "Welcome", pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", about: "About Gradatim+" };
-  const helpKey = () => !who ? "welcome" : ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
+  const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", about: "About Gradatim+" };
+  const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
   const helpButton = () => { const k = helpKey(); return `<button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>`; };
   const film = document.createElement("dialog"); film.id = "help"; film.setAttribute("aria-labelledby", "help-t"); document.body.append(film);
   function openHelp(k) {
@@ -817,7 +817,7 @@
   const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
   function splash() {
     const why = trouble || bye || WHY[location.hash.split("-")[1]];
-    return `<div class="in splash">${helpButton()}<div class="brand">${Intro.LOCKUP}</div>
+    return `<div class="in splash"><div class="brand">${Intro.LOCKUP}</div>
       <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
       <section class="glass"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}

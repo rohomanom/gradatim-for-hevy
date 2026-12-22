@@ -57,9 +57,9 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 
 ## Help videos
 
-The **?** at the top of each screen plays `public/videos/<name>.mp4`. Until a file is there it says the video is coming soon, so adding one is only adding the file. Use H.264 MP4s under 25 MB (Cloudflare's limit for one file). Make them 1080 by 2340 so they fill a phone; `backdrop.jpg` is their plain background, shown at the sides on wider screens.
+The **?** at the top of each screen after sign-in plays `public/videos/<name>.mp4`. Until a file is there it says the video is coming soon, so adding one is only adding the file. Use H.264 MP4s under 25 MB (Cloudflare's limit for one file). Make them 1080 by 2340 so they fill a phone; `backdrop.jpg` is their plain background, shown at the sides on wider screens.
 
-Names: `welcome` (sign-in page), `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home`, `checkin`, `today`, `workouts`, `workout` (one past session), `progress`, `split`, `settings`, `about`.
+Names: `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home`, `checkin`, `today`, `workouts`, `workout` (one past session), `progress`, `split`, `settings`, `about`.
 
 `onboarding.mp4` is different: it plays once, for someone new, after the Home Screen step and before setup. If it can't load, setup opens straight away.
 
