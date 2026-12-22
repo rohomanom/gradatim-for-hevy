@@ -130,6 +130,8 @@
   /* ---------- home ---------- */
   const clock = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const hello = (h = new Date().getHours()) => h >= 4 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening";
+  /* once today's workout is in, praise instead: the next line each training day, the same one all that day */
+  const PRAISE = ["Great job today", "Well done today", "Solid session", "Great work today", "Another one done", "You showed up"];
   const callMe = () => S.call || who.name || "";
   const length = cm => S.unit === "lb" ? num(Math.round(cm / 2.54 * 10) / 10) + " in" : num(cm) + " cm";
   /* Hevy's measurements, in the order they're listed. Weight has a tile of its own. */
@@ -173,7 +175,7 @@
         <ul>${X.slice(0, 3).map(e => `<li>${esc(e.title.replace(/\s*\([^)]*\)$/, ""))}</li>`).join("")}${X.length > 3 ? `<li class="many">and ${X.length - 3} more</li>` : ""}${X.length > 1 ? `<li class="few">and ${X.length - 1} more</li>` : ""}</ul>
         <a href="#today" draggable="false">See workout, ${Math.round(sets * per)} min</a></div><i class="shade"></i><span class="peek l" aria-hidden="true">${mark(x.day)}</span><span class="peek r" aria-hidden="true">${mark(x.day)}</span><button type="button" class="side" data-card="${i}" aria-label="Choose ${esc(x.day.name)}"></button></article>`;
     };
-    return `<div class="in home">${top()}<h1 tabindex="-1">${hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
+    return `<div class="in home">${top()}<h1 tabindex="-1">${on.has(td) ? PRAISE[on.size % PRAISE.length] : hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
       ${c.list.length ? `<section class="deck" aria-label="Today's workout">${c.list.map(card).join("")}</section><p class="under" id="under" role="status">${underCards(c)}</p>`
         : `<section class="deck none"><div class="glass"><h2>Nothing to go on yet</h2><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine in Hevy, or log the same workout twice."}</p>${D.routines.length ? '<a class="big" href="#split">Go to my split</a>' : ""}</div></section>`}
       <a class="fires" href="#workouts" aria-label="${plural(n, "week")} in a row. ${did.length ? "Trained this week on " + E.join(did.map(x => x.name)) : "Not trained yet this week"}."><span class="wks">${n ? flame(n) : fire(false)}<span><b>${n}</b>${n === 1 ? "week" : "weeks"}</span></span><span class="dys">${week.map(x => `<span${x.k === td ? ' class="now"' : ""}>${fire(on.has(x.k))}${x.name[0]}</span>`).join("")}</span></a>
