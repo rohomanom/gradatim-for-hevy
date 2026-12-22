@@ -10,9 +10,10 @@ html{background:var(--night)}
 body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.45 var(--text);font-variant-numeric:tabular-nums;overflow-x:clip}
 /* the colour field stays still while the glass scrolls over it */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+  linear-gradient(to top,var(--night),transparent 150px),
   radial-gradient(max(420px,48vw) max(320px,44vh) at 15% 8%,#2a50b8 0,transparent 70%),
   radial-gradient(max(380px,44vw) max(360px,50vh) at 95% 38%,#6638ae 0,transparent 70%),
-  radial-gradient(max(360px,42vw) max(300px,42vh) at 20% 95%,#0b645c 0,transparent 70%),
+  radial-gradient(max(360px,42vw) max(300px,42vh) at 20% 82%,#0b645c 0,transparent 70%),
   linear-gradient(160deg,#13294f,#0b1630)}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 h1{font:600 clamp(28px,8vw,36px)/1.12 var(--display);letter-spacing:-.015em;text-wrap:balance}
@@ -123,6 +124,13 @@ h3.label{margin-top:18px;font:500 12px/1.3 var(--text);letter-spacing:.04em;text
 .pill.none{background:rgba(255,255,255,.14);color:var(--ink);border-color:var(--edge)}.two .pill{display:inline-block;margin-top:8px}
 .bw label small{display:block;font-weight:400}
 #tip{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-100%);padding:6px 10px;border-radius:10px;border:1px solid var(--edge);background:rgba(10,18,40,.95);font:600 13px var(--text);white-space:nowrap}
+/* The frosted fade tiles scroll into, behind the tabs. iPhone Safari can't draw fixed things under its own address bar: it fills that
+   area with the background colour of a full-width fixed element touching the bottom, so .dock is a solid strip and the fade sits on top of it. */
+.dock{--up:calc(max(14px,env(safe-area-inset-bottom,0px)) + 108px);position:fixed;left:0;right:0;bottom:0;height:14px;z-index:4;background-color:var(--night);pointer-events:none}
+nav[hidden]+.dock{--up:60px}body:has(.splash)>.dock{display:none}
+.dock::before,.dock::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--up)}
+.dock::before{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(to top,#000 60%,transparent);mask-image:linear-gradient(to top,#000 60%,transparent)}
+.dock::after{background:linear-gradient(to top,var(--night) 14px,rgba(11,22,48,.86) 45%,rgba(11,22,48,0))}
 nav{position:fixed;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:5;max-width:430px;margin:auto;display:flex;padding:7px;border-radius:32px;background:rgba(34,45,88,.74);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px rgba(0,0,0,.3)}
 nav::before{content:"";position:absolute;inset:7px auto 7px 7px;width:calc((100% - 14px)/4);border-radius:25px;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transform:translateX(calc(var(--i,0)*100%));transition:transform .38s cubic-bezier(.22,1,.36,1)}
 nav a{position:relative;flex:1;display:grid;justify-items:center;align-content:center;gap:2px;min-height:52px;border-radius:25px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:500}
