@@ -53,7 +53,7 @@ Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 3. `npm install`, then `npx wrangler deploy`
 4. `npx wrangler secret put HEVY_CLIENT_SECRET`
 
-A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `primed-test`, which needs its own redirect URI in Hevy and its own copy of the secret.
+A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `primed-test`, with its own Hevy app: its client ID is under `env.test` in `wrangler.jsonc`, and its secret is set on that Worker.
 
 Tests: `npm test`
 
