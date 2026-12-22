@@ -60,9 +60,10 @@
   function openHelp(k) {
     film.innerHTML = `<div class="hpt"><h2 id="help-t">${HELP[k]}</h2><button type="button" class="shx" aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button></div><video controls autoplay playsinline src="videos/${k}.mp4"></video>`;
     const v = $("video", film); let began = false;
-    v.addEventListener("loadedmetadata", () => { began = true; });
+    v.addEventListener("loadedmetadata", () => { began = true; film.classList.add("on"); });
     v.addEventListener("error", () => {
       if (!v.isConnected) return;
+      film.classList.remove("on");
       const [a, b] = began || !navigator.onLine ? ["The video couldn't load", "Check your connection, then close this and try again."] : ["Video coming soon", "It will show you what to do on this page and how each part works."];
       v.outerHTML = `<div class="soon" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><b>${a}</b><p>${b}</p></div>`;
     });
@@ -70,7 +71,7 @@
   }
   film.addEventListener("click", e => { if (e.target.closest(".shx")) film.close(); });
   /* taking the video away stops its sound. The page may have been redrawn meanwhile, so focus goes to the "?" that's there now. */
-  film.addEventListener("close", () => { film.innerHTML = ""; const b = $("#help-b"); if (b) b.focus({ preventScroll: true }); });
+  film.addEventListener("close", () => { film.innerHTML = ""; film.classList.remove("on"); const b = $("#help-b"); if (b) b.focus({ preventScroll: true }); });
 
   /* ---------- welcome video ---------- */
   /* Plays once, for someone new: after the Home Screen step, before setup. The key doesn't start with BASE, so signing out doesn't bring it back. */
@@ -80,7 +81,7 @@
   function greet() {
     if (greeted || welcomed()) return;
     greeted = true;
-    tour.innerHTML = `<div class="trt"><button type="button" class="txt" id="tour-skip">Skip</button></div><video playsinline tabindex="-1" autofocus preload="auto" src="videos/onboarding.mp4"></video><div class="trb"><button type="button" class="big" id="tour-go" hidden></button></div>`;
+    tour.innerHTML = `<video playsinline tabindex="-1" autofocus preload="auto" src="videos/onboarding.mp4"></video><button type="button" class="tsk" id="tour-skip">Skip</button><button type="button" class="big" id="tour-go" hidden></button>`;
     const v = $("video", tour), go = $("#tour-go", tour);
     /* what the one button does depends on what the browser allowed */
     const show = () => { const t = v.paused && !v.ended ? "Play" : v.muted ? "Tap for sound" : ""; go.hidden = !t; go.textContent = t; };

@@ -248,13 +248,19 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .ask svg{width:23px;height:23px;stroke-width:2}.splash{position:relative}.splash>.ask{position:absolute;z-index:4;top:calc(8px + env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px));color:var(--mute)}
 #help{width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border:0;color:var(--ink);background:var(--night);overflow:hidden}#help[open]{display:flex;flex-direction:column}#help,#help *{touch-action:auto}
 .hpt{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 18px}#help video{flex:1;width:100%;min-height:0;object-fit:contain}
+/* once a video has loaded it fills the screen, with only the close button over it */
+#help.on{padding:0}#help.on video{position:absolute;inset:0;height:100%}#help.on .hpt{position:absolute;z-index:1;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);padding:8px 12px}#help.on h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#help.on .shx{margin:0;border:1px solid var(--edge);border-radius:50%;background:rgba(8,16,38,.45)}
 .soon{flex:1;display:grid;place-content:center;justify-items:center;gap:8px;padding:0 32px 60px;text-align:center}.soon svg{width:56px;height:56px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}.soon b{font:600 22px var(--display)}.soon p{max-width:30ch;color:var(--mute)}
 
 /* the welcome video, once, before setup */
-#tour{width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border:0;color:var(--ink);background:var(--night);overflow:hidden}#tour[open]{display:flex;flex-direction:column}#tour,#tour *{touch-action:manipulation}
-#tour video{--w:min(100vw,calc((100vh - 118px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) * 9 / 16));width:var(--w);height:calc(var(--w) * 16 / 9);margin:auto;outline:0;-webkit-mask:linear-gradient(transparent,#000 5%,#000 95%,transparent),linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(transparent,#000 5%,#000 95%,transparent),linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
-@supports (height:100dvh){#tour video{--w:min(100vw,calc((100dvh - 118px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) * 9 / 16))}}
-.trt{flex:none;display:flex;justify-content:flex-end;padding:4px 14px}.trt .txt{min-width:44px;min-height:44px;font-size:16px}.trb{flex:none;height:66px;padding:4px 18px 10px;display:grid;place-items:center}.trb .big{margin:0;width:auto;min-width:200px}
+#tour{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:var(--ink);background:var(--night);overflow:hidden}#tour,#tour *{touch-action:manipulation}
+#tour video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;outline:0}
+/* the videos are as tall as a phone, so a phone's whole screen is filled edge to edge. On a shorter or wider screen, such as a browser with its bars showing, the whole picture stays and its background carries on to the sides, so no words are cut off */
+#tour,#help.on{background:#0a1630 url(../videos/backdrop.jpg) center/100% 100%}#tour video,#help.on video{-webkit-mask:var(--sides);mask:var(--sides);width:min(100%,calc(100vh * 6 / 13));margin:0 auto;--sides:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+@supports (height:100dvh){#tour video,#help.on video{width:min(100%,calc(100dvh * 6 / 13))}}
+@media (max-aspect-ratio:12/25){#tour video,#help.on video{width:100%;object-fit:cover;--sides:none}}
+.tsk{position:absolute;z-index:1;top:calc(8px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));min-width:64px;min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:99px;background:rgba(8,16,38,.45);color:#fff;font-weight:600}
+#tour .big{position:absolute;z-index:1;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:auto;min-width:200px;min-height:48px;margin:0}
 
 /* sign-in landing page */
 .splash{max-width:460px;min-height:100dvh;justify-content:center;gap:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
