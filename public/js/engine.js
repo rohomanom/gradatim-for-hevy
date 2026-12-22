@@ -333,14 +333,16 @@ const Engine = (() => {
   const NEAR = { incline: "bench", bench: "incline", hammer: "curl", curl: "hammer", lunge: "squat", squat: "lunge", dip: "triceps" };
   /* what it's done on, from the end of Hevy's name: "Bench Press (Barbell)" */
   const gearOf = t => ((t.match(/\(([^)]+)\)\s*$/) || [])[1] || "").toLowerCase();
+  const plain = t => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   /* Exercises for the same main muscle, closest first: the same movement, then ones this person has done, then different equipment,
-     since whatever was planned is busy. skip: exercise ids already in the session. */
+     since whatever was planned is busy. skip: exercise ids already in the session,
+     including ones swapped out of it. A copy with the same name under another id is skipped too. */
   function swaps(ex, workouts, tpl, skip = []) {
     const id = ex.exercise_template_id, t = tpl[id], main = t && GROUP[t.primary_muscle_group], done = {};
     if (!main) return [];
     newestFirst(workouts).forEach(w => w.exercises.forEach(e => { if (work(e).length && !done[e.exercise_template_id]) done[e.exercise_template_id] = w.start_time; }));
-    const move = moveOf(t.title), gear = gearOf(t.title), timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x), side = new Set((t.secondary_muscle_groups || []).map(g => GROUP[g]));
-    return Object.values(tpl).filter(x => x.id !== id && !skip.includes(x.id) && GROUP[x.primary_muscle_group] === main && timed(x.type) === timed(t.type)).map(x => {
+    const move = moveOf(t.title), gear = gearOf(t.title), timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x), names = new Set([id, ...skip].map(x => tpl[x] && plain(tpl[x].title))), side = new Set((t.secondary_muscle_groups || []).map(g => GROUP[g]));
+    return Object.values(tpl).filter(x => x.id !== id && !skip.includes(x.id) && !names.has(plain(x.title)) && GROUP[x.primary_muscle_group] === main && timed(x.type) === timed(t.type)).map(x => {
       const m = moveOf(x.title), same = !!move && m === move;
       return { id: x.id, title: x.title, last: done[x.id] || null, same,
         score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (done[x.id] ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };

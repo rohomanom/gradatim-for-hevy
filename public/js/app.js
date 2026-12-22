@@ -115,7 +115,7 @@
     if (s.kind === "none") return D.routines.length
       ? page("Today", "Link at least one Hevy routine to a workout and today's session appears here.", '<a class="big" href="#split">Go to my split</a>')
       : page("Today", "Save a routine in Hevy, or log the same workout twice, then come back. Primed reads those to plan your session.", '<button type="button" class="big" id="sync">Check again</button>');
-    const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, lb = S.unit === "lb", X = slots(at), ids = X.map(x => x.e.exercise_template_id), L = days();
+    const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, lb = S.unit === "lb", X = slots(at), ids = X.flatMap(x => [x.e.exercise_template_id, x.was.exercise_template_id]), L = days();
     const title = next ? "Done for today" : s.kind === "rest" ? "Rest or go light" : esc(at.day.name), n = at.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
     const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
     const tiles = X.map(({ k, was, e, swapped }, i) => {
@@ -135,7 +135,7 @@
   }
   /* close matches first, then everything else for the same muscle */
   function swapList(k, was, e, ids, i) {
-    const all = E.swaps(was, D.workouts, tpl, ids.filter(x => x !== was.exercise_template_id)), best = all.slice(0, 5), rest = all.slice(5).sort((a, b) => a.title < b.title ? -1 : 1);
+    const all = E.swaps(was, D.workouts, tpl, ids), best = all.slice(0, 5), rest = all.slice(5).sort((a, b) => a.title < b.title ? -1 : 1);
     if (!all.length) return '<p class="small">Nothing in your Hevy exercise list trains the same muscle.</p>';
     const say = x => { if (!x.last) return "New to you"; const t = E.target({ ...was, title: x.title, exercise_template_id: x.id }, D.workouts, tpl, null, S.unit === "lb"); return (t.last && t.last.weight ? wt(t.last.weight) + " × " + Math.max(...t.last.reps) + ", " : "") + ago(x.last); };
     return `<ul class="swl">${best.map((x, j) => `<li><button type="button" id="to-${i}-${j}" data-to-swap="${esc(x.id)}" data-k="${esc(k)}"><span><b>${esc(x.title)}</b><small>${say(x)}</small></span></button></li>`).join("")}</ul>${rest.length ? `<label class="f">Or choose another for the same muscle<select id="any-${i}" data-any="${esc(k)}"><option value="">Choose an exercise</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select></label>` : ""}`;

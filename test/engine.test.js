@@ -59,3 +59,8 @@ test("personal bests only look backwards", () => {
   const a = lift([[60, 8]], 20), b = lift([[65, 8]], 10), c = lift([[70, 8]], 1), P = E.pbs(b, [a, b, c], () => true);
   assert.deepEqual(P.map(p => p.kind).sort(), ["e1rm", "session", "volume", "weight"]); assert.equal(P.find(p => p.kind === "weight").was, 60); assert.deepEqual(E.pbs(a, [a, b, c], () => true), []);
 });
+test("a copy of a planned exercise under another id is not offered", () => {
+  const more = { ...tpl, copy: { ...tpl.incline, id: "copy", title: "Incline bench press - dumbbell" } }, ids = s => s.map(x => x.id);
+  assert.ok(!ids(E.swaps(D.routines[0].exercises[0], D.workouts, more, ["incline"])).includes("copy"));
+  D.routines.forEach(r => { const plan = r.exercises.map(e => e.exercise_template_id); r.exercises.forEach(e => assert.ok(!ids(E.swaps(e, D.workouts, tpl, plan)).some(x => plan.includes(x)))); });
+});
