@@ -23,7 +23,7 @@ const Body = (() => {
     const S = SHAPE[side], both = p => `<path d="${p}"/><path d="${p}" transform="matrix(-1 0 0 1 200 0)"/>`;
     return `<svg class="body" viewBox="22 6 156 380" role="${tap ? "group" : "img"}" aria-label="${side === "front" ? "Front" : "Back"} of the body${focus ? "" : ", shaded by recovery"}">
       <g class="skin"><ellipse cx="100" cy="30" rx="16.500" ry="20.500"/>${both(HALF)}</g>
-      ${Object.keys(S).map((m, i) => `<g class="mus ${tier(rec[m].pct)}${focus && !focus.includes(m) ? " dim" : focus ? " foc" : ""}" style="--n:${i}"${tap ? ` data-muscle="${m}" tabindex="0" role="button" aria-label="${m}, ${rec[m].pct}% recovered"` : ""}>${S[m].map(both).join("")}</g>`).join("")}</svg>`;
+      ${Object.keys(S).map((m, i) => `<g class="mus ${tier(rec[m].pct)}${focus && !focus.includes(m) ? " dim" : focus ? " foc" : ""}" data-m="${m}" style="--n:${i}"${tap ? ` data-muscle="${m}" tabindex="0" role="button" aria-label="${m}, ${rec[m].pct}% recovered"` : ""}>${S[m].map(both).join("")}</g>`).join("")}</svg>`;
   }
   return { draw };
 })();

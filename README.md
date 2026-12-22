@@ -13,7 +13,7 @@ Live app: https://primed.primed-app.workers.dev
 1. Open the link and tap **Sign in with Hevy**, then approve read-only access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
-4. **Home** shows what to train next, your last workout, and your weight and measurements from Hevy. **Today** gives the weight to use for each exercise, and a swap if a machine is busy. **Workouts** has your history, recovery and levels. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
+4. **Home** puts the suggested workout in front; swipe the cards to pick another. **Check in** asks how sore recently trained muscles are. **Today** gives the weight to use for each exercise, and a swap if a machine is busy. **Workouts** has your history, recovery and levels. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
 5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
@@ -34,6 +34,7 @@ No saved routines? Workouts you repeat under the same name are used instead.
 All the maths is in [`public/js/engine.js`](public/js/engine.js) and [`public/js/trends.js`](public/js/trends.js), with tests.
 
 - **Recovery:** each session needs 24 hours plus 5 per set for a muscle, up to 96. Helper muscles count as half a set. The least recovered recent session decides.
+- **Check-in:** asks about each session's main muscles from the next day. 1 halves the time left, 2 leaves it, and 3, 4 and 5 add 12, 24 and 48 hours (never past five days). It asks daily until the answer is 1. Without an answer, the clock decides. These amounts are a rule of thumb.
 - **Go up, stay or go down:** RPE 8 or less with 6 or more reps on every top set means go up; RPE 9.5 or more with fewer than 6 means go down. If the routine has a rep range in Hevy, its top and bottom are used instead of 6. Without RPE, it goes by reps alone. A muscle that isn't recovered holds the weight or brings it down.
 - **Swaps:** the same main muscle, ranked by the same movement, whether you've done it before, and different equipment.
 - **Levels:** estimated one-rep max as a multiple of bodyweight, against approximate standards.

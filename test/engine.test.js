@@ -4,17 +4,42 @@ const E = require("../public/js/engine.js"), Sample = require("./sample.js"), Sp
 const now = new Date(2026, 11, 22, 17, 0).getTime(), D = Sample(now), tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
 const days = D.routines.map(r => ({ id: r.id, name: r.title, routines: [r.id] }));
 const go = (feel = {}, pick) => { const rec = E.recovery(D.workouts, tpl, feel, now); return { rec, s: E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days, rec, pick, now }) }; };
-const say = (m, v, feel = {}) => ({ ...feel, [m]: E.answer(feel[m], v, E.recovery(D.workouts, tpl, feel, now)[m].estimate, now) });
+const say = (m, v, feel = {}, at = now) => E.answer(feel, m, v, at);
 
 test("suggests the longest-left day that is ready", () => { const { s } = go(); assert.equal(s.kind, "go"); assert.equal(s.at.day.name, "Pull Day"); });
 test("yesterday's muscles are not ready", () => assert.ok(go().rec.Chest.pct < E.READY));
-test("a sore back moves the suggestion on", () => { const { s } = go(say("Back", "sore")); assert.notEqual(s.at.day.name, "Pull Day"); assert.match(s.why, /Pull Day is due first/); });
-test("everything sore means rest", () => { let f = {}; E.MUSCLES.forEach(m => f = say(m, "sore", f)); assert.equal(go(f).s.kind, "rest"); });
-test("answers learn once a day and undo cleanly", () => {
-  const a = E.answer(null, "sore", 100, now), b = E.answer(a, "sore", 100, now), c = E.answer(a, null, 100, now), d = E.answer(a, "sore", 100, now + 864e5);
-  assert.equal(a.f, 1.15); assert.equal(b.f, 1.15); assert.equal(c.f, 1); assert.ok(d.f > 1.3);
+test("a sore back moves the suggestion on", () => { const { s } = go(say("Back", 5)); assert.notEqual(s.at.day.name, "Pull Day"); assert.match(s.why, /Pull Day is due first/); });
+test("everything sore means rest", () => { let f = {}; E.MUSCLES.forEach(m => f = say(m, 5, f)); assert.equal(go(f).s.kind, "rest"); });
+const H = 36e5, left = (m, feel) => (E.recovery(D.workouts, tpl, feel, now)[m].ready - now) / H;
+test("a check-in moves the time left: 1 halves, 2 leaves, 3 to 5 add", () => {
+  const base = left("Chest", {}), near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, a + " vs " + b);
+  assert.ok(base > 5);
+  near(left("Chest", say("Chest", 1)), base / 2); near(left("Chest", say("Chest", 2)), base);
+  near(left("Chest", say("Chest", 3)), base + 12); near(left("Chest", say("Chest", 4)), base + 24); near(left("Chest", say("Chest", 5)), base + 48);
 });
-test("yesterday's answer no longer overrides", () => { const f = { Back: E.answer(null, "sore", 100, now - 864e5) }; assert.equal(E.recovery(D.workouts, tpl, f, now).Back.said, undefined); });
+test("sore on a muscle that was ready makes it not ready, and a 1 never makes one worse", () => {
+  const r = v => E.recovery(D.workouts, tpl, v ? say("Back", v) : {}, now).Back.pct;
+  assert.ok(r() >= E.READY); assert.ok(r(3) < E.READY); assert.ok(r(5) < r(4) && r(4) < r(3)); assert.ok(r(1) >= E.READY); assert.equal(r(2), r());
+});
+test("changing today's answer starts again, and taking it back undoes it", () => {
+  const twice = say("Chest", 3, say("Chest", 5)); assert.equal(twice.Chest.length, 1); assert.equal(left("Chest", twice), left("Chest", say("Chest", 3)));
+  assert.deepEqual(say("Chest", null, twice), {});
+});
+test("asks from the day after, daily, until it's a 1", () => {
+  const ask = (feel, at = now) => E.checks(D.workouts, tpl, feel, at).map(x => x.m), day = 864e5;
+  assert.ok(["Chest", "Shoulders", "Triceps"].every(m => ask({}).includes(m)));
+  const c = E.checks(D.workouts, tpl, {}, now).find(x => x.m === "Chest"); assert.equal(c.ago, 1); assert.match(c.exercise, /Bench Press/);
+  assert.ok(ask(say("Chest", 1)).includes("Chest"), "can still be changed today"); assert.ok(!ask(say("Chest", 1), now + day).includes("Chest"));
+  const sore = say("Chest", 4); assert.ok(ask(sore, now + day).includes("Chest")); assert.ok(ask(say("Chest", 3, sore, now + day), now + 5 * day).includes("Chest"));
+  assert.ok(!ask({}, now + 5 * day).includes("Chest"), "left alone, it's assumed better");
+  const today = [{ ...D.workouts.find(w => w.routine_id === "r-push"), start_time: new Date(now - 3 * H).toISOString(), end_time: new Date(now - 2 * H).toISOString() }];
+  assert.deepEqual(E.checks(today, tpl, {}, now), []);
+});
+test("training a muscle again starts its check-ins again", () => {
+  const next = { ...D.workouts.find(w => w.routine_id === "r-push"), id: "new", start_time: new Date(now + 48 * H).toISOString(), end_time: new Date(now + 49 * H).toISOString() };
+  const c = E.checks([next, ...D.workouts], tpl, say("Chest", 1), now + 73 * H).find(x => x.m === "Chest"); assert.equal(c.prev, null); assert.equal(c.ago, 1);
+});
+test("bad saved check-ins are dropped", () => assert.deepEqual(E.cleanFeel({ Chest: [{ d: "2026-12-22", v: 9, t: now }, { d: "2026-12-22", v: 3, t: now }, null], Back: "x", Quads: [{ d: "2026-11-01", v: 2, t: now - 40 * 864e5 }] }, now), { Chest: [{ d: "2026-12-22", v: 3, t: now }] }));
 test("your pick wins, and says what isn't ready", () => { const { s } = go({}, "r-push"); assert.equal(s.kind, "pick"); assert.match(s.why, /Still recovering/); });
 test("trimming fits the time and keeps main lifts", () => {
   const p = E.pace(D.workouts);

@@ -43,9 +43,9 @@ const Engine = (() => {
 
   /* Recovery, 0 to 100. More sets need longer: about 34 hours for 2 sets, 74 for 10, capped at 96.
      The least recovered recent session decides, so a light day doesn't hide a heavy one.
-     feel[muscle] = {f: learned multiplier, d: date of last answer, v: answer}
+     feel[muscle] = [{d: date, v: 1 to 5, t: time}], the soreness check-ins, oldest first, one a day.
      hours = {all, by: {muscle: hours}}: the person's own default, as hours until a muscle counts as ready after about 10 sets.
-     It scales the estimate, so bigger and smaller sessions still differ, and the learned multiplier applies on top. */
+     It scales the estimate, so bigger and smaller sessions still differ. Check-ins then move the time from there. */
   const HOURS = { usual: 56, min: 24, max: 120, step: 4 };
   const hoursFor = (m, hours) => ((hours || {}).by || {})[m] || (hours || {}).all || HOURS.usual;
   /* saved hours, with anything unusable dropped */
@@ -55,41 +55,77 @@ const Engine = (() => {
     return { all: ok((o || {}).all) ? o.all : HOURS.usual, by };
   }
   const needed = (sets, f = 1) => Math.min(96, 24 + sets * 5) * f;
-  function recovery(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
-    const out = {}, today = ymd(now);
-    MUSCLES.forEach(m => out[m] = { pct: 100, last: null, sets7: 0, sets28: 0 });
-    newestFirst(workouts).forEach(w => {
-      const h = (now - new Date(w.end_time)) / HOUR;
-      if (h < 0) return;
-      const vec = load(w.exercises, tpl);
-      for (const m in vec) {
-        const o = out[m];
-        if (!o.last) o.last = w.start_time;
-        if (h < 168) o.sets7 += vec[m];
-        if (h < 672) o.sets28 += vec[m];
-        o.pct = Math.min(o.pct, Math.round(h / needed(vec[m], ((feel[m] || {}).f || 1) * hoursFor(m, hours) / HOURS.usual) * 100));
-      }
-    });
+  /* What a check-in does to the time left: 1 halves it, 2 leaves it, 3 to 5 add hours. A push never leaves more than PUSH_MAX hours. */
+  const PUSH = { 3: 12, 4: 24, 5: 48 }, PUSH_MAX = 120, ASK_DAYS = 10;
+  function moved(ready, v, t) {
+    const left = Math.max(0, ready - t) / HOUR;
+    if (v === 1) return left ? t + left / 2 * HOUR : ready;
+    return PUSH[v] ? t + Math.max(left, Math.min(left + PUSH[v], PUSH_MAX)) * HOUR : ready;
+  }
+  /* saved check-ins, with anything unusable or older than a fortnight dropped */
+  function cleanFeel(o, now = Date.now()) {
+    const out = {};
     MUSCLES.forEach(m => {
-      const a = feel[m];
-      out[m].estimate = out[m].pct;
-      if (!a || a.d !== today) return;
-      out[m].said = a.v;
-      if (a.v === "sore") out[m].pct = Math.min(out[m].pct, 40);
-      if (a.v === "fresh") out[m].pct = Math.max(out[m].pct, 90);
-      if (a.v === "okay") out[m].pct = Math.max(60, Math.min(out[m].pct, 80));
+      const a = (Array.isArray((o || {})[m]) ? o[m] : []).filter(x => x && [1, 2, 3, 4, 5].includes(x.v) && Number.isFinite(x.t) && /^\d{4}-\d\d-\d\d$/.test(x.d) && now - x.t < 14 * 864e5).map(({ d, v, t }) => ({ d, v, t })).sort((x, y) => x.t - y.t);
+      if (a.length) out[m] = a;
     });
     return out;
   }
-  /* One answer a day per muscle nudges its recovery time by 15%, only when it disagrees with the estimate.
-     Changing or clearing today's answer starts again from the value before it. */
-  function answer(prev, vote, estimate, now = Date.now()) {
-    const d = ymd(now), base = prev && prev.d === d ? prev.b : prev ? prev.f : 1;
-    if (!vote) return { f: base, b: base, d: null, v: null };
-    let f = base;
-    if (vote === "sore" && estimate >= READY) f = base * 1.15;
-    if (vote === "fresh" && estimate < READY) f = base / 1.15;
-    return { f: Math.max(0.6, Math.min(1.7, Math.round(f * 1000) / 1000)), b: base, d, v: vote };
+  /* today's answer replaces an earlier one from today; no answer takes it away */
+  function answer(feel, m, v, now = Date.now()) {
+    const d = ymd(now), rest = (feel[m] || []).filter(a => a.d !== d), out = { ...feel, [m]: v ? [...rest, { d, v, t: now }] : rest };
+    if (!out[m].length) delete out[m];
+    return out;
+  }
+  function recovery(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
+    const out = {}, steps = {};
+    MUSCLES.forEach(m => { out[m] = { pct: 100, last: null, sets7: 0, sets28: 0, ready: null }; steps[m] = []; });
+    newestFirst(workouts).forEach(w => {
+      const end = +new Date(w.end_time), h = (now - end) / HOUR;
+      if (h < 0) return;
+      const vec = load(w.exercises, tpl);
+      for (const m in vec) {
+        const o = out[m], need = needed(vec[m], hoursFor(m, hours) / HOURS.usual);
+        if (!o.last) o.last = w.start_time;
+        if (h < 168) o.sets7 += vec[m];
+        if (h < 672) o.sets28 += vec[m];
+        o.pct = Math.min(o.pct, Math.round(h / need * 100));
+        if (h < 672) steps[m].push({ t: end, ready: end + need * READY / 100 * HOUR });
+      }
+    });
+    MUSCLES.forEach(m => {
+      const o = out[m], said = (feel[m] || []).filter(a => a.t <= now);
+      let ready = null, end = null, changed = false;
+      [...steps[m], ...said].sort((a, b) => a.t - b.t).forEach(x => {
+        if (x.ready) { if (ready == null || x.ready > ready) { ready = x.ready; end = x.t; } }
+        else if (ready != null) { const to = moved(ready, x.v, x.t); changed = changed || to !== ready; ready = to; }
+      });
+      o.ready = ready;
+      /* ready is where the scale reads READY, so a moved time gives a moved percentage */
+      if (changed) o.pct = ready <= now ? Math.max(READY, Math.min(100, Math.round(READY * (now - end) / (ready - end)))) : Math.min(READY - 1, Math.round(READY * (now - end) / (ready - end)));
+    });
+    return out;
+  }
+  /* The muscles to ask about today: the main ones from each one's latest session, from the day after. Asking goes on daily while the muscle is
+     still recovering, or was sore at the last check-in, and stops at a 1. Skipped ones are left to the clock. */
+  function checks(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
+    const today = ymd(now), seen = new Set(), out = [], before = {};
+    MUSCLES.forEach(m => before[m] = (feel[m] || []).filter(a => a.d !== today));
+    const rec = recovery(workouts, tpl, before, now, hours);
+    newestFirst(workouts).forEach(w => {
+      const end = +new Date(w.end_time);
+      if (end > now || now - end > ASK_DAYS * 864e5) return;
+      const vec = load(w.exercises, tpl);
+      mainMuscles(vec).forEach(m => {
+        if (seen.has(m)) return;
+        seen.add(m);
+        const ago = daysAgo(w.start_time, now), prev = before[m].filter(a => a.t > end).pop(), said = (feel[m] || []).find(a => a.d === today && a.t > end);
+        if (ago < 1 || (prev ? prev.v === 1 : rec[m].pct >= 100)) return;
+        const by = w.exercises.map(e => [e, (musclesOf(e.exercise_template_id, tpl)[m] || 0) * (work(e).length || 1)]).sort((a, b) => b[1] - a[1])[0][0];
+        out.push({ m, exercise: by.title, ago, prev: prev ? prev.v : null, prevAgo: prev ? daysAgo(prev.t, now) : null, said: said ? said.v : null });
+      });
+    });
+    return out.sort((a, b) => MUSCLES.indexOf(a.m) - MUSCLES.indexOf(b.m));
   }
 
   /* ---------- the split ---------- */
@@ -358,6 +394,6 @@ const Engine = (() => {
         score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (done[x.id] ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };
     }).sort((a, b) => b.score - a.score || (a.title < b.title ? -1 : 1));
   }
-  return { HOURS, hoursFor, cleanHours, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
+  return { HOURS, hoursFor, cleanHours, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

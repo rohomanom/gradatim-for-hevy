@@ -36,23 +36,23 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, levels: null, hours: null };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, levels: null, hours: null, sore: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours);
+    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
   }
 
   const days = () => E.splitAt(S.split, E.ymd(Date.now()));
   /* what to train next */
   function state() {
-    const now = Date.now(), rec = E.recovery(D.workouts, tpl, {}, now, S.hours), td = E.ymd(now);
+    const now = Date.now(), rec = E.recovery(D.workouts, tpl, S.sore, now, S.hours), td = E.ymd(now);
     /* a workout picked by hand lasts for the day, or until it's been done */
     const p = S.pick && S.pick.d === td && !D.workouts.some(w => E.ymd(w.start_time) === td && +new Date(w.end_time) > S.pick.t && kind(w).id === S.pick.id) ? S.pick.id : null;
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick: p, now }) };
   }
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* when it last read Hevy (tap to read again), and the way to Settings */
-  const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a></div>`;
+  const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a></div>`;
   const top = () => `<div class="top"><span>Primed</span>${D.synced && !inSetup() && !ed ? tools() : `<span id="who">${esc(who.name || "Signed in")}</span>`}</div>${alertBar()}`;
   const page = (title, why, tiles, back = "") => `<div class="in">${top()}<header class="hd">${back}<h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
@@ -76,23 +76,132 @@
   }
   const weighed = () => { const r = reading("weight_kg", mass); return r ? r.v : null; };
   const bodyweight = () => weighed() || S.bw;
-  function home() {
-    const s = state(), last = E.newestFirst(D.workouts)[0], L = days();
-    const at = s.at, pill = { go: ["", "Train"], rest: ["low", "Recover"], done: ["", "Done today"], pick: ["mid", "Your pick"] }[s.kind];
-    const lastDay = last && E.dayOf(last, L, D.routines, tpl), mins = last ? Math.round((new Date(last.end_time) - new Date(last.start_time)) / 6e4) : 0;
-    const on = new Set(D.workouts.map(w => E.ymd(w.start_time))), mon = E.monday(Date.now()), td = E.ymd(Date.now()), week = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return d; }), n = E.streak(D.workouts, Date.now());
-    const kg = reading("weight_kg", v => mass(v, 2)), how = pace().how, parts = Object.entries(PARTS).map(([k, [t, f]]) => [t, reading(k, f)]).filter(x => x[1]);
-    const row = ([t, r]) => `<div class="rm"><span>${t}<small>${r.was || r.on}</small></span><b>${r.text}</b></div>`;
-    return `<div class="in home">${top()}<header class="hi"><h1 tabindex="-1"><span class="nw">${hello()}${callMe() ? "," : ""}</span>${callMe() ? ` <span>${esc(callMe())}</span>` : ""}</h1><p class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p></header>
-      <a class="glass tap" href="${at || !D.routines.length ? "#today" : "#split"}"><h2 class="label">Today's suggestion</h2>${at ? `<div class="lwr">${mark(at.day)}<div class="val">${s.kind === "rest" ? "Rest or go light" : s.kind === "done" ? "Done for today" : esc(at.day.name)}</div><span class="pill ${pill[0]}">${pill[1]}</span></div><p class="small">${s.kind === "done" ? esc(at.day.name) + " is next. " : ""}${esc(s.why)}</p>` : `<div class="val">Nothing to go on yet</div><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine in Hevy, or log the same workout twice."}</p>`}${at ? `<p class="more">${s.done && s.kind !== "pick" ? "See what's next" : "See your workout"}</p>` : ""}</a>
-      <div class="two">
-        <a class="glass tap" href="${last ? wlink(last) : "#workouts"}"><h2 class="label">Last workout</h2>${last ? `<div class="val">${esc(lastDay ? lastDay.name : last.title)}</div><p class="small">${E.daysAgo(last.start_time, Date.now()) < 2 ? ago(last.start_time)[0].toUpperCase() + ago(last.start_time).slice(1) : ago(last.start_time)}, ${mins} min</p>` : '<div class="val">None yet</div>'}</a>
-        ${D.bodyOff ? '<a class="glass tap" href="/oauth/login"><h2 class="label">Weight</h2><p class="small">Hevy isn\'t sharing your measurements yet.</p><p class="more">Sign in again to allow it</p></a>' : `<a class="glass tap" href="#progress"><h2 class="label">Weight</h2>${kg ? `<div class="val">${kg.text}</div><p class="small">${S.goal ? toGoal(kg.v) : kg.was || kg.on}</p>${how ? `<span class="pill ${how[0]}">${PH[S.phase][0]}: ${how[1].toLowerCase()}</span>` : ""}` : '<div class="val">Not logged</div><p class="small">Add it under Measures in Hevy</p>'}</a>`}
-      </div>
-      ${parts.length ? `<section class="glass"><h2 class="label">Measurements</h2>${parts.slice(0, 4).map(row).join("")}${parts.length > 4 ? `<details class="rest"${openRest ? " open" : ""}><summary>${parts.length - 4} more</summary>${parts.slice(4).map(row).join("")}</details>` : ""}</section>` : ""}
-      <a class="glass tap" href="#workouts"><h2 class="label">This week</h2><div class="week">${week.map(d => { const k = E.ymd(d); return `<div class="${on.has(k) ? "on" : ""}${k === td ? " now" : ""}">${d.toLocaleDateString("en-GB", { weekday: "short" })}<b>${d.getDate()}</b>${on.has(k) ? '<span class="sr">trained</span>' : ""}</div>`; }).join("")}</div><p class="small">${n ? n + (n === 1 ? " week" : " weeks") + " in a row" : "Train this week to start a streak"}</p></a></div>`;
+  /* when a muscle will be ready, in words */
+  function when(t, now = Date.now()) {
+    if (t == null || t <= now) return "now";
+    const d = -E.daysAgo(t, now), h = new Date(t).getHours(), part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+    return d === 0 ? (part === "evening" ? "tonight" : "this " + part) : (d === 1 ? "tomorrow" : new Date(t).toLocaleDateString("en-GB", { weekday: "long" })) + " " + part;
   }
-  let openRest = false;
+  const fire = on => `<svg viewBox="0 0 24 24" aria-hidden="true"${on ? ' class="lit"' : ""}><path d="M12 2.5c1 4.200 6.500 6.300 6.500 12a6.500 6.500 0 01-13 0c0-2.200 1-3.800 2.200-4.900 0 2.100 1 3.300 2.100 3.300 1.200-3.200-.6-6.300 2.200-10.400z"/>${on ? '<path class="core" d="M12 12.500c.6 1.900 2.700 2.600 2.700 4.700a2.700 2.700 0 01-5.400 0c0-1.700 1.500-2.500 2.700-4.700z"/>' : ""}</svg>`;
+  const asks = () => E.checks(D.workouts, tpl, S.sore, Date.now(), S.hours);
+  /* the workouts as cards, in the split's order, and which one Primed would put in front */
+  function deal() {
+    const s = state(), L = days(), list = (s.list || []).slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day));
+    const own = s.kind === "pick", best = own ? E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: L, rec: s.rec, pick: null }) : s;
+    return { s, list, own, best, at: list.findIndex(x => s.at && x.day === s.at.day), first: list.findIndex(x => best.at && x.day === best.at.day) };
+  }
+  const tagOf = (c, i) => i === c.first ? { rest: ["low", "Rest or go light"], done: ["", "Next up"] }[c.best.kind] || ["gold", "Suggested"] : ["", i === c.at ? "Your pick" : ""];
+  function underCards(c) {
+    if (c.own) return `<button type="button" class="txt" id="unpick">Back to ${c.best.kind === "go" ? "the suggestion, " : ""}${esc(c.best.at.day.name)}</button>`;
+    return c.s.kind === "rest" ? "Nothing in your split is fully ready yet" : c.s.kind === "done" ? "Done for today. Nice work." : c.list.length > 1 ? "Swipe to train something else" : "";
+  }
+  function home() {
+    const c = deal(), now = Date.now(), per = E.pace(D.workouts), todo = asks(), left = todo.filter(x => !x.said);
+    const on = new Set(D.workouts.map(w => E.ymd(w.start_time))), mon = E.monday(now), td = E.ymd(now), n = E.streak(D.workouts, now);
+    const week = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return { d, k: E.ymd(d), name: d.toLocaleDateString("en-GB", { weekday: "long" }) }; }), did = week.filter(x => on.has(x.k));
+    const card = (x, i) => {
+      const X = x.routine.exercises, sets = X.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0), low = x.low.length, t = Math.max(...x.main.map(m => c.s.rec[m].ready || 0)), tag = tagOf(c, i);
+      return `<article class="wcard" style="--c:${esc(x.day.color)}" data-i="${i}"><div class="wcin"><span class="tag ${tag[0]}">${tag[1]}</span>${mark(x.day)}<h2>${esc(x.day.name)}</h2><p class="rdy${low ? " mid" : ""}">${low ? "Ready " + when(t) : "Ready now"}</p><p>${x.ago == null ? "Not logged yet" : "Last done " + (x.ago === 0 ? "today" : x.ago === 1 ? "yesterday" : x.ago + " days ago")}</p>
+        <ul>${X.slice(0, 3).map(e => `<li>${esc(e.title.replace(/\s*\([^)]*\)$/, ""))}</li>`).join("")}${X.length > 3 ? `<li class="many">and ${X.length - 3} more</li>` : ""}${X.length > 1 ? `<li class="few">and ${X.length - 1} more</li>` : ""}</ul>
+        <a href="#today" draggable="false">See workout, ${Math.round(sets * per)} min</a></div><i class="shade"></i><span class="peek l" aria-hidden="true">${mark(x.day)}</span><span class="peek r" aria-hidden="true">${mark(x.day)}</span><button type="button" class="side" data-card="${i}" aria-label="Choose ${esc(x.day.name)}"></button></article>`;
+    };
+    return `<div class="in home">${top()}<h1 tabindex="-1">${hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
+      ${c.list.length ? `<section class="deck" aria-label="Today's workout">${c.list.map(card).join("")}</section><p class="under" id="under" role="status">${underCards(c)}</p>`
+        : `<section class="deck none"><div class="glass"><h2>Nothing to go on yet</h2><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine in Hevy, or log the same workout twice."}</p>${D.routines.length ? '<a class="big" href="#split">Go to my split</a>' : ""}</div></section>`}
+      <a class="fires" href="#workouts" aria-label="${plural(n, "week")} in a row. ${did.length ? "Trained this week on " + E.join(did.map(x => x.name)) : "Not trained yet this week"}."><span class="wks">${n ? flame(n) : fire(false)}<span><b>${n}</b>${n === 1 ? "week" : "weeks"}</span></span><span class="dys">${week.map(x => `<span${x.k === td ? ' class="now"' : ""}>${fire(on.has(x.k))}${x.name[0]}</span>`).join("")}</span></a>
+      ${todo.length ? `<a class="big${left.length ? "" : " alt"}" id="check" href="#checkin">${left.length ? "Check in" : "Change today's check-in"}</a>` : '<p class="big alt idle">No sore spots to check today</p>'}</div>`;
+  }
+
+  /* ---------- the cards on Home ---------- */
+  let deckAt = 0, hold = null, swiped = false;
+  const deckCards = () => [...view.querySelectorAll(".wcard")];
+  /* put each card in its place: 0 is the front, whole numbers are places to the side, and a drag moves them all by part of a place */
+  function lay(drag = 0, glide = true) {
+    const C = deckCards(), n = C.length, lim = Math.min(n / 2, 2.5);
+    C.forEach((el, i) => {
+      let p = ((i - deckAt) % n + n) % n; if (p > n / 2) p -= n;
+      const front = p === 0; if (n === 2 && !front && drag > 0) p -= 2;
+      p += drag; if (n > 2) { if (p > n / 2) p -= n; if (p < -n / 2) p += n; }
+      const a = Math.abs(p), was = +el.dataset.p || 0, x = Math.sign(p) * (a < 1 ? a * 30 : 30 + (a - 1) * 21);
+      el.classList.toggle("still", !glide || Math.abs(was - p) > 1.6); el.dataset.p = p;
+      el.style.transform = `translateX(calc(-50% + ${x.toFixed(1)}%)) scale(${(1 - 0.14 * Math.min(a, 2.5)).toFixed(3)})`;
+      el.style.opacity = n <= 2 ? 1 : Math.max(0, Math.min(1, (lim - a) * 3)).toFixed(2); el.style.zIndex = Math.round(20 - a * 6);
+      el.style.setProperty("--dim", (a < 1 ? 0.5 * a : 0.5 + 0.22 * (a - 1)).toFixed(2)); el.style.setProperty("--in", Math.max(0, 1 - a * 1.6).toFixed(2));
+      el.style.setProperty("--l", p < 0 ? Math.min(1, a).toFixed(2) : 0); el.style.setProperty("--r", p > 0 ? Math.min(1, a).toFixed(2) : 0);
+      el.querySelector(".wcin").inert = !front; const b = el.querySelector(".side"); b.hidden = front; b.classList.toggle("lt", p < 0);
+    });
+  }
+  function deck() { if ($(".wcard")) { deckAt = Math.max(0, deal().at); lay(0, false); } }
+  /* bring a card to the front, which picks it for today; the suggested one clears the pick */
+  function bring(i, focus) {
+    const n = deckCards().length; i = ((i % n) + n) % n;
+    if (i !== deckAt) {
+      const c = deal(), id = c.list[i].day.id;
+      S.pick = i === c.first ? null : { d: E.ymd(Date.now()), id, t: Date.now() }; swapping = null; save(); deckAt = i;
+      const to = deal(); deckCards().forEach((el, k) => { const t = tagOf(to, k), g = el.querySelector(".tag"); g.className = "tag " + t[0]; g.textContent = t[1]; });
+      $("#under").innerHTML = underCards(to);
+    }
+    lay(); if (focus) deckCards()[i].querySelector("a").focus({ preventScroll: true });
+  }
+  view.addEventListener("pointerdown", e => { const el = e.target.closest(".deck"); swiped = false; if (el && $(".wcard") && e.isPrimary && !e.button && deckCards().length > 1) hold = { x: e.clientX, w: el.clientWidth, by: 0 }; });
+  addEventListener("pointermove", e => { if (!hold || !e.isPrimary) return; const d = e.clientX - hold.x; if (Math.abs(d) > 8) swiped = true; if (swiped) { hold.by = Math.max(-1.4, Math.min(1.4, d / Math.min(hold.w, 480) / 0.34)); lay(hold.by, false); } });
+  ["pointerup", "pointercancel"].forEach(t => addEventListener(t, e => { if (!hold || !e.isPrimary) return; const { by } = hold; hold = null; if (swiped && $(".wcard")) bring(deckAt + (t === "pointercancel" ? 0 : by < -0.25 ? 1 : by > 0.25 ? -1 : 0)); }));
+  /* letting go of a swipe over a link or button isn't a tap */
+  view.addEventListener("click", e => { if (swiped && e.target.closest(".deck")) { swiped = false; e.preventDefault(); e.stopPropagation(); } }, true);
+
+  /* ---------- check-in ---------- */
+  const SAY = ["", "No soreness", "A little sore", "Noticeably sore", "Sore", "Very sore"], TONE = ["", "#7ee0b0", "#cde58c", "#ffdf8a", "#ffb86b", "#ff9aa2"];
+  const BACK = ["Back", "Triceps", "Glutes", "Hamstrings"], many = m => /s$/.test(m), lower = a => E.join(a.map(m => m.toLowerCase()));
+  /* ci: the muscles being asked about, front of the body first, which one is up, and whether the map has zoomed in yet */
+  let ci = null, zoomT = 0;
+  function openCheck() { const l = asks(); ci = { list: [...l.filter(x => !BACK.includes(x.m)), ...l.filter(x => BACK.includes(x.m))], i: 0, near: false }; }
+  const recNow = () => E.recovery(D.workouts, tpl, S.sore, Date.now(), S.hours);
+  const saidOf = m => { const a = asks().find(x => x.m === m); return a ? a.said : null; };
+  function outcome(m) {
+    const v = saidOf(m), now = Date.now(), to = recNow()[m].ready, was = E.recovery(D.workouts, tpl, E.answer(S.sore, m, null), now, S.hours)[m].ready;
+    return (!v ? "Not answered" : v === 2 || to === was ? "As planned" : v === 1 ? "Sped up" : "Pushed back") + ". Ready " + when(to);
+  }
+  function askPanel() {
+    const { list, i } = ci, q = list[i], v = saidOf(q.m), last = i ? list[i - 1].m : null;
+    const hint = last && saidOf(last) ? last + ": " + outcome(last).replace(/^./, c => c.toLowerCase()) + "." : q.prev ? `You said ${q.prev} ${q.prevAgo === 1 ? "yesterday" : q.prevAgo + " days ago"}.` : "Skip and it's ready " + when(recNow()[q.m].ready) + ".";
+    return `<h2 tabindex="-1" id="ask">How ${many(q.m) ? "do" : "does"} your ${q.m.toLowerCase()} feel after ${esc(q.exercise.replace(/\s*\([^)]*\)$/, ""))} ${plural(q.ago, "day")} ago?</h2>
+      <div class="stops" role="group" aria-labelledby="ask">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-sore="${n}" style="--t:${TONE[n]}" ${pressed(v === n)} aria-label="${n}, ${SAY[n].toLowerCase()}">${n}</button>`).join("")}</div><div class="ends" aria-hidden="true"><span>${SAY[1]}</span><span>${SAY[5]}</span></div>
+      <p class="hint">${hint}</p><div class="ends">${i ? '<button type="button" class="txt" id="ci-back">Back</button>' : "<span></span>"}<button type="button" class="txt" id="ci-skip">${v ? "Next" : "Skip"}</button></div>`;
+  }
+  function donePanel() {
+    const said = ci.list.map(x => [x.m, saidOf(x.m)]), sore = said.filter(x => x[1] > 1).map(x => x[0]);
+    return `<h2 tabindex="-1" id="ask" class="sr">Check-in finished</h2><ul class="res">${said.map(([m, v]) => `<li><i style="--t:${TONE[v] || "rgba(255,255,255,.4)"}">${v || "–"}</i><span><b>${m}</b><small>${outcome(m)}</small></span></li>`).join("")}</ul>
+      <p class="hint">${sore.length ? `Asking again tomorrow about your ${lower(sore)}.` : said.every(x => x[1] === 1) ? "Nothing sore, so there's nothing to ask tomorrow." : ""}</p><a class="big" href="#home">See today's workout</a>`;
+  }
+  function checkin() {
+    if (!ci) openCheck();
+    const rec = recNow();
+    return `<div class="in ci"><div class="top cit"><h1 tabindex="-1">Check-in</h1><div><span id="step"></span><a class="gear" href="#home" aria-label="Close check-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div></div>
+      ${ci.list.length ? `<div class="map" aria-hidden="true">${Body.draw("front", rec, { tier })}${Body.draw("back", rec, { tier })}</div><div id="panel"></div>` : '<p class="why">Nothing to check today. Primed asks the day after you train a muscle, until it stops being sore.</p><a class="big" href="#home">Back to Home</a>'}</div>`;
+  }
+  /* move the map to the muscle being asked about, or back out to both sides of the body at the end */
+  function aim() {
+    const map = $(".map"); if (!map || !ci) return;
+    const q = ci.list[ci.i], rec = recNow(), H = map.clientHeight, k = H / 380, back = q ? BACK.includes(q.m) : false;
+    [...map.children].forEach((svg, side) => {
+      const mine = q ? !!side === back : true; let t = "none";
+      if (!q) t = `translateX(${((side ? 1 : -1) * 80 * k).toFixed(1)}px)`;
+      else if (ci.near) {
+        /* the arms are far apart, so one is enough */
+        const g = [...map.children][+back].querySelector(`[data-m="${q.m}"]`), b = (/ceps/.test(q.m) ? g.firstElementChild : g).getBBox(), z = Math.max(1.5, Math.min(3.3, map.clientWidth * 0.72 / (b.width * k), H * 0.62 / (b.height * k)));
+        t = `translate(${(-(b.x + b.width / 2 - 100) * k * z).toFixed(1)}px,${(-(b.y + b.height / 2 - 196) * k * z).toFixed(1)}px) scale(${z.toFixed(2)})`;
+      }
+      svg.style.transform = t; svg.style.opacity = mine ? 1 : 0;
+      svg.querySelectorAll(".mus").forEach(g => { const m = g.dataset.m, p = rec[m].pct; g.setAttribute("class", "mus " + tier(p) + (q && ci.near ? m === q.m ? " foc" : " dim" : "")); });
+    });
+  }
+  function step(focus) {
+    const p = $("#panel"); if (!p) return;
+    const q = ci.list[ci.i]; $("#step").textContent = q ? ci.i + 1 + " of " + ci.list.length : "Done";
+    p.innerHTML = q ? askPanel() : donePanel(); $(".ci").classList.toggle("fin", !q); aim();
+    if (focus) $("#ask").focus({ preventScroll: true });
+  }
+  function startCheck() { step(); clearTimeout(zoomT); if (ci && !ci.near) zoomT = setTimeout(() => { if (ci && here() === "checkin") { ci.near = true; aim(); } }, 600); }
 
   /* ---------- phase and goal ---------- */
   const PH = T.PHASES, phaseSeg = () => `<div class="seg wide" role="group" aria-label="Phase">${Object.entries(PH).map(([k, [n]]) => `<button type="button" id="ph-${k}" data-phase="${k}" ${pressed(S.phase === k)}>${n}</button>`).join("")}</div>`;
@@ -205,11 +314,11 @@
   }
   const HEAT = [["Chest"], ["Back", "Lats"], ["Shoulders"], ["Biceps"], ["Triceps"], ["Quads"], ["Hamstrings"], ["Glutes"]];
   function recoveryTile() {
-    const now = Date.now(), rec = E.recovery(D.workouts, tpl, {}, now, S.hours), hrs = m => rec[m].last ? Math.max(0, (now - new Date(rec[m].last)) / 36e5) : null, low = a => E.join(a.map(m => m[0].toLowerCase()));
+    const now = Date.now(), rec = E.recovery(D.workouts, tpl, S.sore, now, S.hours), hrs = m => rec[m].last ? Math.max(0, (now - new Date(rec[m].last)) / 36e5) : null, low = a => E.join(a.map(m => m[0].toLowerCase()));
     const old = HEAT.filter(([m]) => hrs(m) >= 168), never = HEAT.filter(([m]) => hrs(m) == null), cap = t => t[0].toUpperCase() + t.slice(1);
     return `<section class="glass"><h2 class="label">Muscle recovery</h2><div class="heat2">${HEAT.map(([m, art]) => { const p = rec[m].pct, h = hrs(m), c = p >= E.READY ? "#7ee0b0" : p >= 45 ? "#ffb86b" : "#ff8a94";
         return `<div class="hr">${Art.muscle(art || m, c)}<div><b>${m}</b><small>${p}% recovered</small><div class="pips" aria-hidden="true">${[...Array(10)].map((_, i) => `<i${i < Math.round(p / 10) ? ` style="background:${c}"` : ""}></i>`).join("")}</div><small>${h == null ? "Not trained yet" : h < 24 ? Math.max(1, Math.round(h)) + "h ago" : Math.floor(h / 24) + "d ago"}</small></div></div>`; }).join("")}</div>
-      <p class="nudge">${old.length ? cap(low(old)) + (old.length > 1 || /s$/.test(old[0][0]) ? " haven't" : " hasn't") + " been trained in the last week." : never.length ? cap(low(never)) + (never.length > 1 || /s$/.test(never[0][0]) ? " aren't" : " isn't") + " in your Hevy history yet." : "Every muscle here has been trained in the last week."}</p><p class="small">Estimated from the hours since you last trained each muscle and how many sets you did. <a href="#settings-recovery">Change recovery time</a></p></section>`;
+      <p class="nudge">${old.length ? cap(low(old)) + (old.length > 1 || /s$/.test(old[0][0]) ? " haven't" : " hasn't") + " been trained in the last week." : never.length ? cap(low(never)) + (never.length > 1 || /s$/.test(never[0][0]) ? " aren't" : " isn't") + " in your Hevy history yet." : "Every muscle here has been trained in the last week."}</p><p class="small">Estimated from the hours since you last trained each muscle and how many sets you did and your check-ins. <a href="#settings-recovery">Change recovery time</a></p></section>`;
   }
   const AXES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes"], REACH = [[7, "Week", "last 7 days"], [30, "Month", "last 30 days"], [91, "3 months", "last 3 months"], [365, "Year", "last year"]];
   let reach = 1;
@@ -460,7 +569,7 @@
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { home, today, workouts, workout, progress, split, settings }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
+  const VIEWS = { home, today, workouts, workout, progress, split, settings, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -471,11 +580,11 @@
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
     else view.innerHTML = !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
     unlit();
-    const nav = $("nav"); nav.hidden = !who || (!!D.synced && (inSetup() || !!ed));
+    const nav = $("nav"); nav.hidden = !who || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
     nav.classList.toggle("off", ["settings", "split"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
-    loop();
+    loop(); deck(); if (D && here() === "checkin") startCheck(); else ci = null;
     const strip = $("#wkd"), picked = $(".wad [aria-pressed=true]");
     if (!keep) {
       scrollTo(0, 0);
@@ -499,6 +608,10 @@
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
     if (b.id === "again") return void start();
+    if (d.card) return bring(+d.card, e.detail === 0);
+    if (b.id === "unpick") return bring(deal().first, true);
+    if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }
+    if (b.id === "ci-skip" || b.id === "ci-back") { ci.i += b.id === "ci-skip" ? 1 : -1; ci.near = true; return step(true); }
     if (d.day) { pickDay(d.day); save(); return draw(true); }
     else if (d.swap) swapping = swapping === d.swap ? null : d.swap;
     else if (d.toSwap || d.unswap) { const card = b.closest(".ex"), i = [...view.querySelectorAll(".ex")].indexOf(card); setSwap(d.k || d.unswap, d.toSwap); save(); draw(true); const to = $("#sw-" + i); if (to) to.focus({ preventScroll: true }); return; }
@@ -566,10 +679,10 @@
     else if (e.target.id === "bw" || e.target.id === "goal") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S[e.target.id] = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
-  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "rest") openRest = e.target.open; else if (e.target.className === "hrs") openHours = e.target.open; }, true);
+  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "hrs") openHours = e.target.open; }, true);
   view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
   let wide = innerWidth;
-  addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); });
+  addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); aim(); });
   /* touch or point at a chart to read the nearest value */
   const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; document.body.append(tip);
   let lit = null;
