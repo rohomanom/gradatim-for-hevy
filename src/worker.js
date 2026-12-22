@@ -32,7 +32,7 @@ const expiry = t => Date.now() + (Number(t.expires_in) || 3600) * 1000;
 const READS = { "/api/workouts": ["/v1/workouts", 10], "/api/events": ["/v1/workouts/events", 10], "/api/routines": ["/v1/routines", 10], "/api/exercises": ["/v1/exercise_templates", 100], "/api/measurements": ["/v1/body_measurements", 10] };
 
 async function login(url, env) {
-  const state = b64(crypto.getRandomValues(new Uint8Array(24)));
+  const state = (url.searchParams.get("add") ? "add-" : "") + b64(crypto.getRandomValues(new Uint8Array(24)));
   const to = new URL(site(env) + "/oauth/authorize");
   to.search = new URLSearchParams({ client_id: env.HEVY_CLIENT_ID, redirect_uri: url.origin + "/oauth/callback", state });
   return go(to.href, [set(STATE, state, 600)]);
@@ -45,9 +45,27 @@ async function callback(url, env, ck) {
   if (!r.ok) return go("/#connect-failed", [clear]);
   const t = await r.json();
   if (!t.access_token || !t.refresh_token) return go("/#connect-failed", [clear]);
-  const s = await seal(env, { a: t.access_token, r: t.refresh_token, x: expiry(t), u: String(t.user_id || ""), n: String(t.username || "").slice(0, 60) });
+  const who = { a: t.access_token, r: t.refresh_token, x: expiry(t), u: String(t.user_id || ""), n: String(t.username || "").slice(0, 60) };
+  if (ck[STATE].startsWith("add-")) { const k = await seal(env, { ...who, h: Date.now() + HOUR }); return go(k.length > 3900 ? "/#connect-failed" : `/?k=${k}&t=${Date.now() + HOUR}`, [clear, set(COOKIE, "", 0)]); }
+  const s = await seal(env, who);
   if (s.length > 3900) return go("/#connect-failed", [clear]);
   return go("/#home", [clear, set(COOKIE, s, DAYS * 86400)]);
+}
+/* An iPhone's Home Screen app can't see Safari's cookies, and Hevy's sign-in always comes back to Safari. So a sign-in that may be headed for
+   the Home Screen isn't put in a cookie: it's sealed into the page's address, which the Home Screen app opens with, and lasts an hour.
+   Whichever takes it, the app or the browser, becomes the only one signed in, because each refresh token works once. */
+const HOUR = 36e5;
+async function claim(request, env) {
+  const b = await request.json().catch(() => null), s = b && typeof b.k === "string" && b.k.length < 4000 && await open(env, b.k);
+  if (!s || !(s.h > Date.now())) return json({ error: "expired" }, 410);
+  const { h, ...who } = s;
+  return json({ ok: true }, 200, [set(COOKIE, await seal(env, who), DAYS * 86400)]);
+}
+/* the same details as manifest.webmanifest, but the app opens already carrying the sign-in */
+async function manifest(url, env) {
+  const m = await (await env.ASSETS.fetch(new Request(url.origin + "/manifest.webmanifest"))).json(), k = url.searchParams.get("k") || "", t = url.searchParams.get("t") || "";
+  const start = /^[\w-]+\.[\w-]+$/.test(k) && /^\d+$/.test(t) ? `/?k=${k}&t=${t}` : "/";
+  return json({ ...m, id: "/", start_url: start, scope: "/", icons: m.icons.map(i => ({ ...i, src: "/" + i.src })) });
 }
 /* Says who is signed in, and is the only place tokens are refreshed, because each refresh token works once.
    The page calls it on its own before reading anything, never at the same time as another copy of itself. */
@@ -148,7 +166,9 @@ export default {
         return r;
       }
       if (p === "/api/routine" && request.method === "POST") return await change(url, request, env, ck);
+      if (p === "/api/claim" && request.method === "POST") return await claim(request, env);
       if (request.method !== "GET") return json({ error: "method" }, 405);
+      if (p === "/api/manifest") return await manifest(url, env);
       if (p === "/oauth/login") return await login(url, env);
       if (p === "/oauth/callback") return await callback(url, env, ck);
       if (READS[p]) return await read(url, env, ck);

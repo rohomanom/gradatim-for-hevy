@@ -95,6 +95,8 @@ const Hevy = (() => {
     return { ...d, repeats: true, routines: [...by].filter(([, a]) => a.length > 1 && a[0].exercises.length).map(([k, a]) => ({ id: "t:" + k, title: a[0].title, exercises: a[0].exercises })) };
   }
   const logout = async () => { await wipe(); const r = await fetch("/api/logout", { method: "POST" }); if (!r.ok) throw new Fail("hevy"); };
-  return { session, sync, edit, keep, load, wipe, logout, withRepeats };
+  /* turn a sign-in carried in the address into this app's own */
+  const claim = async k => { const r = await fetch("/api/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k }) }).catch(() => { throw new Fail("offline"); }); if (!r.ok) throw new Fail(r.status === 410 ? "expired" : "hevy"); };
+  return { session, claim, sync, edit, keep, load, wipe, logout, withRepeats };
 })();
 if (typeof module !== "undefined") module.exports = Hevy;

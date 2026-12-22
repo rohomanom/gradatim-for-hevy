@@ -20,6 +20,17 @@ test("callback seals the tokens", async () => {
   assert.ok(!c.includes("AAA")); assert.equal((await open(env, c)).a, "AAA"); assert.equal(await open({ HEVY_CLIENT_SECRET: "other" }, c), null);
   r.headers.getSetCookie().forEach(x => assert.match(x, /HttpOnly; Secure; SameSite=Lax/));
 });
+test("a sign-in headed for the Home Screen waits in the address, and can be taken for an hour", async () => {
+  const { run, open, seal } = await setup(), state = jar(await run("/oauth/login?add=1"))["__Host-primed-state"]; assert.match(state, /^add-/);
+  global.fetch = async () => Response.json({ access_token: "AAA", refresh_token: "RRR", expires_in: 3600, user_id: "u", username: "jo" });
+  const r = await run("/oauth/callback?code=c&state=" + state, { headers: { cookie: "__Host-primed-state=" + state } }), to = r.headers.get("location"), k = new URL(to, "https://x.dev").searchParams.get("k");
+  assert.ok(!to.includes("AAA")); assert.equal(jar(r)["__Host-primed"], "");
+  const claim = k => run("/api/claim", { method: "POST", body: JSON.stringify({ k }) }), c = await claim(k), s = await open(env, jar(c)["__Host-primed"]);
+  assert.equal(s.r, "RRR"); assert.equal(s.h, undefined);
+  assert.equal((await claim(await seal(env, { a: "a", r: "r", h: Date.now() - 1 }))).status, 410); assert.equal((await claim(jar(c)["__Host-primed"])).status, 410); assert.equal((await claim("junk")).status, 410);
+  const e = { ...env, ASSETS: { fetch: () => Response.json({ name: "G", icons: [{ src: "i.png" }] }) } }, m = async q => (await run("/api/manifest" + q, {}, e)).json();
+  assert.equal((await m("?k=" + k + "&t=5")).start_url, "/?k=" + k + "&t=5"); assert.equal((await m("?k=//evil&t=5")).start_url, "/");
+});
 test("refresh, revoked and Hevy down", async () => {
   const { run, seal, open } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "old", r: "r1", x: 0, u: "u", n: "jo" }) }, ask = () => run("/api/session", { method: "POST", headers: ck });
   global.fetch = async () => Response.json({ access_token: "new", refresh_token: "r2", expires_in: 3600 });
