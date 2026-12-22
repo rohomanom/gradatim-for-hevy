@@ -168,7 +168,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 /* Today's tiles: Hevy's picture, the weight as the headline, and the suggestion in the last fifth, which slides out to half to ask */
 .exl{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 4px}.exl .txt{min-height:44px;font-size:15px}
 .pic{flex:none;width:60px;height:60px;border-radius:12px;background:#fff;object-fit:contain}
-.exh>div{min-width:0}.exh .small{margin-top:2px}.exs .exh.p{align-items:center;gap:12px}.exs .exh.p::before{position:absolute;z-index:1;left:13px;top:9px;width:24px;height:24px;margin:0}
+.exh>div{min-width:0}.exs .exh.p h3{font-size:17px}.exh .small{margin-top:2px}.exs .exh.p{align-items:center;gap:12px}.exs .exh.p::before{position:absolute;z-index:1;left:13px;top:9px;width:24px;height:24px;margin:0}
 .lp{display:flex;height:72px;margin-top:12px;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.09)}
 .ln{flex:1 1 0;min-width:0;overflow:hidden;display:flex;align-items:center;gap:10px;padding:0 4px 0 12px}
 .hw{flex:none;display:flex;align-items:baseline;padding:0;border:0;background:none;font:700 40px/48px var(--display);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}.hw small{margin-left:5px;font-size:20px;letter-spacing:0}.hw.wd{font-size:20px;letter-spacing:0}

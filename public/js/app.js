@@ -298,9 +298,9 @@
     const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
     const tiles = X.map(m => {
       const { k, was, e, swapped, t, i } = m, img = pic(e.exercise_template_id), undo = undoNow()[k];
-      return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3><p class="small">${swapped ? "In place of " + esc(was.title) : lastTime(t) || "Not in your workouts yet"}</p></div></div>
+      return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div>
         ${lift(m)}
-        ${swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>${t.last ? `<p class="small">${lastTime(t)}</p>` : ""}` : `<p class="small"><b>${esc(t.why.replace(/\.$/, ""))}.</b></p>`}
+        ${swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>` : `<p class="small"><b>${esc(t.why.replace(/\.$/, ""))}.</b></p>`}${t.last ? `<p class="small">${lastTime(t)}</p>` : ""}
         ${undo ? `<p class="small">Replaced ${esc(undo.was)} in ${esc(E.join(undo.list.map(q => q.title)))}.</p>` : ""}
         <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
     }).join("");
