@@ -64,3 +64,16 @@ test("a copy of a planned exercise under another id is not offered", () => {
   assert.ok(!ids(E.swaps(D.routines[0].exercises[0], D.workouts, more, ["incline"])).includes("copy"));
   D.routines.forEach(r => { const plan = r.exercises.map(e => e.exercise_template_id); r.exercises.forEach(e => assert.ok(!ids(E.swaps(e, D.workouts, tpl, plan)).some(x => plan.includes(x)))); });
 });
+
+test("default recovery hours: 56 changes nothing, longer slows, one muscle can differ", () => {
+  const at = h => E.recovery(D.workouts, tpl, {}, now, h), base = E.recovery(D.workouts, tpl, {}, now), slow = at({ all: 112, by: {} }), own = at({ all: 56, by: { Chest: 112 } });
+  assert.deepEqual(at({ all: 56, by: {} }), base);
+  const m = E.MUSCLES.find(k => base[k].pct < 100);
+  assert.ok(Math.abs(slow[m].pct - base[m].pct / 2) <= 1);
+  assert.equal(own.Chest.pct, slow.Chest.pct); assert.equal(own.Back.pct, base.Back.pct);
+});
+test("the hours shown are when a 10-set muscle turns ready", () => {
+  const T = { x: { id: "x", primary_muscle_group: "chest" } }, w = h => [{ start_time: new Date(now - h * 36e5 - 36e5).toISOString(), end_time: new Date(now - h * 36e5).toISOString(), exercises: [{ exercise_template_id: "x", sets: Array(10).fill({ type: "normal", reps: 8 }) }] }];
+  for (const all of [24, 56, 96]) { assert.ok(E.recovery(w(all + 1), T, {}, now, { all, by: {} }).Chest.pct >= E.READY); assert.ok(E.recovery(w(all - 2), T, {}, now, { all, by: {} }).Chest.pct < E.READY); }
+});
+test("bad saved hours are dropped", () => assert.deepEqual(E.cleanHours({ all: "x", by: { Chest: 9999, Back: 72, Nope: 48 } }), { all: 56, by: { Back: 72 } }));

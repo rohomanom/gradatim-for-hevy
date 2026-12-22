@@ -216,3 +216,8 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 .doc .glass h2{margin:22px 0 6px}.doc .glass h2:first-child{margin-top:0}.doc .glass p,.doc .glass li{margin-bottom:9px}.doc .glass ul{list-style:disc;padding-left:20px}
 .doc{padding-bottom:40px}
+
+/* recovery time in Settings */
+.stp{display:grid;grid-template-columns:minmax(0,1fr) 44px 52px 44px;align-items:center;gap:6px;padding:10px 0}.stp small{display:block;font-size:13px}.stv{text-align:center}
+.stp button{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:rgba(255,255,255,.1);font-size:22px;line-height:1}
+.hrs{border-top:1px solid var(--hair)}.hrs summary{display:flex;align-items:center;min-height:44px;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px}.hrs .stp{border-top:1px solid var(--hair)}

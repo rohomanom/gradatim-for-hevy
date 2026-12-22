@@ -43,9 +43,19 @@ const Engine = (() => {
 
   /* Recovery, 0 to 100. More sets need longer: about 34 hours for 2 sets, 74 for 10, capped at 96.
      The least recovered recent session decides, so a light day doesn't hide a heavy one.
-     feel[muscle] = {f: learned multiplier, d: date of last answer, v: answer} */
+     feel[muscle] = {f: learned multiplier, d: date of last answer, v: answer}
+     hours = {all, by: {muscle: hours}}: the person's own default, as hours until a muscle counts as ready after about 10 sets.
+     It scales the estimate, so bigger and smaller sessions still differ, and the learned multiplier applies on top. */
+  const HOURS = { usual: 56, min: 24, max: 120, step: 4 };
+  const hoursFor = (m, hours) => ((hours || {}).by || {})[m] || (hours || {}).all || HOURS.usual;
+  /* saved hours, with anything unusable dropped */
+  function cleanHours(o) {
+    const ok = v => Number.isFinite(v) && v >= HOURS.min && v <= HOURS.max, by = {};
+    MUSCLES.forEach(m => { const v = ((o || {}).by || {})[m]; if (ok(v)) by[m] = v; });
+    return { all: ok((o || {}).all) ? o.all : HOURS.usual, by };
+  }
   const needed = (sets, f = 1) => Math.min(96, 24 + sets * 5) * f;
-  function recovery(workouts, tpl, feel = {}, now = Date.now()) {
+  function recovery(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
     const out = {}, today = ymd(now);
     MUSCLES.forEach(m => out[m] = { pct: 100, last: null, sets7: 0, sets28: 0 });
     newestFirst(workouts).forEach(w => {
@@ -57,7 +67,7 @@ const Engine = (() => {
         if (!o.last) o.last = w.start_time;
         if (h < 168) o.sets7 += vec[m];
         if (h < 672) o.sets28 += vec[m];
-        o.pct = Math.min(o.pct, Math.round(h / needed(vec[m], (feel[m] || {}).f) * 100));
+        o.pct = Math.min(o.pct, Math.round(h / needed(vec[m], ((feel[m] || {}).f || 1) * hoursFor(m, hours) / HOURS.usual) * 100));
       }
     });
     MUSCLES.forEach(m => {
@@ -348,6 +358,6 @@ const Engine = (() => {
         score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (done[x.id] ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };
     }).sort((a, b) => b.score - a.score || (a.title < b.title ? -1 : 1));
   }
-  return { MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
+  return { HOURS, hoursFor, cleanHours, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, answer, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

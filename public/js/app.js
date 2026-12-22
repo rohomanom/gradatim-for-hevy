@@ -36,15 +36,16 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, levels: null };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, levels: null, hours: null };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
+    S.hours = E.cleanHours(S.hours);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
   }
 
   const days = () => E.splitAt(S.split, E.ymd(Date.now()));
   /* what to train next */
   function state() {
-    const now = Date.now(), rec = E.recovery(D.workouts, tpl, {}, now), td = E.ymd(now);
+    const now = Date.now(), rec = E.recovery(D.workouts, tpl, {}, now, S.hours), td = E.ymd(now);
     /* a workout picked by hand lasts for the day, or until it's been done */
     const p = S.pick && S.pick.d === td && !D.workouts.some(w => E.ymd(w.start_time) === td && +new Date(w.end_time) > S.pick.t && kind(w).id === S.pick.id) ? S.pick.id : null;
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick: p, now }) };
@@ -204,11 +205,11 @@
   }
   const HEAT = [["Chest"], ["Back", "Lats"], ["Shoulders"], ["Biceps"], ["Triceps"], ["Quads"], ["Hamstrings"], ["Glutes"]];
   function recoveryTile() {
-    const now = Date.now(), rec = E.recovery(D.workouts, tpl, {}, now), hrs = m => rec[m].last ? Math.max(0, (now - new Date(rec[m].last)) / 36e5) : null, low = a => E.join(a.map(m => m[0].toLowerCase()));
+    const now = Date.now(), rec = E.recovery(D.workouts, tpl, {}, now, S.hours), hrs = m => rec[m].last ? Math.max(0, (now - new Date(rec[m].last)) / 36e5) : null, low = a => E.join(a.map(m => m[0].toLowerCase()));
     const old = HEAT.filter(([m]) => hrs(m) >= 168), never = HEAT.filter(([m]) => hrs(m) == null), cap = t => t[0].toUpperCase() + t.slice(1);
     return `<section class="glass"><h2 class="label">Muscle recovery</h2><div class="heat2">${HEAT.map(([m, art]) => { const p = rec[m].pct, h = hrs(m), c = p >= E.READY ? "#7ee0b0" : p >= 45 ? "#ffb86b" : "#ff8a94";
         return `<div class="hr">${Art.muscle(art || m, c)}<div><b>${m}</b><small>${p}% recovered</small><div class="pips" aria-hidden="true">${[...Array(10)].map((_, i) => `<i${i < Math.round(p / 10) ? ` style="background:${c}"` : ""}></i>`).join("")}</div><small>${h == null ? "Not trained yet" : h < 24 ? Math.max(1, Math.round(h)) + "h ago" : Math.floor(h / 24) + "d ago"}</small></div></div>`; }).join("")}</div>
-      <p class="nudge">${old.length ? cap(low(old)) + (old.length > 1 || /s$/.test(old[0][0]) ? " haven't" : " hasn't") + " been trained in the last week." : never.length ? cap(low(never)) + (never.length > 1 || /s$/.test(never[0][0]) ? " aren't" : " isn't") + " in your Hevy history yet." : "Every muscle here has been trained in the last week."}</p><p class="small">Estimated from the hours since you last trained each muscle and how many sets you did.</p></section>`;
+      <p class="nudge">${old.length ? cap(low(old)) + (old.length > 1 || /s$/.test(old[0][0]) ? " haven't" : " hasn't") + " been trained in the last week." : never.length ? cap(low(never)) + (never.length > 1 || /s$/.test(never[0][0]) ? " aren't" : " isn't") + " in your Hevy history yet." : "Every muscle here has been trained in the last week."}</p><p class="small">Estimated from the hours since you last trained each muscle and how many sets you did. <a href="#settings-recovery">Change recovery time</a></p></section>`;
   }
   const AXES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes"], REACH = [[7, "Week", "last 7 days"], [30, "Month", "last 30 days"], [91, "3 months", "last 3 months"], [365, "Year", "last year"]];
   let reach = 1;
@@ -407,6 +408,21 @@
   /* what has been read from Hevy, and what to do about anything missing. Repeated workouts stand in for routines when none are saved. */
   const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.repeats ? 0 : D.routines.length, D.repeats ? "None saved, so Primed uses workouts you repeat" : ""],
     D.bodyOff ? ["Body measurements", "Not shared", '<a href="/oauth/login">Sign in again to allow it</a>'] : ["Body measurements", (D.body || []).length, (D.body || []).length ? "Newest from " + day(D.body[0].date) : "Add them under Measures in Hevy"]];
+  /* how long muscles take to be ready: one time for all, and any muscle can have its own */
+  let openHours = false;
+  const dayText = h => { const d = Math.floor(h / 24), r = h % 24; return plural(d, "day") + (r ? " " + plural(r, "hour") : ""); };
+  const stepper = (k, name, h, note) => `<div class="stp"><span><b>${name}</b><small>${note}</small></span><button type="button" id="h-${k}-less" data-hours="${k}" data-by="-1" aria-label="${name}, ${h} hours. Shorter">&minus;</button><b class="stv">${h}h</b><button type="button" id="h-${k}-more" data-hours="${k}" data-by="1" aria-label="${name}, ${h} hours. Longer">+</button></div>`;
+  function setHours(k, by) {
+    const H = E.HOURS, was = k === "all" ? S.hours.all : E.hoursFor(k, S.hours), v = Math.max(H.min, Math.min(H.max, was + by * H.step));
+    if (k === "all") S.hours.all = v; else if (v === S.hours.all) delete S.hours.by[k]; else S.hours.by[k] = v;
+  }
+  function hoursTile() {
+    const { all, by } = S.hours, own = Object.keys(by).length;
+    return `<section class="glass" id="recovery"><h2>Recovery time</h2><p class="small">How long until a muscle is ready to train again, after about 10 sets. More sets take longer and fewer take less.</p>
+        ${stepper("all", "All muscles", all, dayText(all))}
+        <details class="hrs"${openHours ? " open" : ""}><summary>Set each muscle${own ? ` (${own} changed)` : ""}</summary>${E.MUSCLES.map(m => stepper(m, m, E.hoursFor(m, S.hours), by[m] ? "Your own time" : "Same as all muscles")).join("")}</details>
+        ${own || all !== E.HOURS.usual ? `<button type="button" class="big alt" id="h-reset">Back to ${E.HOURS.usual} hours for all</button>` : ""}</section>`;
+  }
   function settings() {
     const L = days();
     return page("Settings", "", `<section class="glass"><label class="f">What should Primed call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
@@ -414,6 +430,7 @@
       <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>For strength levels, until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
+      ${hoursTile()}
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
       <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a lift moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
@@ -421,7 +438,7 @@
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Primed's permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
-      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
+      <p class="foot">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-recovery" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   /* ---------- sign in ---------- */
@@ -475,7 +492,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = ""; ed = picking = swapping = null; draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
+    msg = ""; ed = picking = swapping = null; draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } const part = who && { "#settings-phase": "#phase", "#settings-recovery": "#recovery" }[location.hash]; if (part && $(part)) $(part).scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -495,6 +512,8 @@
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;
     else if (d.unit) S.unit = d.unit;
+    else if (d.hours) setHours(d.hours, +d.by);
+    else if (b.id === "h-reset") S.hours = E.cleanHours();
     else if (d.bg) { paint(d.bg); try { localStorage.setItem(BG, bg); } catch (x) {} }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
@@ -547,7 +566,7 @@
     else if (e.target.id === "bw" || e.target.id === "goal") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S[e.target.id] = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
-  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "rest") openRest = e.target.open; }, true);
+  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "rest") openRest = e.target.open; else if (e.target.className === "hrs") openHours = e.target.open; }, true);
   view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
   let wide = innerWidth;
   addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); });
