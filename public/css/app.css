@@ -15,7 +15,7 @@
 [data-bg=mono]{--night:#0b0d12;--dusk:#1a1e27;--bar:rgba(46,51,63,.74);--g1:#4a5468;--g2:#2f3646;--g3:transparent;--p1:20% 8%;--p2:90% 60%}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{background:var(--night)}
+html{background:var(--night);--foot:max(14px,calc(env(safe-area-inset-bottom,0px) - 12px))}
 body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.45 var(--text);font-variant-numeric:tabular-nums;overflow-x:clip}
 /* the colour field stays still while the glass scrolls over it */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:
@@ -34,7 +34,7 @@ button{cursor:pointer}a{color:inherit}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-.in{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(116px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+.in{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(var(--foot) + 102px) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
 .glass{background:var(--glass);border:1px solid var(--edge);border-radius:24px;padding:18px 16px;-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.25)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass,nav{background:rgba(30,45,80,.92)!important}}
 .glass>h2+small{display:block;margin-top:4px}
@@ -137,12 +137,12 @@ h3.label{margin-top:18px;font:500 12px/1.3 var(--text);letter-spacing:.04em;text
 #tip{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-100%);padding:6px 10px;border-radius:10px;border:1px solid var(--edge);background:rgba(10,18,40,.95);font:600 13px var(--text);white-space:nowrap}
 /* The frosted fade tiles scroll into, behind the tabs. iPhone Safari can't draw fixed things under its own address bar: it fills that
    area with the background colour of a full-width fixed element touching the bottom, so .dock is a solid strip and the fade sits on top of it. */
-.dock{--up:calc(max(14px,env(safe-area-inset-bottom,0px)) + 108px);position:fixed;left:0;right:0;bottom:0;height:14px;z-index:4;background-color:var(--night);pointer-events:none}
+.dock{--up:calc(var(--foot) + 108px);position:fixed;left:0;right:0;bottom:0;height:14px;z-index:4;background-color:var(--night);pointer-events:none}
 nav[hidden]+.dock{--up:60px}body:has(.splash)>.dock{display:none}
 .dock::before,.dock::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--up)}
 .dock::before{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(to top,#000 60%,transparent);mask-image:linear-gradient(to top,#000 60%,transparent)}
 .dock::after{background:linear-gradient(to top,var(--night) 14px,color-mix(in srgb,var(--night) 86%,transparent) 45%,transparent)}
-nav{position:fixed;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:5;max-width:430px;margin:auto;display:flex;padding:7px;border-radius:32px;background:var(--bar);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px rgba(0,0,0,.3)}
+nav{position:fixed;left:14px;right:14px;bottom:var(--foot);z-index:5;max-width:430px;margin:auto;display:flex;padding:7px;border-radius:32px;background:var(--bar);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px rgba(0,0,0,.3)}
 nav::before{content:"";position:absolute;inset:7px auto 7px 7px;width:calc((100% - 14px)/4);border-radius:25px;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transform:translateX(calc(var(--i,0)*100%));transition:transform .38s cubic-bezier(.22,1,.36,1)}
 nav a{position:relative;flex:1;display:grid;justify-items:center;align-content:center;gap:2px;min-height:52px;border-radius:25px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:500}
 nav a[aria-current]{color:#fff}
@@ -220,15 +220,16 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .stp button{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:rgba(255,255,255,.1);font-size:22px;line-height:1}
 .hrs{border-top:1px solid var(--hair)}.hrs summary{display:flex;align-items:center;min-height:44px;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px}.hrs .stp{border-top:1px solid var(--hair)}
 
-/* home: one screen, no scrolling. The cards take whatever height is left. */
-.home{height:100vh;height:100svh;min-height:540px;gap:8px;padding-bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 80px)}
-/* iPhone Safari bounces and hides its bar even when a page fits, so Home takes no up and down drags. Shorter screens can still scroll. */
-@media (min-height:540px){html:has(.home),body:has(.home){height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none}.home{height:100dvh}body:has(.home),body:has(.home) *{touch-action:pinch-zoom}}
-.home h1{margin-top:4px;text-align:center;font-size:clamp(24px,8vw,34px);overflow-wrap:anywhere}
-.deck{position:relative;flex:1;min-height:0;max-height:460px;margin:4px -16px 0;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}
-.wcard{position:absolute;left:50%;top:0;width:clamp(190px,56%,290px);height:100%;overflow:hidden;border-radius:28px;border:1px solid rgba(255,255,255,.34);background:linear-gradient(165deg,color-mix(in srgb,var(--c) 42%,var(--dusk)),color-mix(in srgb,var(--c) 12%,var(--dusk)) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .38s}
-.wcin{height:100%;padding:14px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:14px;opacity:var(--in,1);transition:opacity .3s}
-.wcin>*{flex:none}.wcin h2{font-size:clamp(22px,7.6vw,32px);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wcin .ti{width:58px;height:58px;margin:6px 0 4px}
+/* home: one screen, no scrolling. It is pinned between the top of the screen and the tabs (68px tall), and its parts are sized
+   from the room that leaves (cqh), so nothing here depends on how tall the browser says the page is. */
+.home{position:fixed;inset:0 0 calc(var(--foot) + 80px);container-type:size;justify-content:space-between;gap:clamp(4px,1.4vh,14px);padding-top:calc(clamp(8px,2vh,22px) + env(safe-area-inset-top,0px));padding-bottom:0}
+/* iPhone Safari bounces and hides its bar even when a page fits, so Home takes no up and down drags */
+html:has(.home),body:has(.home){overflow:hidden;overscroll-behavior:none}body:has(.home),body:has(.home) *{touch-action:pinch-zoom}
+.home>*{flex:none}.home h1{margin:0;text-align:center;font-size:clamp(22px,min(8cqw,5.6cqh),46px);line-height:1.15;overflow-wrap:anywhere}
+.home .deck{flex:1}.deck{position:relative;container:deck/size;min-height:0;max-height:640px;margin:0 -16px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}
+.wcard{position:absolute;left:50%;top:0;width:clamp(184px,min(56cqw,76cqh),400px);height:100%;overflow:hidden;border-radius:28px;border:1px solid rgba(255,255,255,.34);background:linear-gradient(165deg,color-mix(in srgb,var(--c) 42%,var(--dusk)),color-mix(in srgb,var(--c) 12%,var(--dusk)) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .38s}
+.wcin{height:100%;padding:clamp(8px,3.6cqh,22px) clamp(10px,3.6cqh,22px);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:clamp(13px,3.9cqh,18px);line-height:1.4;opacity:var(--in,1);transition:opacity .3s}
+.wcin>*{flex:none}.wcin h2{font-size:clamp(20px,min(8.6cqh,8cqw),42px);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wcin .ti{width:clamp(34px,16cqh,92px);height:clamp(34px,16cqh,92px);margin:clamp(2px,1.6cqh,10px) 0 clamp(1px,1cqh,6px)}
 .tag{flex:none;min-height:25px;padding:2px 12px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.18)}.tag:empty{visibility:hidden}.tag.gold{background:#ffd98a;color:#2b1c00}.tag.low{background:#ffc2c7;color:#3a0a10}
 .rdy{font-weight:600;color:#a6f0cb}.rdy.mid{color:#ffd7a6}
 .wcin ul{flex:1 1 0;min-height:0;width:100%;margin:4px 0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;line-height:1.55}.wcin li{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wcin .few{display:none}
@@ -238,13 +239,20 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .side{position:absolute;top:0;bottom:0;right:0;width:48px;border:0;background:none}.side.lt{right:auto;left:0}.side:focus-visible{outline-offset:-4px;border-radius:24px}
 .still,.still *{transition:none}
 .deck.none{display:grid;align-content:center;padding:0 16px;cursor:auto;text-align:center}
-.under{display:grid;place-items:center;min-height:44px;font-size:14px;color:var(--mute);text-align:center}.under .txt{min-height:44px;color:#ffd98a}
-.fires{display:flex;align-items:center;justify-content:space-between;gap:14px;text-decoration:none}.wks{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.15}.wks svg{width:32px;height:40px;fill:none}.wks b{display:block;font:600 20px/1.1 var(--display)}
-.dys{flex:1;max-width:250px;display:flex;justify-content:space-between;font-size:12px;line-height:1.3;color:var(--mute)}.dys>span{display:grid;justify-items:center}.dys .now{color:#fff;font-weight:700}.dys svg{width:27px;height:27px}
+.under{display:grid;place-items:center;min-height:clamp(26px,6.5cqh,48px);font-size:clamp(13px,2.4cqh,16px);color:var(--mute);text-align:center}.under .txt{min-height:clamp(26px,6.5cqh,48px);color:#ffd98a}
+.fires{display:flex;align-items:center;justify-content:space-between;gap:14px;text-decoration:none}.wks{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.15}.wks svg{width:auto;height:clamp(26px,6.4cqh,48px);fill:none}.wks b{display:block;font:600 clamp(17px,3.3cqh,24px)/1.1 var(--display)}
+.dys{flex:1;max-width:clamp(220px,64cqw,340px);display:flex;justify-content:space-between;font-size:12px;line-height:1.3;color:var(--mute)}.dys>span{display:grid;justify-items:center}.dys .now{color:#fff;font-weight:700}.dys svg{width:clamp(20px,min(4.6cqh,7.4cqw),36px);height:auto}
 .fires svg:not([style]) path{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.45);stroke-width:1.3;stroke-linejoin:round}.fires .lit path{fill:#ff9a4d!important;stroke:#ffd98a!important}.fires .lit .core{fill:#ffe9a8!important;stroke:none!important}
-.home .big{flex:none;margin-top:6px}.idle{color:var(--mute);background:none!important;border-style:dashed!important}
-@media (max-height:760px){.wcin li:nth-child(n+2){display:none}.wcin .few{display:block!important}.wcin .ti{width:46px;height:46px;margin:4px 0 2px}}
-@media (max-height:640px){.wcin{padding:10px}.wcin ul{display:none}.wcin a{margin-top:auto}.wcin .ti{width:38px;height:38px}.under{min-height:32px}}
+.home>.big{margin:0;min-height:clamp(44px,8.4cqh,60px);padding-block:0}.idle{color:var(--mute);background:none!important;border-style:dashed!important}
+/* a shorter card lists fewer exercises, then none, then drops its picture */
+@container deck (max-height:390px){.wcin li:nth-child(n+2){display:none}.wcin .few{display:block!important}}
+@container deck (max-height:265px){.wcin ul{display:none}.wcin a{margin-top:auto}}
+@container deck (max-height:205px){.wcin .ti,.rdy+p{display:none}}
+/* sideways: cards on the left, everything else beside them */
+@media (max-height:520px) and (orientation:landscape){.home{display:grid;grid-template:auto repeat(4,auto)/1fr 1fr;align-content:stretch;align-items:center;column-gap:28px;max-width:900px}
+.home .top{grid-column:1/-1}.home .deck{grid-area:2/1/6/2;height:100%;margin:0}.home h1,.home>.under,.home>.fires,.home>.big{grid-column:2}}
+/* too short for even that, so let it scroll */
+@media (max-height:300px){.home{overflow-y:auto}.home .deck{min-height:120px}body:has(.home) .home,body:has(.home) .home *{touch-action:pan-y pinch-zoom}}
 
 /* nothing scrolls behind the tabs here, so no fade over the buttons above them */
 body:has(.home,.ci)>.dock::before,body:has(.home,.ci)>.dock::after{display:none}
