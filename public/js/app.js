@@ -11,7 +11,7 @@
   let bg = "aurora";
   function paint(k) {
     bg = BGS[k] ? k : "aurora"; document.documentElement.dataset.bg = bg;
-    $("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--dusk").trim();
+    $("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--night").trim();
   }
   try { paint(localStorage.getItem(BG)); } catch (e) { paint(); }
   /* who: null until signed in, then {user, name}. gate: what the sign-in page offers: "checking", "ready", "retry" or "closed" */
@@ -51,9 +51,30 @@
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick: p, now }) };
   }
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
-  /* when it last read Hevy (tap to read again), and the way to Settings */
-  const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a></div>`;
-  const top = () => `<div class="top"><span class="wm">${Intro.NAME}</span>${D.synced && !inSetup() && !ed ? tools() : `<span id="who">${esc(who.name || "Signed in")}</span>`}</div>${alertBar()}`;
+  /* ---------- help videos ---------- */
+  /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
+  const HELP = { welcome: "Welcome", pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings" };
+  const helpKey = () => !who ? "welcome" : ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
+  const helpButton = () => { const k = helpKey(); return `<button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>`; };
+  const film = document.createElement("dialog"); film.id = "help"; film.setAttribute("aria-labelledby", "help-t"); document.body.append(film);
+  function openHelp(k) {
+    film.innerHTML = `<div class="hpt"><h2 id="help-t">${HELP[k]}</h2><button type="button" class="shx" aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button></div><video controls autoplay playsinline src="videos/${k}.mp4"></video>`;
+    const v = $("video", film); let began = false;
+    v.addEventListener("loadedmetadata", () => { began = true; });
+    v.addEventListener("error", () => {
+      if (!v.isConnected) return;
+      const [a, b] = began || !navigator.onLine ? ["The video couldn't load", "Check your connection, then close this and try again."] : ["Video coming soon", "It will show you what to do on this page and how each part works."];
+      v.outerHTML = `<div class="soon" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><b>${a}</b><p>${b}</p></div>`;
+    });
+    film.showModal();
+  }
+  film.addEventListener("click", e => { if (e.target.closest(".shx")) film.close(); });
+  /* taking the video away stops its sound. The page may have been redrawn meanwhile, so focus goes to the "?" that's there now. */
+  film.addEventListener("close", () => { film.innerHTML = ""; const b = $("#help-b"); if (b) b.focus({ preventScroll: true }); });
+
+  /* when it last read Hevy (tap to read again), help, and the way to Settings */
+  const tools = () => `<div class="tools"><button type="button" class="sync${busy ? " on" : ""}" id="resync" aria-label="Check for new workouts, last checked at ${clock(D.synced)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg><span>${busy ? "Updating" : clock(D.synced)}</span></button>${helpButton()}<a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a></div>`;
+  const top = () => `<div class="top"><span class="wm">${Intro.NAME}</span>${D.synced && !inSetup() && !ed ? tools() : `<div class="tools"><span id="who">${esc(who.name || "Signed in")}</span>${D.synced ? helpButton() : ""}</div>`}</div>${alertBar()}`;
   const page = (title, why, tiles, back = "") => `<div class="in">${top()}<header class="hd">${back}<h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
   const mark = d => `<span class="ti" style="--c:${d.color}"><svg viewBox="0 0 24 24" aria-hidden="true">${Split.ICONS[d.icon][1]}</svg></span>`;
@@ -176,7 +197,7 @@
   function checkin() {
     if (!ci) openCheck();
     const rec = recNow();
-    return `<div class="in ci"><div class="top cit"><h1 tabindex="-1">Check-in</h1><div><span id="step"></span><a class="gear" href="#home" aria-label="Close check-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div></div>
+    return `<div class="in ci"><div class="top cit"><h1 tabindex="-1">Check-in</h1><div><span id="step"></span>${helpButton()}<a class="gear" href="#home" aria-label="Close check-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div></div>
       ${ci.list.length ? `<div class="map" aria-hidden="true">${Body.draw("front", rec, { tier })}${Body.draw("back", rec, { tier })}</div><div id="panel"></div>` : '<p class="why">Nothing to check today. Gradatim+ asks the day after you train a muscle, until it stops being sore.</p><a class="big" href="#home">Back to Home</a>'}</div>`;
   }
   /* move the map to the muscle being asked about, or back out to both sides of the body at the end */
@@ -744,7 +765,7 @@
   const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
   function splash() {
     const why = trouble || bye || WHY[location.hash.split("-")[1]];
-    return `<div class="in splash"><div class="brand">${Intro.LOCKUP}</div>
+    return `<div class="in splash">${helpButton()}<div class="brand">${Intro.LOCKUP}</div>
       <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
       <section class="glass"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
@@ -790,7 +811,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = ""; ed = picking = null; calm(); if (sheet) shutSheet(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } const part = who && { "#settings-phase": "#phase", "#settings-recovery": "#recovery" }[location.hash]; if (part && $(part)) $(part).scrollIntoView({ block: "center" }); });
+    msg = ""; ed = picking = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } const part = who && { "#settings-phase": "#phase", "#settings-recovery": "#recovery" }[location.hash]; if (part && $(part)) $(part).scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -803,6 +824,7 @@
     if (b.id === "add-back") { adding = false; return turn(); }
     if (b.id === "add-now") { const p = install; install = null; p.prompt(); return void p.userChoice.finally(() => { if (adding) draw(true); }); }
     if (b.id === "add-skip") { try { localStorage.setItem(SKIP, "1"); } catch (x) {} location.href = "/oauth/login"; return; }
+    if (d.help) return openHelp(d.help);
     if (d.card) return bring(+d.card, e.detail === 0);
     if (b.id === "unpick") return bring(deal().first, true);
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }

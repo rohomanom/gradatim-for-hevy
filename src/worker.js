@@ -121,9 +121,22 @@ async function change(url, request, env, ck) {
   return json({ before: next.before, routine: saved || { ...now, exercises: next.body.routine.exercises } });
 }
 
+/* iPhones only play a video if the server can send it in pieces, which the file store may not do by itself */
+async function video(request, env) {
+  const r = await env.ASSETS.fetch(new Request(request.url, { method: request.method })), m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || "");
+  const h = new Headers(r.headers); h.set("accept-ranges", "bytes");
+  if (r.status !== 200 || request.method !== "GET" || !m || !(m[1] || m[2])) return new Response(r.body, { status: r.status, headers: h });
+  const all = await r.arrayBuffer(), n = all.byteLength, from = m[1] ? +m[1] : Math.max(0, n - m[2]), to = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  h.delete("content-length");
+  if (from > to) { h.set("content-range", "bytes */" + n); return new Response(null, { status: 416, headers: h }); }
+  h.set("content-range", `bytes ${from}-${to}/${n}`);
+  return new Response(all.slice(from, to + 1), { status: 206, headers: h });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname, ck = cookies(request), from = request.headers.get("sec-fetch-site");
+    if (p.startsWith("/videos/")) return video(request, env);
     if (!p.startsWith("/api/") && !p.startsWith("/oauth/")) return env.ASSETS.fetch(request);
     if (!env.HEVY_CLIENT_SECRET) return p === "/api/session" ? json({ connected: false, setup: true }) : json({ error: "The Hevy secret hasn't been set in Cloudflare yet." }, 503);
     try {
