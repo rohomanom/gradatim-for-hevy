@@ -55,7 +55,23 @@
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
   const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", about: "About Gradatim+" };
   const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
-  const helpButton = () => { const k = helpKey(); return `<button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>`; };
+  /* A speech bubble points at the "?" on each page with a video, until that page's "?" or the bubble is tapped. Settings brings them all back.
+     The key doesn't start with BASE, so signing out doesn't bring them back. */
+  const HINTS = "gradatim-hints-seen";
+  let hinted = [], hintAt = "";
+  try { const l = JSON.parse(localStorage.getItem(HINTS)); if (Array.isArray(l)) hinted = l; } catch (e) {}
+  const setHinted = l => { hinted = l; try { localStorage.setItem(HINTS, JSON.stringify(l)); } catch (e) {} };
+  function hint(k) {
+    if (k === "about" || hinted.includes(k)) return "";
+    /* it fades in once per visit, not each time the page is redrawn */
+    const fresh = hintAt !== k; hintAt = k;
+    return `<span class="bub${fresh ? " new" : ""}" id="hint"><button type="button" class="hgo" data-help="${k}">First time? Start here</button><button type="button" id="hint-x" aria-label="Dismiss this suggestion">${ICO("M7 7l10 10M17 7L7 17", 2)}</button></span>`;
+  }
+  function unhint() {
+    const k = helpKey(), el = $("#hint"); if (!el) return;
+    setHinted([...hinted, k]); el.remove();
+  }
+  const helpButton = () => { const k = helpKey(); return `<span class="askw"><button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>${hint(k)}</span>`; };
   const film = document.createElement("dialog"); film.id = "help"; film.setAttribute("aria-labelledby", "help-t"); document.body.append(film);
   function openHelp(k) {
     film.innerHTML = `<div class="hpt"><h2 id="help-t">${HELP[k]}</h2><button type="button" class="shx" aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button></div><video controls autoplay playsinline src="videos/${k}.mp4"></video>`;
@@ -762,6 +778,7 @@
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
       <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a lift moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
+      <section class="glass"><h2>Help suggestions</h2><p class="small">The "First time? Start here" bubbles that point to each page's help video.</p><button type="button" class="big alt" id="hints">Reset suggestions</button><p class="note" role="status">${esc(msg)}</p></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
@@ -877,7 +894,8 @@
     if (b.id === "add-paste") return void navigator.clipboard.readText().then(async s => { const c = carriedIn(s); if (!c) { trouble = "That isn't a sign-in link. Copy it from the Home Screen step in Safari."; return draw(true); } if (await take(c)) start(); else draw(true); }, () => {});
     if (b.id === "add-now") { const p = install; install = null; p.prompt(); return void p.userChoice.finally(() => { if (adding) draw(true); }); }
     if (b.id === "add-skip") { const done = () => { try { localStorage.setItem(SKIP, "1"); } catch (x) {} }; if (carry) return void take(carry).then(ok => { if (!ok) return draw(); done(); return start(); }); adding = false; done(); return turn(); }
-    if (d.help) return openHelp(d.help);
+    if (d.help) { unhint(); return openHelp(d.help); }
+    if (b.id === "hint-x") { unhint(); return $("#help-b").focus({ preventScroll: true }); }
     if (d.card) return bring(+d.card, e.detail === 0);
     if (b.id === "unpick") return bring(deal().first, true);
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }
@@ -909,6 +927,7 @@
     else if (d.unit) S.unit = d.unit;
     else if (d.hours) setHours(d.hours, +d.by);
     else if (b.id === "h-reset") S.hours = E.cleanHours();
+    else if (b.id === "hints") { setHinted([]); msg = "Done. You'll see them again on each page."; }
     else if (d.bg) { paint(d.bg); try { localStorage.setItem(BG, bg); } catch (x) {} }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
