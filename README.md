@@ -14,7 +14,7 @@ Live app: https://primed.primed-app.workers.dev
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
 3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you.
 4. On **Today**, mark a muscle as Sore, or tap **30 min**, and watch the plan change.
-5. To leave, open **My split** and tap **Sign out and delete my data**.
+5. To leave, open **Settings** and tap **Sign out and delete my data**.
 
 No saved routines? Workouts you repeat under the same name are used instead.
 
@@ -25,7 +25,7 @@ No saved routines? Workouts you repeat under the same name are used instead.
 - **How long have you got?** Trims the session to fit, based on your own pace, keeping the main lifts
 - **Muscles:** a body map of recovery, and your balance of sets
 - **Progress:** streak, calendar, personal bests, lift charts and rough strength levels
-- **My split:** up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Primed suggests the one left longest.
+- **Settings:** your split, units and Hevy account. My split holds up to eight workouts, ready-made or your own, each linked to one or more of your Hevy routines. With several linked, Primed suggests the one left longest.
 
 ## How the estimates work
 

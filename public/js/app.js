@@ -36,7 +36,7 @@
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick, now }) };
   }
   const top = () => `<div class="top"><span>Primed</span><span id="who">${esc(busy || who.name || "Signed in")}</span></div>${trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : ""}`;
-  const page = (title, why, tiles) => `<div class="in">${top()}<header class="hd"><h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
+  const page = (title, why, tiles, back = "") => `<div class="in">${top()}<header class="hd">${back}<h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${tiles}</div>`;
   const tier = p => p >= E.READY ? "" : p >= 45 ? "mid" : "low";
   const mark = d => `<span class="ti" style="--c:${d.color}"><svg viewBox="0 0 24 24" aria-hidden="true">${Split.ICONS[d.icon][1]}</svg></span>`;
   const KEYS = '<p class="key"><span><i style="--c:var(--good)"></i>Ready</span><span><i style="--c:var(--mid)"></i>Nearly there</span><span><i style="--c:#ff7a86"></i>Needs rest</span></p>';
@@ -154,7 +154,13 @@
       <button type="button" class="big alt" style="margin-top:0" id="redo">Add or remove workouts</button>
       <section class="glass"><h2>Move it to another device</h2><small>Copy your split here, then paste it in on the other device.</small>
       <label class="f" style="margin-top:12px">Split backup<textarea id="backup" rows="3" spellcheck="false">${esc(JSON.stringify(S.split))}</textarea></label>
-      <div class="row"><button type="button" class="big alt" id="copy">Copy</button><button type="button" class="big alt" id="restore">Restore</button></div><p class="note" role="status">${esc(msg)}</p></section>
+      <div class="row"><button type="button" class="big alt" id="copy">Copy</button><button type="button" class="big alt" id="restore">Restore</button></div><p class="note" role="status">${esc(msg)}</p></section>`, '<a class="back" href="#settings">Settings</a>');
+  }
+
+  /* ---------- settings ---------- */
+  function settings() {
+    const L = days();
+    return page("Settings", "", `<a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + new Date(D.synced).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}. They're kept in this browser only.</p>
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
@@ -174,14 +180,14 @@
       ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: '<a class="big" id="signin" href="/oauth/login">Sign in with Hevy</a>', retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
       <p class="ro">Read-only. Primed can't change anything in Hevy.</p>
       <details><summary>What Primed reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For recovery, target weights and personal bests</small></li><li><b>Routines</b><small>To pick your next session and trim it to your time</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
-      <p class="note">Your workouts pass through Primed's server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from My split.</p></details></section>
+      <p class="note">Your workouts pass through Primed's server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
       <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></div>`;
   }
   /* signed in, but nothing has been read yet */
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : '<section class="glass"><p class="wait" style="margin:0" role="status">This page fills in by itself</p></section>');
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { today, muscles, progress, split }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "today"; };
+  const VIEWS = { today, muscles, progress, split, settings }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "today"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -192,7 +198,7 @@
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
     else view.innerHTML = !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
     const nav = $("nav"); nav.hidden = !who || (!!D.synced && (inSetup() || !!ed));
-    [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== here()) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
+    [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== (here() === "split" ? "settings" : here())) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
     if (!keep) return scrollTo(0, 0);
     view.querySelectorAll(".chips").forEach((c, i) => c.scrollLeft = scr[i] || 0);
     scrollTo(0, y);

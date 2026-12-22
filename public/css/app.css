@@ -120,6 +120,8 @@ input[type=checkbox]{flex:none;width:24px;min-height:0;height:24px;margin:0;acce
 .ics button{display:grid;place-items:center;width:100%;min-height:54px;padding:0;border:0;border-radius:16px;background:none}.ics button[aria-pressed=true]{background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1.5px #fff}
 .row{display:flex;gap:10px}.row>*{flex:1}
 
+.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:500}.back::before,.go2::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.go2{position:relative;display:block;padding-right:48px;color:var(--ink);text-decoration:none}.go2::after{position:absolute;right:22px;top:50%;margin-top:-5px;transform:rotate(225deg)}.marks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.marks .ti{width:36px;height:36px}
 nav{position:fixed;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:5;max-width:480px;margin:auto;display:flex;padding:7px;border-radius:32px;background:rgba(34,45,88,.74);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px rgba(0,0,0,.3)}
 nav::before{content:"";position:absolute;inset:7px auto 7px 7px;width:calc((100% - 14px)/4);border-radius:25px;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transform:translateX(calc(var(--i,0)*100%));transition:transform .38s cubic-bezier(.22,1,.36,1)}
 nav a{position:relative;flex:1;display:grid;justify-items:center;align-content:center;gap:2px;min-height:52px;border-radius:25px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:500}
