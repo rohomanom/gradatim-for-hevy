@@ -62,8 +62,7 @@
   try { const l = JSON.parse(localStorage.getItem(HINTS)); if (Array.isArray(l)) hinted = l; } catch (e) {}
   const setHinted = l => { hinted = l; try { localStorage.setItem(HINTS, JSON.stringify(l)); } catch (e) {} };
   function hint(k) {
-    /* no video for these yet */
-    if (["about", "recovery"].includes(k) || hinted.includes(k)) return "";
+    if (k === "about" || hinted.includes(k)) return "";
     /* it fades in once per visit, not each time the page is redrawn */
     const fresh = hintAt !== k; hintAt = k;
     return `<span class="bub${fresh ? " new" : ""}" id="hint"><button type="button" class="hgo" data-help="${k}">First time? Start here</button><button type="button" id="hint-x" aria-label="Dismiss this suggestion">${ICO("M7 7l10 10M17 7L7 17", 2)}</button></span>`;
