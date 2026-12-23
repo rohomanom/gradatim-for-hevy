@@ -617,13 +617,25 @@
       ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
       ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${esc(e.title)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
   }
+  /* brings a lift's row into view and returns its badge, for the zoom */
+  function seekLift(id) {
+    if (here() !== "workouts") return null;
+    const row = () => view.querySelector(`[data-row="${CSS.escape(id)}"]`), tabs = liftTabs();
+    if (!row()) { const t = tabs.find(x => x.d.id === liftDay) || tabs[0], home = t.ids.has(id) ? t : tabs.find(x => x.ids.has(id)); if (!home) return null; liftDay = home.d.id; moreLifts = false; draw(true); if (!row()) { moreLifts = true; draw(true); } }
+    if (!row()) return null;
+    row().scrollIntoView({ block: "center", behavior: "instant" });
+    return row().querySelector(".bg svg");
+  }
+  /* what to aim for: the next level up, or the one just lost */
+  const nextUp = (i, next, up, each) => i > 3 ? "That's the highest level there is" : up ? `Next, ${E.LEVELS[i + 1]} at ${mass(next, 0)}${each}` : `${mass(next, 0)}${each} wins ${E.LEVELS[i + 1]} back`;
   /* level changes since Workouts was last opened, for the promotion screens. The first look only remembers where things stand. */
   function levelUps() {
     if (!who || !D || !D.synced || inSetup() || !bodyweight() || here() !== "workouts" || document.hidden) return;
+    if (document.querySelector(".intro, dialog[open]")) return void setTimeout(levelUps, 500);
     const H = E.history(D.workouts), now = {}, old = S.levels, list = [];
-    liftTabs().forEach(t => t.ids.forEach(id => { const L = H[id], l = L && L.points.length && rank(L, E.form(L).cur); if (l) now[id] = l.i; }));
-    if (old) for (const id in now) if (old[id] != null && old[id] !== now[id]) list.push({ name: short(H[id].title), from: old[id], to: now[id] });
-    S.levels = { ...old, ...now }; save(); League.play(list);
+    liftTabs().forEach(t => t.ids.forEach(id => { const L = H[id], l = L && L.points.length && rank(L, E.form(L).cur); if (l) now[id] = l; }));
+    if (old) for (const id in now) if (old[id] != null && old[id] !== now[id].i) { const l = now[id], t = H[id].title; list.push({ id, name: short(t), from: old[id], to: l.i, part: l.part, note: nextUp(l.i, l.next, l.i > old[id], /dumbbell/i.test(t) ? " each" : "") }); }
+    S.levels = { ...old, ...Object.fromEntries(Object.entries(now).map(([id, l]) => [id, l.i])) }; save(); League.play(list, seekLift);
   }
 
   /* ---------- progress ---------- */
@@ -956,7 +968,7 @@
     else if (b.id === "mlf") moreLifts = !moreLifts;
     else if (b.id === "mrs") moreMonth = !moreMonth;
     else if (d.month) { month = d.month; moreMonth = false; }
-    else if (b.id === "levels") { return League.play([{ name: "Bench Press", from: 1, to: 2 }, { name: "Squat", from: 2, to: 1 }]); }
+    else if (b.id === "levels") { return League.play([{ name: "Bench Press", from: 1, to: 2, part: .05, note: nextUp(2, 145, true, "") }, { name: "Squat", from: 2, to: 1, part: .95, note: nextUp(1, 116, false, "") }]); }
     else if (d.phase) S.phase = S.phase === d.phase ? null : d.phase;
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;
