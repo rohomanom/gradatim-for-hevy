@@ -182,6 +182,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .exs .ex{counter-increment:ex;position:relative;overflow:hidden;padding:16px 16px 16px 20px;border-radius:16px;border-color:var(--hair);background:color-mix(in srgb,var(--night) 62%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.2)}
 .exs .ex::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
 .exs .exh{justify-content:flex-start}.exs .exh::before{content:counter(ex);flex:none;display:grid;place-items:center;width:26px;height:26px;margin-top:-2px;border-radius:50%;background:var(--c);color:var(--night);font:600 13px var(--display)}.exs .wav,.exs .pbp{margin-left:auto}
+.lvb{position:relative;display:inline-grid;width:22px;height:22px;margin-left:8px;padding:0;border:0;background:none;vertical-align:-5px}.lvw{white-space:nowrap}.lvb::after{content:"";position:absolute;inset:-11px}.lvh{display:flex;align-items:center;gap:14px;margin-bottom:14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.09)}.lvh svg{flex:none}.lvh p{margin:2px 0 0}
 .wav{flex:none;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}.wav.u{color:var(--good)}.wav.d{color:var(--mid)}
 .wan{margin-top:8px;font:600 24px/1.2 var(--display)}.wan small{margin-left:10px;font:500 15px var(--text)}.ex .small b{font-weight:500;color:var(--ink)}
 .txt{min-height:32px;padding:0 4px;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:3px}

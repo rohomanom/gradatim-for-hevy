@@ -413,9 +413,9 @@
     const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
     const why = m => m.swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>` : `<p class="small"><b>${esc(m.t.why.replace(/\.$/, ""))}.</b></p>`;
     const lifted = m => `${lift(m)}${why(m)}${m.t.last ? `<p class="small">${lastTime(m.t)}</p>` : ""}`;
-    const tiles = X.map(g => {
+    const on = counting(), tiles = X.map(g => {
       const m = g[0], { slot: k, was, e, swapped, n: i } = m, img = pic(e.exercise_template_id), undo = undoNow()[k];
-      return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div>
+      return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${titled(on, e.title, i)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div>
         ${g[1] ? `${tabs(g)}<div class="sides" data-sides="${i}">${g.map(q => `<div>${lifted(q)}</div>`).join("")}</div>` : `${m.part ? `<p class="only top1">${TOP}Top set</p>` : ""}${lifted(m)}`}
         ${undo ? `<p class="small">Replaced ${esc(undo.was)} in ${esc(E.join(undo.list.map(q => q.title)))}.</p>` : ""}
         <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
@@ -646,6 +646,16 @@
   let onMuscle = "", liftsOpen = false, openLift = null, leagues = [];
   const short = t => t.replace(/ \((Smith Machine|Barbell|Dumbbell|Cable|Machine)\)/, (_, g) => ({ "Smith Machine": " (Smith)", Dumbbell: " (DB)" }[g] || ""));
   const muscleLeagues = () => E.leagues(E.history(D.workouts, bodyweight()), tpl, level);
+  /* The badge after the name of an exercise that counts towards a muscle's level: the level that lift is at, or an unlit one until it has one.
+     counting() works out every lift's level once per page; the badge opens the popup about levels. */
+  const counting = () => { const o = new Map(); Standards.LEAGUES.forEach(g => g.lifts.forEach(q => q[1].forEach(t => { const x = o.get(t) || { groups: [], l: null }; x.groups.push(g.name); o.set(t, x); }))); muscleLeagues().forEach(g => g.counted.forEach(x => { o.get(x.L.title).l = x.l; })); return o; };
+  const lvBadge = (on, t, id) => { const x = on.get(t); return x ? `<button type="button" class="lvb" id="lvb-${id}" data-lift-level="${esc(t)}" aria-haspopup="dialog" aria-label="Counts towards your ${esc(E.join(x.groups.flatMap(g => g.toLowerCase().split(" and "))))} level. ${x.l ? x.l.name : "No level yet"}.">${Art.badge(x.l ? x.l.i : null, 22).replace(/role="img" aria-label="[^"]*"/, 'aria-hidden="true"')}</button>` : ""; };
+  /* an exercise's name with its badge, which stays on the same line as the last word */
+  const titled = (on, t, id) => { const b = lvBadge(on, t, id), n = t.lastIndexOf(" ") + 1; return b ? `${esc(t.slice(0, n))}<span class="lvw">${esc(t.slice(n))}${b}</span>` : esc(t); };
+  function liftLevel(t) {
+    const x = counting().get(t), l = x.l;
+    return `<div class="lvh">${Art.badge(l ? l.i : null, 48).replace('role="img"', 'aria-hidden="true"')}<div><b>${esc(t)}</b><p class="small">${l ? `${l.name}${l.i > 3 ? ", the highest level" : `, ${Math.round(l.part * 100)}% of the way to ${E.LEVELS[l.i + 1]}`}.` : bodyweight() ? "No level yet. Log it to get one." : "No level yet. It needs your bodyweight."} Counts towards your ${esc(E.join(x.groups.flatMap(g => g.toLowerCase().split(" and "))))} level.</p></div></div>`;
+  }
   const trend = (by, say, good, min) => Math.abs(by) <= min ? '<span aria-label="No change">→</span>' : moved(by, say, good, min);
   /* the lifts of the muscle on the wheel */
   function muscleLifts(g) {
@@ -674,11 +684,12 @@
   /* the popup behind the tile's "?" */
   function howSheet() {
     const bw = bodyweight(), own = Object.keys(S.marks || {}).length, link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
-    return `<div class="shh"><h2 id="sht">How levels work</h2>${CLOSE}</div>
+    return `<div class="shh"><h2 id="sht">How levels work</h2>${CLOSE}</div>${sheet.lift ? liftLevel(sheet.lift) : ""}
       <ul class="key">${E.LEVELS.map((n, i) => `<li>${Art.badge(i, 34).replace('role="img"', 'aria-hidden="true"')}<b>${n}</b><span>Stronger than ${[5, 20, 50, 80, 95][i]}%</span></li>`).join("")}</ul>
       <p class="small">Roughly how many students in weight training classes you'd be stronger than, at your size.${own ? " Lifts with your own values use those instead." : ""}</p>
       <h3>Your level</h3><p class="small">Each muscle averages your estimated one-rep maxes on its main lifts from the last 90 days${bw ? `, for your ${mass(bw)} bodyweight` : ""}. Lifts marked ✓ have published standards and count double. The rest are our estimates. Plain pull-ups and chin-ups go by reps. For weighted ones and dips, your bodyweight is added to the weight you add.</p>
       <p class="small">${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}. <a href="#settings">Change this in Settings</a>` : '<a href="#settings">Choose male or female in Settings</a> for levels that fit you better'}, or <a href="#values">use your own values</a>.</p>
+      <h3>The badge on exercises</h3><p class="small">Exercises with a badge after their name count towards a muscle's level. It shows the level you're at on that lift, and stays unlit until you have one.</p>
       <h3>The arrow</h3><p class="small">Your last 30 days against the 30 before.</p>
       <h3>Where it comes from</h3><p class="small">Studies of ${link("https://journal.iusca.org/index.php/Journal/article/view/40", "1,095 men")} and ${link("https://doaj.org/article/56ef004b5f844864afbd4531896a62ba", "371 women")} (${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}, adapted), and ${link("https://www.openpowerlifting.org", "OpenPowerlifting")} contests for squat and deadlift.</p>`;
   }
@@ -737,13 +748,13 @@
     let id = ""; try { id = decodeURIComponent(location.hash.slice(9)); } catch (e) {}
     const w = D.workouts.find(x => x.id === id), back = '<a class="back" href="#workouts">Workouts</a>';
     if (!w) return page("Workout not found", "It may have been deleted in Hevy.", "", back);
-    const k = kind(w), P = E.pbs(w, D.workouts, x => k !== OTHER && kind(x).id === k.id, bodyweight()), done = w.exercises.map(e => ({ e, s: E.work(e) })).filter(x => x.s.length), vol = E.volume(w), by = new Map();
+    const k = kind(w), P = E.pbs(w, D.workouts, x => k !== OTHER && kind(x).id === k.id, bodyweight()), done = w.exercises.map(e => ({ e, s: E.work(e) })).filter(x => x.s.length), vol = E.volume(w), by = new Map(), on = counting();
     P.forEach(p => { const n = p.title || "Best " + k.name + " session yet"; by.has(n) || by.set(n, []); by.get(n).push(p); });
     const f = (p, v) => p.kind === "reps" ? plural(v, "rep") : /volume|session/.test(p.kind) ? lifted(v) : mass(v, 2);
     return page(esc(w.title), `${date(w.start_time)}, ${clock(w.start_time)}`, `<div class="ovh">${mark(k)}<span>${esc(k.name)}</span>${P.length ? `<span class="pbw">${Art.medal("pbo", 66)}</span>` : ""}</div>
       <div class="t3">${[["Time", mins(w) + " min"], ["Volume", vol ? lifted(vol) : "None"], ["Sets", done.reduce((a, x) => a + x.s.length, 0)]].map(([a, b]) => `<section class="glass"><h2 class="label">${a}</h2><div class="val">${b}</div></section>`).join("")}</div>
       ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${p.title && Standards.adds(p.title) ? { e1rm: "Est. most you could add", weight: "Most weight added" }[p.kind] || PBN[p.kind] : PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
-      ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${esc(e.title)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
+      ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }, i) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${titled(on, e.title, i)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
   }
   /* brings the tile into view and returns its logo, for the zoom; with a name, turns the wheel to that muscle */
   function seekLeague(name) {
@@ -1517,6 +1528,7 @@
       else due().forEach(q => setWeight(q, q.t.weight, true));
       save(); return patch();
     }
+    if (d.liftLevel) return openSheet({ how: true, lift: d.liftLevel });
     if (b.id === "how") return openSheet({ how: true });
     if (d.locked) return openSheet({ locked: d.locked, then: () => { asFree = false; draw(true); } });
     if (b.id === "as-free") { asFree = !asFree; return draw(true); }
