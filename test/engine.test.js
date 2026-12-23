@@ -100,6 +100,11 @@ test("plain pull-ups and chin-ups go by reps", () => {
   const best = E.bests(E.lifts([a, b], 80)); assert.deepEqual([best.length, best[0].v, best[0].reps1, best[0].weight], [1, 11, true, 0]);
   assert.deepEqual(E.pbs(b, [a, b], () => false, 80).map(p => [p.kind, p.was, p.v]), [["reps", 8, 11]]);
 });
+test("triceps dips go by reps, and chest dips don't count", () => {
+  const m = { sex: "m" }, L = Std.levels("Triceps Dip", 80, m), T = { td: { primary_muscle_group: "triceps" }, cd: { primary_muscle_group: "chest" } }; assert.ok(L.count); assert.deepEqual([L.from, ...L.at], [1, 7, 14, 21, 29]);
+  const run = w => E.leagues(E.history([w], 80), T, (t, v) => E.level(t, v, 80, m), now), of = (l, n) => l.find(g => g.name === n), a = run(lift([[null, 15]], 2, "td", "Triceps Dip")), b = run(lift([[20, 8]], 2, "cd", "Chest Dip (Weighted)"));
+  assert.equal(of(a, "Triceps").counted[0].l.name, "Intermediate"); assert.ok(b.every(g => !g.counted.length)); assert.ok(!Std.counts("Chest Dip") && !Std.counts("Floor Triceps Dip") && !Std.counts("Triceps Dip (Assisted)"));
+});
 test("weighted lifts are in added weight, with today's bodyweight put in", () => {
   const W = "Pull Up (Weighted)", c = lift([[20, 6]], 2, "w", W), d = lift([[25, 6]], 1, "w", W);
   assert.equal(E.history([c], 80).w.points[0].v, 40); assert.equal(E.lifts([c], 80)[0].points[0].v, 40); assert.equal(E.lifts([c], null)[0].points[0].v, 24);

@@ -167,7 +167,7 @@
   let strong = { lifts: [], bests: [] }, strongFor = [];
   const strength = () => { const bw = bodyweight(); if (strongFor[0] !== D.workouts || strongFor[1] !== bw) { const lifts = E.lifts(D.workouts, bw); strong = { lifts, bests: E.bests(lifts) }; strongFor = [D.workouts, bw]; } return strong; };
   /* a lift's level for this person. STD goes up when the standards change, so levels that only moved for that reason aren't shown as promotions. */
-  const STD = 7, me = () => ({ sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null, own: S.marks }), level = (title, v) => E.level(title, v, bodyweight(), me());
+  const STD = 8, me = () => ({ sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null, own: S.marks }), level = (title, v) => E.level(title, v, bodyweight(), me());
   /* when a muscle will be ready, in words */
   function when(t, now = Date.now()) {
     if (t == null || t <= now) return "now";
@@ -687,7 +687,7 @@
     return `<div class="shh"><h2 id="sht">How levels work</h2>${CLOSE}</div>${sheet.lift ? liftLevel(sheet.lift) : ""}
       <ul class="key">${E.LEVELS.map((n, i) => `<li>${Art.badge(i, 34).replace('role="img"', 'aria-hidden="true"')}<b>${n}</b><span>Stronger than ${[5, 20, 50, 80, 95][i]}%</span></li>`).join("")}</ul>
       <p class="small">Roughly how many students in weight training classes you'd be stronger than, at your size.${own ? " Lifts with your own values use those instead." : ""}</p>
-      <h3>Your level</h3><p class="small">Each muscle averages your estimated one-rep maxes on its main lifts from the last 90 days${bw ? `, for your ${mass(bw)} bodyweight` : ""}. Lifts marked ✓ have published standards and count double. The rest are our estimates. Plain pull-ups and chin-ups go by reps. For weighted ones and dips, your bodyweight is added to the weight you add.</p>
+      <h3>Your level</h3><p class="small">Each muscle averages your estimated one-rep maxes on its main lifts from the last 90 days${bw ? `, for your ${mass(bw)} bodyweight` : ""}. Lifts marked ✓ have published standards and count double. The rest are our estimates. Plain pull-ups, chin-ups and dips go by reps. For weighted ones, your bodyweight is added to the weight you add.</p>
       <p class="small">${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}. <a href="#settings">Change this in Settings</a>` : '<a href="#settings">Choose male or female in Settings</a> for levels that fit you better'}, or <a href="#values">use your own values</a>.</p>
       <h3>The badge on exercises</h3><p class="small">Exercises with a badge after their name count towards a muscle's level. It shows the level you're at on that lift, and stays unlit until you have one.</p>
       <h3>The arrow</h3><p class="small">Your last 30 days against the 30 before.</p>
@@ -697,12 +697,12 @@
   /* ---------- your own level values ---------- */
   let openMarks = null;
   const inUnits = kg => Math.round(kg * (S.unit === "lb" ? LB : 1) * 2) / 2;
-  /* the five amounts in use for a lift, in the user's unit: reps for plain pull-ups and chin-ups, and only the added weight for weighted lifts */
+  /* the five amounts in use for a lift, in the user's unit: reps for plain pull-ups, chin-ups and dips, and only the added weight for weighted lifts */
   const marksOf = (t, own = S.marks) => { const l = Standards.levels(t, bodyweight(), { ...me(), own }); return l && [l.from, ...l.at].map(v => l.count ? Math.round(v) : inUnits(l.plus ? v - bodyweight() : v)); };
   const perHand = t => /dumbbell/i.test(t) ? "Weight of each dumbbell" : /\(weighted\)/i.test(t) ? "" : "Total weight";
   function values() {
     const own = S.marks || {}, n = Object.keys(own).length, bw = bodyweight(), G = Standards.LEAGUES.filter(g => g.lifts.length);
-    return page("Level values", "The one-rep max each level starts at, for the lifts that set your muscle levels. Plain pull-ups and chin-ups go by reps, and weighted lifts by the weight you add. Change any you disagree with.", !bw ? `<section class="glass"><p>These depend on your bodyweight. <a href="#settings">Add it in Settings</a> or log it in Hevy first.</p></section>` : `
+    return page("Level values", "The one-rep max each level starts at, for the lifts that set your muscle levels. Plain pull-ups, chin-ups and dips go by reps, and weighted lifts by the weight you add. Change any you disagree with.", !bw ? `<section class="glass"><p>These depend on your bodyweight. <a href="#settings">Add it in Settings</a> or log it in Hevy first.</p></section>` : `
       <p class="small">Set for ${S.sex === "m" ? "a man" : S.sex === "f" ? "a woman" : "halfway between male and female"} at ${mass(bw)}${S.born ? ", adjusted for age" : ""}, in ${S.unit}. Ones you change stay as you typed them, even if your weight changes. For weighted lifts, that's the added weight, and your current bodyweight always goes on top.</p>
       ${G.map(g => { const T = Standards.titles(g), mine = t => own[Standards.key(t)], c = T.filter(mine).length; return `<details class="glass mk" data-marks="${g.name}"${openMarks === g.name ? " open" : ""}><summary><h2>${g.name}</h2><small>${c ? `${c} changed` : ""}</small><i class="chev" aria-hidden="true"></i></summary>${T.map(t => `<button type="button" class="mkr" id="mk-${t.replace(/\W+/g, "-")}" data-mark="${esc(t)}"><b>${esc(t)}</b><small${mine(t) ? ' class="mine"' : ""}>${mine(t) ? "Yours: " : ""}${marksOf(t).map(num).join(" · ")}${Standards.counts(t) ? " reps" : Standards.adds(t) ? ` ${S.unit} added` : ""}</small></button>`).join("")}</details>`; }).join("")}
       ${n ? `<button type="button" class="big alt" id="mk-reset">${n > 1 ? `Reset all ${n} lifts` : "Reset it"} to default</button>` : ""}
@@ -1329,7 +1329,7 @@
     draw(true); const el = $("#bk-say"); if (el) el.scrollIntoView({ block: "center" });
   });
   /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
-  const VERSION = "1.2", isBeta = () => "version" in document.documentElement.dataset;
+  const VERSION = "1.3", isBeta = () => "version" in document.documentElement.dataset;
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
   /* ---------- progression style ---------- */
   /* The rules are STYLES in engine.js. up and down explain them, and the second of each is for people who don't log RPE. */

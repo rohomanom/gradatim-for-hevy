@@ -23,5 +23,5 @@ test("level values can be shared without anything else", () => {
   for (const t of ["", "null", "[]", '{"app":"other","kind":"levels","marks":{}}', '{"app":"gradatim"}']) assert.equal(B.levels(t), null);
 });
 test("pull-up values are whole reps, and added weights can start at 0", () => {
-  assert.deepEqual(B.marks({ "Pull Up": [1, 2, 5, 9, 14], "Chin Up": [1.5, 2, 3, 4, 5], "Pull Up (Weighted)": [70, 90, 100, 120, 140], "Chest Dip (Weighted) added": [0, 10, 20, 30, 40], "Squat (Barbell)": [0, 10, 20, 30, 40] }), { "Pull Up": [1, 2, 5, 9, 14], "Chest Dip (Weighted) added": [0, 10, 20, 30, 40] });
+  assert.deepEqual(B.marks({ "Pull Up": [1, 2, 5, 9, 14], "Chin Up": [1.5, 2, 3, 4, 5], "Pull Up (Weighted)": [70, 90, 100, 120, 140], "Triceps Dip (Weighted) added": [0, 10, 20, 30, 40], "Triceps Dip": [2, 6, 12, 20, 30], "Chest Dip (Weighted) added": [0, 10, 20, 30, 40], "Squat (Barbell)": [0, 10, 20, 30, 40] }), { "Pull Up": [1, 2, 5, 9, 14], "Triceps Dip (Weighted) added": [0, 10, 20, 30, 40], "Triceps Dip": [2, 6, 12, 20, 30] });
 });

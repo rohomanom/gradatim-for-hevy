@@ -439,7 +439,7 @@ const Engine = (() => {
   const e1rm = s => s.weight_kg * (1 + s.reps / 30);
   /* What a lift's v means as strength, for working out percentages. Reps need the 30 because one more rep is about a thirtieth of a one-rep max, and added weight needs bodyweight. */
   const power = (title, v, bw) => Std.counts(title) ? v + 30 : Std.adds(title) ? v + (bw || 0) : v;
-  /* best estimated one-rep max per session for every weighted exercise, or reps for plain pull-ups and chin-ups (reps1) */
+  /* best estimated one-rep max per session for every weighted exercise, or reps for plain pull-ups, chin-ups and triceps dips (reps1) */
   function lifts(workouts, bw) {
     const o = {};
     newestFirst(workouts).reverse().forEach(w => w.exercises.forEach(e => {
@@ -469,7 +469,7 @@ const Engine = (() => {
   const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
   /* the big lifts that count towards the strength score */
   const MAIN = /deadlift|squat|lunge|leg (press|extension|curl)|bench press|chest press|pulldown|pull up|chin up|(?<!upright )\brow\b|(shoulder|overhead|military) press/i;
-  /* me: {sex: "m" or "f", age}, both optional. v is the estimated one-rep max; for weighted pull-ups, chin-ups and dips it's the weight added, and for plain pull-ups and chin-ups it's reps. */
+  /* me: {sex: "m" or "f", age}, both optional. v is the estimated one-rep max; for weighted pull-ups, chin-ups and dips it's the weight added, and for plain pull-ups, chin-ups and triceps dips it's reps. */
   function level(title, v, bw, me) {
     const L = Std.levels(title, bw, me); if (!L) return null;
     const t = L.at, own = L.plus ? bw : 0, r = v + own, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : L.from, part = i > 3 ? 1 : Math.max(0, (r - lo) / (t[i] - lo));
@@ -495,7 +495,7 @@ const Engine = (() => {
   }
 
   /* Every exercise over time, oldest first, one point per workout. v is the estimated one-rep max, the most reps when it's
-     bodyweight only (bw), or the least help when the machine assists (help). Plain pull-ups and chin-ups (count) are always
+     bodyweight only (bw), or the least help when the machine assists (help). Plain pull-ups, chin-ups and triceps dips (count) are always
      in reps, and weighted ones and dips (added) in weight added, once bw is known. */
   function history(workouts, bw) {
     const o = {};
