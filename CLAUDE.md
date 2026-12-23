@@ -10,7 +10,7 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 - With every push to `test`, raise `BETA_VERSION` in `wrangler.jsonc` by 0.01. Settings shows it on the beta, with the deploy date, which is automatic. The live app shows `VERSION` in `app.js` instead (1.0 since 2026-12-23); raise it, and `version` in `package.json`, at each go-live.
 - Phones can show an old copy, so give links the new version's number: version 0.60 is `/?v=60#today`.
 - `isBeta()` in `app.js` hides beta-only parts of a page from the live app, such as the Level up screens preview in Settings.
-- Change Hevy client IDs in `wrangler.jsonc`, not the Cloudflare dashboard: deploys overwrite the dashboard. `HEVY_CLIENT_SECRET` lives only in Cloudflare.
+- Change Hevy client IDs in `wrangler.jsonc`, not the Cloudflare dashboard: deploys overwrite the dashboard. `HEVY_CLIENT_SECRET` lives only in Cloudflare. Live and beta share one Hevy app, so a new secret must be set on both Workers.
 
 - The beta's orange-tagged icons (`icon-beta*`) and "- Beta" name are put in by `beta()` in `src/worker.js`, only when `TEST_COPY` is set. Don't write them into `index.html` or the manifest, or they'd go live. A new path the Worker must handle goes in both `run_worker_first` lists in `wrangler.jsonc`.
 

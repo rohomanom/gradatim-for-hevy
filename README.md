@@ -73,7 +73,7 @@ Names: `pick` and `link` (setup steps 1 and 2), `edit` (making a workout), `home
 3. `npm install`, then `npx wrangler deploy`
 4. `npx wrangler secret put HEVY_CLIENT_SECRET`
 
-A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `gradatim-beta`, with its own Hevy app: its client ID is under `env.test` in `wrangler.jsonc`, and its secret is set on that Worker.
+A test copy can run beside the live app: `npx wrangler deploy --env test` makes a separate Worker, `gradatim-beta`, using the same Hevy app. The client ID is repeated under `env.test` in `wrangler.jsonc`, and the secret has to be set on that Worker too.
 
 Tests: `npm test`
 
