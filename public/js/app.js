@@ -26,7 +26,7 @@
   const ago = t => { const n = E.daysAgo(t, Date.now()); return n === 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; };
 
   /* ---------- saved choices ---------- */
-  const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => e && /^\d{4}-\d\d-\d\d$/.test(e.d) && Array.isArray(e.days)).map(e => ({ d: e.d, days: Split.clean(e.days) })).sort((a, b) => a.d < b.d ? -1 : 1);
+  const cleanLog = Backup.log;
   /* a half-finished setup, kept so closing the page doesn't lose it */
   const cleanDraft = q => q && Array.isArray(q.days) ? { step: q.step === 2 ? 2 : 1, days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
   let S;
@@ -821,7 +821,7 @@
         <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}</span></button>`; }).join("")}
         <button type="button" class="pk new" id="new"${n >= Split.MAX ? " disabled" : ""}><span class="ti" style="--c:#fff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Make your own</span></button></div>
         <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
-        ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${extra}`);
+        ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
     }
     const ready = q.days.some(d => E.linked(d, D.routines).length);
     return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 2</p>${cards()}
@@ -878,6 +878,34 @@
       location.hash === "#recovery-workouts" ? '<a class="back" href="#workouts">Workouts</a>' : location.hash === "#recovery-progress" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#settings">Settings</a>');
   }
   /* which copy this is. The Worker writes both into the page, on the beta only. */
+  /* ---------- export and import ---------- */
+  /* On a phone the share sheet can save the file to Files, which a download from a Home Screen app may not. undoTo: what an import replaced, until the page closes. */
+  let bkSay = "", undoTo = null;
+  function exportFile() {
+    const f = new File([Backup.pack(S, bg, hinted)], `gradatim-settings-${E.ymd(Date.now())}.json`, { type: "application/json" }), done = t => { bkSay = t; draw(true); };
+    if (PHONE && navigator.canShare && navigator.canShare({ files: [f] })) return void navigator.share({ files: [f] }).then(() => done("Exported."), e => { if (e.name !== "AbortError") download(f, done); });
+    download(f, done);
+  }
+  function download(f, done) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 6e4); done("Exported to your downloads.");
+  }
+  const wear = (k, l) => { paint(k); try { localStorage.setItem(BG, bg); } catch (e) {} setHinted(l); };
+  const file = document.createElement("input"); file.type = "file"; file.accept = ".json,application/json"; file.id = "bk-file"; file.hidden = true; document.body.append(file);
+  file.addEventListener("change", async () => {
+    const f = file.files[0]; if (!f) return;
+    const o = f.size < 1e6 ? Backup.unpack(await f.text().catch(() => "")) : null; file.value = "";
+    if (!who || !D) return;
+    if (!o) { bkSay = "That isn't a Gradatim+ settings file. Nothing has changed."; return draw(true); }
+    undoTo = { S: JSON.stringify(S), bg, hinted };
+    /* levels start afresh, so new values don't look like a promotion */
+    S = { ...S, ...o.settings, levels: null, mix: null }; if (days().length) { S.set = true; S.draft = null; }
+    wear(o.bg || bg, o.hints); save();
+    const L = days(), lost = L.length && !L.some(d => E.linked(d, D.routines).length);
+    bkSay = `Imported your settings${o.made ? " from " + date(o.made) : ""}.${lost ? " The routines in it aren't in this Hevy account, so link yours in My split." : ""}`;
+    if (!inSetup()) history.replaceState(null, "", "#settings");
+    draw(true); const el = $("#bk-say"); if (el) el.scrollIntoView({ block: "center" });
+  });
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return v ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : ""; };
   function settings() {
     const L = days();
@@ -895,10 +923,11 @@
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
       <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
       <section class="glass"><h2>Help suggestions</h2><p class="small">The "First time? Start here" bubbles that point to each page's help video.</p><button type="button" class="big alt" id="hints">Reset suggestions</button><p class="note" role="status">${esc(msg)}</p></section>
+      <section class="glass"><h2>Back up your settings</h2><p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
-        <p class="note">This removes your workouts and choices from this browser. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
+        <p class="note">This removes your workouts and choices from this browser, so export your settings first if you want to keep them. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
       <a class="glass go2" href="#about"><h2>About Gradatim+</h2><small>What it's for and what the name means</small></a>
       <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>${version()}`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
   }
@@ -997,7 +1026,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = ""; ed = picking = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
+    msg = bkSay = ""; ed = picking = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -1049,6 +1078,9 @@
     else if (b.id === "learn") S.hours.learn = !S.hours.learn;
     else if (b.id === "hints") { setHinted([]); msg = "Done. You'll see them again on each page."; }
     else if (d.bg) { paint(d.bg); try { localStorage.setItem(BG, bg); } catch (x) {} }
+    else if (b.id === "bk-out") return exportFile();
+    else if (b.id === "bk-in") return file.click();
+    else if (b.id === "bk-undo") { S = JSON.parse(undoTo.S); wear(undoTo.bg, undoTo.hinted); undoTo = null; bkSay = "Import undone."; save(); return draw(true); }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
     else if (d.toggle) toggle(d.toggle);
@@ -1123,7 +1155,7 @@
   const mine = () => BASE + ":" + who.user;
   /* back to the sign-in page, leaving nothing of theirs behind */
   function forget() {
-    who = null; D = null; ed = picking = null; calm(); M = []; busy = trouble = ""; gate = "ready";
+    who = null; D = null; undoTo = null; bkSay = ""; ed = picking = null; calm(); M = []; busy = trouble = ""; gate = "ready";
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     paint();
     return Hevy.wipe();
