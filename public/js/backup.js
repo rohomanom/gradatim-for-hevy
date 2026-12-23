@@ -19,6 +19,14 @@ const Backup = (() => {
   const recaps = l => [...new Set((Array.isArray(l) ? l : []).filter(q => /^(w-\d{4}-\d\d-\d\d|m-\d{4}-\d\d|y-\d{4})$/.test(q)))].slice(-60);
   /* {routine id: when it was replaced by another}, so workouts from before that don't count as the new one */
   const reused = o => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, t]) => /^[\w-]{1,64}$/.test(k) && Number.isFinite(t) && t > 0).slice(-60));
+  /* Just someone's own level values, to share with other people. Nothing about the person goes in. A full settings file works too, but only its level values are read.
+     levels: null if it isn't one of our files, and { marks: null } if there are none in it. */
+  const packLevels = (own, now = Date.now()) => JSON.stringify({ app: "gradatim", kind: "levels", v: 1, made: new Date(now).toISOString(), marks: marks(own) }, null, 1);
+  function levels(text) {
+    let o; try { o = JSON.parse(text); } catch (e) { return null; }
+    if (!o || o.app !== "gradatim") return null;
+    const from = o.kind === "levels" ? o : o.settings; return from && typeof from === "object" ? { only: o.kind === "levels", marks: marks(from.marks) } : null;
+  }
   /* null if it isn't one of our files */
   function unpack(text, now = Date.now()) {
     let o; try { o = JSON.parse(text); } catch (e) { return null; }
@@ -30,6 +38,6 @@ const Backup = (() => {
         sex: s.sex === "m" || s.sex === "f" ? s.sex : null, born: Number.isInteger(s.born) && age >= 13 && age <= 100 ? s.born : null, marks: marks(s.marks), hours: E.cleanHours(s.hours), sore: E.cleanFeel(s.sore, now), tops: E.cleanTops(s.tops), style: E.cleanStyle(s.style), phases: phases(s.phases), recaps: recaps(s.recaps), reused: reused(s.reused) }
     };
   }
-  return { log, phases, recaps, reused, pack, unpack };
+  return { log, phases, recaps, reused, pack, unpack, packLevels, levels };
 })();
 if (typeof module !== "undefined") module.exports = Backup;

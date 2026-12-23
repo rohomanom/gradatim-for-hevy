@@ -690,7 +690,8 @@
     return page("Level values", "The one-rep max each level starts at, for the lifts that set your muscle levels. Change any you disagree with.", !bw ? `<section class="glass"><p>These depend on your bodyweight. <a href="#settings">Add it in Settings</a> or log it in Hevy first.</p></section>` : `
       <p class="small">Set for ${S.sex === "m" ? "a man" : S.sex === "f" ? "a woman" : "halfway between male and female"} at ${mass(bw)}${S.born ? ", adjusted for age" : ""}, in ${S.unit}. Ones you change stay as you typed them, even if your weight changes.</p>
       ${G.map(g => { const T = g.lifts.flatMap(l => l[1]), c = T.filter(t => own[t]).length; return `<details class="glass mk" data-marks="${g.name}"${openMarks === g.name ? " open" : ""}><summary><h2>${g.name}</h2><small>${c ? `${c} changed` : ""}</small><i class="chev" aria-hidden="true"></i></summary>${T.map(t => `<button type="button" class="mkr" id="mk-${t.replace(/\W+/g, "-")}" data-mark="${esc(t)}"><b>${esc(t)}</b><small${own[t] ? ' class="mine"' : ""}>${own[t] ? "Yours: " : ""}${marksOf(t).map(num).join(" · ")}</small></button>`).join("")}</details>`; }).join("")}
-      ${n ? `<button type="button" class="big alt" id="mk-reset">${n > 1 ? `Reset all ${n} lifts` : "Reset it"} to default</button>` : ""}`, '<a class="back" href="#settings">Settings</a>');
+      ${n ? `<button type="button" class="big alt" id="mk-reset">${n > 1 ? `Reset all ${n} lifts` : "Reset it"} to default</button>` : ""}
+      <section class="glass"><h2>Share level values</h2><p class="small">${n ? `Export the ${plural(n, "lift")} you've changed for someone else to import. Nothing else about you is in the file.` : "Import someone else's values, or change a lift above to export your own."} They're fixed weights, so they suit people of a similar size best.</p><div class="row">${n ? '<button type="button" class="big alt" id="mk-out">Export</button>' : ""}<button type="button" class="big alt" id="mk-in">Import</button></div>${mkUndo ? '<button type="button" class="big alt" id="mk-undo">Undo import</button>' : ""}<p class="note" id="mk-say" role="status">${esc(mkSay)}</p></section>`, '<a class="back" href="#settings">Settings</a>');
   }
   function markSheet() {
     const t = sheet.mark, own = (S.marks || {})[t], base = marksOf(t, null);
@@ -699,7 +700,7 @@
       ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}<button type="button" class="big" id="mk-save">Save</button>${own ? '<button type="button" class="big alt" id="mk-default">Reset to default</button>' : ""}`;
   }
   /* a change of values isn't a promotion, so the levels start afresh */
-  function setMarks(m) { S.marks = Object.keys(m).length ? m : null; S.levels = null; save(); shutSheet(); draw(true); }
+  function setMarks(m) { S.marks = Object.keys(m).length ? m : null; S.levels = null; mkSay = ""; mkUndo = null; save(); shutSheet(); draw(true); }
   function saveMarks() {
     const v = sheet.v.map(x => parseFloat(String(x).replace(",", "."))), t = sheet.mark, m = { ...S.marks };
     sheet.bad = v.some(x => !(x > 0 && x <= 2000)) ? "Fill in all five with a weight above 0." : v.some((x, i) => i && x <= v[i - 1]) ? "Each level needs to be heavier than the one before." : "";
@@ -1269,9 +1270,12 @@
   }
   /* ---------- export and import ---------- */
   /* On a phone the share sheet can save the file to Files, which a download from a Home Screen app may not. undoTo: what an import replaced, until the page closes. */
-  let bkSay = "", undoTo = null;
+  let bkSay = "", undoTo = null, mkSay = "", mkUndo = null; /* the mk ones are for level values, on their own page */
   function exportFile() {
-    const f = new File([Backup.pack(S, bg, hinted)], `gradatim-settings-${E.ymd(Date.now())}.json`, { type: "application/json" }), done = t => { bkSay = t; draw(true); };
+    sendOut(Backup.pack(S, bg, hinted), "settings", t => { bkSay = t; draw(true); });
+  }
+  function sendOut(text, name, done) {
+    const f = new File([text], `gradatim-${name}-${E.ymd(Date.now())}.json`, { type: "application/json" });
     if (PHONE && navigator.canShare && navigator.canShare({ files: [f] })) return void navigator.share({ files: [f] }).then(() => done("Exported."), e => { if (e.name !== "AbortError") download(f, done); });
     download(f, done);
   }
@@ -1280,13 +1284,26 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 6e4); done("Exported to your downloads.");
   }
   const wear = (k, l) => { paint(k); try { localStorage.setItem(BG, bg); } catch (e) {} setHinted(l); };
-  const file = document.createElement("input"); file.type = "file"; file.accept = ".json,application/json"; file.id = "bk-file"; file.hidden = true; document.body.append(file);
+  const picker = id => { const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.id = id; i.hidden = true; document.body.append(i); return i; };
+  const file = picker("bk-file"), mkFile = picker("mk-file");
+  /* someone else's level values: their lifts replace ours, and any other lift stays as it was */
+  mkFile.addEventListener("change", async () => {
+    const f = mkFile.files[0]; if (!f) return;
+    const o = f.size < 1e6 ? Backup.levels(await f.text().catch(() => "")) : null; mkFile.value = "";
+    if (!who || !D) return;
+    if (!o || !o.marks) mkSay = `${o ? "There are no level values in that file." : "That isn't a Gradatim+ file."} Nothing has changed.`;
+    else {
+      const was = S.marks; setMarks({ ...was, ...o.marks }); mkUndo = { was };
+      mkSay = `Imported values for ${plural(Object.keys(o.marks).length, "lift")}. Your other lifts haven't changed.`;
+    }
+    draw(true); const el = $("#mk-say"); if (el) el.scrollIntoView({ block: "center" });
+  });
   file.addEventListener("change", async () => {
     const f = file.files[0]; if (!f) return;
-    const o = f.size < 1e6 ? Backup.unpack(await f.text().catch(() => "")) : null; file.value = "";
+    const text = f.size < 1e6 ? await f.text().catch(() => "") : "", o = Backup.unpack(text), lv = Backup.levels(text); file.value = "";
     if (!who || !D) return;
-    if (!o) { bkSay = "That isn't a Gradatim+ settings file. Nothing has changed."; return draw(true); }
-    undoTo = { S: JSON.stringify(S), bg, hinted };
+    if (!o) { bkSay = lv && lv.only ? "That file only has level values. Import it on the Level values page in Settings. Nothing has changed." : "That isn't a Gradatim+ settings file. Nothing has changed."; return draw(true); }
+    undoTo = { S: JSON.stringify(S), bg, hinted }; mkUndo = null;
     /* levels start afresh, so new values don't look like a promotion */
     if (!o.settings.split.some(q => q.days.length)) delete o.settings.split; /* exported before choosing one, so keep what's here */
     S = { ...S, ...o.settings, levels: null, mix: null }; if (days().length) { S.set = true; S.draft = null; }
@@ -1345,7 +1362,7 @@
       <section class="glass"><h2>Strength levels</h2><p class="small">${S.sex ? "Your lifts are compared with " + (S.sex === "m" ? "male" : "female") + " levels at your bodyweight." : "Until you choose, levels sit halfway between male and female."}</p><div class="chips" role="group" aria-label="Male or female levels">${[["m", "Male"], ["f", "Female"]].map(([k, n]) => `<button type="button" class="chip" id="sex-${k}" data-sex="${k}" ${pressed(S.sex === k)}>${n}</button>`).join("")}</div>
         <div class="bw"><label for="born">Year you were born<small>Optional. Adjusts levels for age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>Until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
-      <a class="glass go2" href="#values"><h2>Level values</h2><small>${Object.keys(S.marks || {}).length ? plural(Object.keys(S.marks).length, "lift") + " set to your own values" : "Use your own weights for each level"}</small></a>
+      <a class="glass go2" href="#values"><h2>Level values</h2><small>${Object.keys(S.marks || {}).length ? plural(Object.keys(S.marks).length, "lift") + " set to your own values" : "Use your own weights for each level, or import someone else's"}</small></a>
       <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
@@ -1457,7 +1474,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
+    msg = bkSay = mkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -1530,7 +1547,10 @@
     else if (d.bg) { paint(d.bg); try { localStorage.setItem(BG, bg); } catch (x) {} }
     else if (b.id === "bk-out") return exportFile();
     else if (b.id === "bk-in") return file.click();
-    else if (b.id === "bk-undo") { S = JSON.parse(undoTo.S); wear(undoTo.bg, undoTo.hinted); undoTo = null; bkSay = "Import undone."; save(); return draw(true); }
+    else if (b.id === "mk-out") return sendOut(Backup.packLevels(S.marks), "level-values", t => { mkSay = t; draw(true); });
+    else if (b.id === "mk-in") return mkFile.click();
+    else if (b.id === "mk-undo") { setMarks(mkUndo.was || {}); mkSay = "Import undone."; return draw(true); }
+    else if (b.id === "bk-undo") { S = JSON.parse(undoTo.S); wear(undoTo.bg, undoTo.hinted); undoTo = mkUndo = null; bkSay = "Import undone."; save(); return draw(true); }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
     else if (d.toggle) {
@@ -1632,7 +1652,7 @@
   const mine = () => BASE + ":" + who.user;
   /* back to the sign-in page, leaving nothing of theirs behind */
   function forget() {
-    who = null; D = null; undoTo = null; bkSay = ""; ed = picking = null; calm(); M = []; sheet = null; if (box.open) box.close(); busy = trouble = ""; gate = "ready"; Recaps.forget();
+    who = null; D = null; undoTo = mkUndo = null; bkSay = mkSay = ""; ed = picking = null; calm(); M = []; sheet = null; if (box.open) box.close(); busy = trouble = ""; gate = "ready"; Recaps.forget();
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     paint();
     return Hevy.wipe();

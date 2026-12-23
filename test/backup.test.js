@@ -13,3 +13,12 @@ test("unusable or hostile values are dropped", () => {
   assert.deepEqual(o.settings, { split: [{ d: "2026-01-01", days: [{ id: "a", name: "A", icon: "db", color: "#7cc4ff", routines: [] }] }], call: "", unit: "kg", phase: null, goal: null, bw: null, sex: null, born: null, marks: null, hours: E.cleanHours(null), sore: {}, tops: {}, style: "balanced", phases: [], recaps: [], reused: {} });
   assert.deepEqual([o.hints, o.bg], [["home"], null]);
 });
+test("level values can be shared without anything else", () => {
+  const text = B.packLevels(S.marks, now);
+  assert.deepEqual(B.levels(text), { only: true, marks: S.marks }); assert.deepEqual(Object.keys(JSON.parse(text)).sort(), ["app", "kind", "made", "marks", "v"]);
+  assert.equal(B.unpack(text), null, "a settings import must not take it as settings");
+  assert.deepEqual(B.levels(B.pack(S, "ocean", [], now)), { only: false, marks: S.marks }, "a settings file gives only its level values");
+  assert.deepEqual(B.levels(B.packLevels(null)), { only: true, marks: null });
+  assert.deepEqual(B.levels('{"app":"gradatim","kind":"levels","marks":{"Nope":[1,2,3,4,5],"Bench Press (Barbell)":[5,4,3,2,1]}}'), { only: true, marks: null });
+  for (const t of ["", "null", "[]", '{"app":"other","kind":"levels","marks":{}}', '{"app":"gradatim"}']) assert.equal(B.levels(t), null);
+});
