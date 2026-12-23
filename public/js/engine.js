@@ -437,22 +437,24 @@ const Engine = (() => {
 
   /* ---------- progress ---------- */
   const e1rm = s => s.weight_kg * (1 + s.reps / 30);
-  /* best estimated one-rep max per session for every weighted exercise */
-  function lifts(workouts) {
+  /* What a lift's v means as strength, for working out percentages. Reps need the 30 because one more rep is about a thirtieth of a one-rep max. */
+  const power = (title, v) => Std.counts(title) ? v + 30 : v;
+  /* best estimated one-rep max per session for every weighted exercise, or reps at bodyweight for pull-ups and chin-ups (reps1) */
+  function lifts(workouts, bw) {
     const o = {};
     newestFirst(workouts).reverse().forEach(w => w.exercises.forEach(e => {
-      const s = work(e).filter(q => q.weight_kg > 0);
+      const n = Std.counts(e.title), worth = q => n ? Std.repsOf(q.weight_kg, q.reps, bw) : e1rm(q), s = work(e).filter(q => n || q.weight_kg > 0);
       if (!s.length || /assist/i.test(e.title)) return;
-      const L = o[e.exercise_template_id] || (o[e.exercise_template_id] = { id: e.exercise_template_id, title: e.title, points: [] });
-      const best = s.reduce((a, b) => e1rm(b) > e1rm(a) ? b : a);
-      L.points.push({ t: w.start_time, v: Math.round(e1rm(best) * 10) / 10, weight: best.weight_kg, reps: best.reps });
+      const L = o[e.exercise_template_id] || (o[e.exercise_template_id] = { id: e.exercise_template_id, title: e.title, reps1: n, points: [] });
+      const best = s.reduce((a, b) => worth(b) > worth(a) ? b : a);
+      L.points.push({ t: w.start_time, v: Math.round(worth(best) * 10) / 10, weight: best.weight_kg || 0, reps: best.reps });
     }));
     return Object.values(o).sort((a, b) => b.points.length - a.points.length);
   }
   /* sessions that beat every earlier one; a first go or a tie doesn't count */
   function bests(all) {
     const out = [];
-    all.forEach(L => { let top = L.points[0].v; L.points.slice(1).forEach(p => { if (p.v > top) { out.push({ id: L.id, title: L.title, t: p.t, was: top, v: p.v, weight: p.weight, reps: p.reps }); top = p.v; } }); });
+    all.forEach(L => { let top = L.points[0].v; L.points.slice(1).forEach(p => { if (p.v > top) { out.push({ id: L.id, title: L.title, reps1: L.reps1, t: p.t, was: top, v: p.v, weight: p.weight, reps: p.reps }); top = p.v; } }); });
     return out.sort((a, b) => new Date(b.t) - new Date(a.t));
   }
   const monday = t => { const d = new Date(ymd(t) + "T12:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
@@ -467,7 +469,7 @@ const Engine = (() => {
   const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
   /* the big lifts that count towards the strength score */
   const MAIN = /deadlift|squat|lunge|leg (press|extension|curl)|bench press|chest press|pulldown|pull up|chin up|(?<!upright )\brow\b|(shoulder|overhead|military) press/i;
-  /* me: {sex: "m" or "f", age}, both optional. v is the estimated one-rep max; for weighted pull-ups and dips it's the weight added. */
+  /* me: {sex: "m" or "f", age}, both optional. v is the estimated one-rep max; for weighted dips it's the weight added, and for pull-ups and chin-ups it's reps at bodyweight. */
   function level(title, v, bw, me) {
     const L = Std.levels(title, bw, me); if (!L) return null;
     const t = L.at, own = L.plus ? bw : 0, r = v + own, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : L.from, part = i > 3 ? 1 : Math.max(0, (r - lo) / (t[i] - lo));
@@ -482,8 +484,8 @@ const Engine = (() => {
     return Std.LEAGUES.map(G => {
       const counted = [], rest = [], got = new Set();
       all.forEach(x => {
-        const k = G.lifts.findIndex(q => q[1].includes(x.L.title)), l = k < 0 || x.L.bw || x.L.help ? null : rate(x.L.title, x.f.cur), m = musclesOf(x.L.id, tpl);
-        if (k >= 0 && !x.L.bw) got.add(k);
+        const k = G.lifts.findIndex(q => q[1].includes(x.L.title)), l = k < 0 || (x.L.bw && !x.L.count) || x.L.help ? null : rate(x.L.title, x.f.cur), m = musclesOf(x.L.id, tpl);
+        if (k >= 0 && (!x.L.bw || x.L.count)) got.add(k);
         if (l) { const was = x.f.by ? rate(x.L.title, x.f.cur - x.f.by) : l; counted.push({ ...x, l, w: l.measured ? 2 : 1, by: l.score - was.score }); }
         else if (k >= 0 || G.muscles.some(n => m[n] === 1)) rest.push(x);
       });
@@ -493,8 +495,9 @@ const Engine = (() => {
   }
 
   /* Every exercise over time, oldest first, one point per workout. v is the estimated one-rep max, the most reps when it's
-     bodyweight only (bw), or the least help when the machine assists (help). */
-  function history(workouts) {
+     bodyweight only (bw), or the least help when the machine assists (help). Pull-ups and chin-ups (count) are always
+     in reps, with any added weight turned into extra ones. */
+  function history(workouts, bw) {
     const o = {};
     newestFirst(workouts).reverse().forEach(w => w.exercises.forEach(e => {
       const s = work(e), k = e.exercise_template_id; if (!s.length) return;
@@ -504,7 +507,9 @@ const Engine = (() => {
     }));
     Object.values(o).forEach(L => {
       const loaded = p => p.sets.some(s => s.weight_kg > 0), newest = L.points[L.points.length - 1];
-      L.help = /assist/i.test(L.title); L.bw = !L.help && !loaded(newest);
+      L.help = /assist/i.test(L.title); L.count = Std.counts(L.title);
+      if (L.count) { L.bw = true; L.points.forEach(p => p.v = Math.max(...p.sets.map(s => Std.repsOf(s.weight_kg, s.reps, bw)))); return; }
+      L.bw = !L.help && !loaded(newest);
       L.points = L.points.filter(p => L.bw ? !loaded(p) : loaded(p) || (L.help && p === newest));
       L.points.forEach(p => p.v = L.bw ? Math.max(...p.sets.map(s => s.reps)) : L.help ? Math.min(...p.sets.map(s => s.weight_kg || 0)) : Math.round(Math.max(...p.sets.filter(s => s.weight_kg > 0).map(e1rm)) * 10) / 10);
     });
@@ -520,11 +525,11 @@ const Engine = (() => {
   const volume = w => w.exercises.reduce((a, e) => a + work(e).reduce((x, s) => x + (s.weight_kg || 0) * s.reps, 0), 0);
   /* Personal bests set in one workout, judged only against the workouts before it. A first go or a tie doesn't count, and assisted
      lifts are skipped because more weight there means more help. sameDay(x) says whether another workout is the same kind of session. */
-  function pbs(w, all, sameDay = () => false) {
+  function pbs(w, all, sameDay = () => false, bw = null) {
     const stats = x => {
       const by = {}, out = {};
       x.exercises.forEach(e => { const s = work(e); if (s.length && !/assist/i.test(e.title)) (by[e.exercise_template_id] || (by[e.exercise_template_id] = { title: e.title, s: [] })).s.push(...s); });
-      for (const id in by) { const s = by[id].s, k = s.filter(q => q.weight_kg > 0); out[id] = { title: by[id].title, v: k.length ? { e1rm: Math.round(Math.max(...k.map(e1rm)) * 10) / 10, weight: Math.max(...k.map(q => q.weight_kg)), volume: Math.round(k.reduce((a, q) => a + q.weight_kg * q.reps, 0)) } : { reps: Math.max(...s.map(q => q.reps)) } }; }
+      for (const id in by) { const s = by[id].s, k = s.filter(q => q.weight_kg > 0); out[id] = { title: by[id].title, v: Std.counts(by[id].title) ? { reps: Math.max(...s.map(q => Std.repsOf(q.weight_kg, q.reps, bw))), ...(k.length ? { weight: Math.max(...k.map(q => q.weight_kg)) } : {}) } : k.length ? { e1rm: Math.round(Math.max(...k.map(e1rm)) * 10) / 10, weight: Math.max(...k.map(q => q.weight_kg)), volume: Math.round(k.reduce((a, q) => a + q.weight_kg * q.reps, 0)) } : { reps: Math.max(...s.map(q => q.reps)) } }; }
       return out;
     };
     const cur = stats(w), best = {}, out = []; let session = 0;
@@ -574,6 +579,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
+  return { power, find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

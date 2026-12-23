@@ -22,10 +22,10 @@ const RecapData = (() => {
     const top = Object.keys(n).sort((q, z) => n[z] - n[q])[0];
     return { p: top && top !== "null" ? top : null, sw, g: at(b).g || null };
   }
-  /* every record set, oldest first: the estimated one-rep max, or reps for bodyweight exercises */
+  /* every record set, oldest first: the estimated one-rep max, or reps for pull-ups, chin-ups and bodyweight exercises */
   function allRecords(x) {
-    const out = x.bests.map(b => ({ ...b, d: ymd(b.t), reps1: false }));
-    Object.values(E.history(x.workouts)).filter(L => L.bw && L.points.length).forEach(L => { let top = L.points[0].v; L.points.slice(1).forEach(p => { if (p.v > top) { out.push({ id: L.id, title: L.title, d: ymd(p.t), was: top, v: p.v, weight: 0, reps: p.v, reps1: true }); top = p.v; } }); });
+    const out = x.bests.map(b => ({ ...b, d: ymd(b.t), reps1: !!b.reps1 }));
+    Object.values(E.history(x.workouts)).filter(L => L.bw && !L.count && L.points.length).forEach(L => { let top = L.points[0].v; L.points.slice(1).forEach(p => { if (p.v > top) { out.push({ id: L.id, title: L.title, d: ymd(p.t), was: top, v: p.v, weight: 0, reps: p.v, reps1: true }); top = p.v; } }); });
     return out.sort((a, b) => a.d < b.d ? -1 : 1);
   }
   /* records in a period, once per lift, biggest jump first. With none, the set that came closest to its own record. */
@@ -36,7 +36,7 @@ const RecapData = (() => {
     let best = null;
     if (!list.length) x.lifts.forEach(L => {
       const was = L.points.filter(p => ymd(p.t) < a), here = L.points.filter(p => { const d = ymd(p.t); return d >= a && d <= b; }); if (was.length < 2 || !here.length) return;
-      const p = here.reduce((m, q) => q.v > m.v ? q : m), q = p.v / Math.max(...was.map(z => z.v)); if (!best || q > best.q) best = { title: L.title, weight: p.weight, reps: p.reps, q };
+      const p = here.reduce((m, q) => q.v > m.v ? q : m), q = E.power(L.title, p.v) / E.power(L.title, Math.max(...was.map(z => z.v))); if (!best || q > best.q) best = { title: L.title, weight: p.weight, reps: p.reps, q };
     });
     return { list, best };
   }
@@ -98,7 +98,7 @@ const RecapData = (() => {
     const by = M.map(([a, b]) => b < since ? null : within(P, a, b)), cur = by[5] || [], old = by[4], vol = by.map(l => l && l.length ? sum(l.map(w => w.vol)) : null), s1 = setsOf(cur), s0 = setsOf(old || []);
     G.days = days(r.from, r.to); G.prevFrom = M[4][0]; G.firstFrom = M[0][0];
     /* strength: the average change in best estimated one-rep max, over lifts done in both months */
-    const best = (L, [a, b]) => { const v = L.points.filter(p => { const d = ymd(p.t); return d >= a && d <= b; }).map(p => p.v); return v.length ? Math.max(...v) : null; }, both = x.lifts.map(L => [best(L, M[5]), best(L, M[4])]).filter(q => q[0] && q[1]), str = both.length > 1 ? avg(both.map(q => q[0] / q[1] - 1)) * 100 : null;
+    const best = (L, [a, b]) => { const v = L.points.filter(p => { const d = ymd(p.t); return d >= a && d <= b; }).map(p => p.v); return v.length ? E.power(L.title, Math.max(...v)) : null; }, both = x.lifts.map(L => [best(L, M[5]), best(L, M[4])]).filter(q => q[0] && q[1]), str = both.length > 1 ? avg(both.map(q => q[0] / q[1] - 1)) * 100 : null;
     /* the split that month, then anything else trained */
     const split = x.splitAt(end), n = id => cur.filter(w => w.k.id === id).length, seen = new Set(split.map(d => d.id)), extra = cur.map(w => w.k).filter(k => !seen.has(k.id) && seen.add(k.id)).sort((a, b) => n(b.id) - n(a.id)).slice(0, Math.max(0, 8 - split.length));
     const on = {}; cur.forEach(w => on[w.d] = w.k);
@@ -151,7 +151,7 @@ const RecapData = (() => {
   function strength(x, a, b) {
     const by = {};
     x.lifts.forEach(L => {
-      const m = Object.entries(E.musclesOf(L.id, x.tpl)).find(q => q[1] === 1), pts = L.points.map(p => ({ ...p, d: ymd(p.t) })).filter(p => p.d >= a && p.d <= b); if (!m || !pts.length) return;
+      const m = Object.entries(E.musclesOf(L.id, x.tpl)).find(q => q[1] === 1), pts = L.points.map(p => ({ ...p, v: E.power(L.title, p.v), d: ymd(p.t) })).filter(p => p.d >= a && p.d <= b); if (!m || !pts.length) return;
       const o = { title: L.title, n: pts.length, M: {} };
       pts.forEach(p => { const q = o.M[month(p.d)] || (o.M[month(p.d)] = { best: 0, first: 0, n: 0 }); q.n++; q.best = Math.max(q.best, p.v); if (p.d <= add(pts[0].d, 20)) q.first = Math.max(q.first, p.v); });
       o.ms = Object.keys(o.M).map(Number); (by[m[0]] || (by[m[0]] = [])).push(o);

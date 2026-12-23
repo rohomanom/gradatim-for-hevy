@@ -4,7 +4,7 @@
   const E = Engine, T = Trends, $ = (s, r = document) => r.querySelector(s), view = $("#view");
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const BASE = "primed-v1";
-  let D, tpl, lifts, bests, KEY;
+  let D, tpl, KEY;
   /* The background belongs to this browser rather than the account, so it's already right while the sign-in is being checked.
      Its key starts with BASE, so signing out clears it with everything else. The colours are in app.css. */
   const BGS = { aurora: "Aurora", ocean: "Ocean", sunset: "Sunset", forest: "Forest", ember: "Ember", midnight: "Midnight", mono: "Graphite" }, BG = BASE + "-bg";
@@ -42,11 +42,10 @@
     const held = unsaved && KEY === key && S;
     D = data; KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
-    lifts = E.lifts(D.workouts); bests = E.bests(lifts);
     if (held) return standIn();
     S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [], reused: {}, go: [], pro: false, lost: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); if (!S.lost || typeof S.lost !== "object") S.lost = {}; notePhase();
+    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.marks = Backup.marks(S.marks); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); if (!S.lost || typeof S.lost !== "object") S.lost = {}; notePhase();
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
     standIn();
   }
@@ -162,8 +161,11 @@
   }
   const weighed = () => { const r = reading("weight_kg", mass); return r ? r.v : null; };
   const bodyweight = () => weighed() || S.bw;
+  /* every lift over time and its personal bests, worked out again only when the workouts or bodyweight change */
+  let strong = { lifts: [], bests: [] }, strongFor = [];
+  const strength = () => { const bw = bodyweight(); if (strongFor[0] !== D.workouts || strongFor[1] !== bw) { const lifts = E.lifts(D.workouts, bw); strong = { lifts, bests: E.bests(lifts) }; strongFor = [D.workouts, bw]; } return strong; };
   /* a lift's level for this person. STD goes up when the standards change, so levels that only moved for that reason aren't shown as promotions. */
-  const STD = 5, me = () => ({ sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null, own: S.marks }), level = (title, v) => E.level(title, v, bodyweight(), me());
+  const STD = 6, me = () => ({ sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null, own: S.marks }), level = (title, v) => E.level(title, v, bodyweight(), me());
   /* when a muscle will be ready, in words */
   function when(t, now = Date.now()) {
     if (t == null || t <= now) return "now";
@@ -641,13 +643,13 @@
   /* the muscle the wheel is on, whether its lifts are showing, and the open lift */
   let onMuscle = "", liftsOpen = false, openLift = null, leagues = [];
   const short = t => t.replace(/ \((Smith Machine|Barbell|Dumbbell|Cable|Machine)\)/, (_, g) => ({ "Smith Machine": " (Smith)", Dumbbell: " (DB)" }[g] || ""));
-  const muscleLeagues = () => E.leagues(E.history(D.workouts), tpl, level);
+  const muscleLeagues = () => E.leagues(E.history(D.workouts, bodyweight()), tpl, level);
   const trend = (by, say, good, min) => Math.abs(by) <= min ? '<span aria-label="No change">→</span>' : moved(by, say, good, min);
   /* the lifts of the muscle on the wheel */
   function muscleLifts(g) {
     const inKg = x => num(Math.round(x * (S.unit === "lb" ? LB : 1)));
     const amount = (L, v) => L.bw ? plural(Math.round(v), "rep") : mass(v, 0), set = s => (s.weight_kg ? wt(s.weight_kg).replace(/ (kg|lb)$/, "") : "BW") + "×" + s.reps;
-    const lift = ({ L, f, l }) => `<details class="ll" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span class="li"><b>${esc(short(L.title))}${l && l.measured && !l.own ? ' <i class="pub" role="img" aria-label="Published standard">✓</i>' : ""}</b><small>${amount(L, f.cur)}${L.bw ? " best" : L.help ? " help" : (/dumbbell/i.test(L.title) ? " each" : "") + " est. max"}${l ? ", " + l.name : ""}${l && l.own ? ", your values" : ""}</small></span><span class="ls">${trend(f.by, x => L.bw ? Math.round(x) : inKg(x), L.help ? -1 : 1, 0.99)}</span><i class="chev" aria-hidden="true"></i></summary><div class="lbody">${L.points.length > 1 ? T.chart(L.points.slice(-20).map(p => ({ t: +new Date(p.t), v: p.v })), { say: x => amount(L, x), day: shortDay, label: L.title }) : ""}${L.points.slice(-5).reverse().map(p => `<div class="sl2"><span>${date(p.t)}</span><span>${p.sets.map(set).join(", ")}</span></div>`).join("")}</div></details>`;
+    const lift = ({ L, f, l }) => `<details class="ll" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span class="li"><b>${esc(short(L.title))}${l && l.measured && !l.own ? ' <i class="pub" role="img" aria-label="Published standard">✓</i>' : ""}</b><small>${amount(L, f.cur)}${L.count && /\(weighted\)/i.test(L.title) && bodyweight() ? " at bodyweight" : L.bw ? " best" : L.help ? " help" : (/dumbbell/i.test(L.title) ? " each" : "") + " est. max"}${l ? ", " + l.name : ""}${l && l.own ? ", your values" : ""}</small></span><span class="ls">${trend(f.by, x => L.bw ? Math.round(x) : inKg(x), L.help ? -1 : 1, 0.99)}</span><i class="chev" aria-hidden="true"></i></summary><div class="lbody">${L.points.length > 1 ? T.chart(L.points.slice(-20).map(p => ({ t: +new Date(p.t), v: p.v })), { say: x => amount(L, x), day: shortDay, label: L.title }) : ""}${L.points.slice(-5).reverse().map(p => `<div class="sl2"><span>${date(p.t)}</span><span>${p.sets.map(set).join(", ")}</span></div>`).join("")}</div></details>`;
     return `${g.counted.length ? `<h3 class="label">Counts towards your level</h3>${g.counted.map(lift).join("")}` : ""}${g.open && g.missing.length ? `<p class="small">${g.counted.length ? "Also counts" : "Any of these would count"}: ${esc(E.join(g.missing))}.</p>` : ""}${g.rest.length ? `<h3 class="label">${g.open ? "Other lifts" : "Lifts"}</h3>${g.rest.map(lift).join("")}` : ""}`;
   }
   function liftsTile() {
@@ -673,7 +675,7 @@
     return `<div class="shh"><h2 id="sht">How levels work</h2>${CLOSE}</div>
       <ul class="key">${E.LEVELS.map((n, i) => `<li>${Art.badge(i, 34).replace('role="img"', 'aria-hidden="true"')}<b>${n}</b><span>Stronger than ${[5, 20, 50, 80, 95][i]}%</span></li>`).join("")}</ul>
       <p class="small">Roughly how many students in weight training classes you'd be stronger than, at your size.${own ? " Lifts with your own values use those instead." : ""}</p>
-      <h3>Your level</h3><p class="small">Each muscle averages your estimated one-rep maxes on its main lifts from the last 90 days${bw ? `, for your ${mass(bw)} bodyweight` : ""}. Lifts marked ✓ have published standards and count double. The rest are our estimates.</p>
+      <h3>Your level</h3><p class="small">Each muscle averages your estimated one-rep maxes on its main lifts from the last 90 days${bw ? `, for your ${mass(bw)} bodyweight` : ""}. Lifts marked ✓ have published standards and count double. The rest are our estimates. Pull-ups and chin-ups go by reps, and added weight counts as extra reps.</p>
       <p class="small">${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}. <a href="#settings">Change this in Settings</a>` : '<a href="#settings">Choose male or female in Settings</a> for levels that fit you better'}, or <a href="#values">use your own values</a>.</p>
       <h3>The arrow</h3><p class="small">Your last 30 days against the 30 before.</p>
       <h3>Where it comes from</h3><p class="small">Studies of ${link("https://journal.iusca.org/index.php/Journal/article/view/40", "1,095 men")} and ${link("https://doaj.org/article/56ef004b5f844864afbd4531896a62ba", "371 women")} (${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}, adapted), and ${link("https://www.openpowerlifting.org", "OpenPowerlifting")} contests for squat and deadlift.</p>`;
@@ -682,30 +684,30 @@
   /* ---------- your own level values ---------- */
   let openMarks = null;
   const inUnits = kg => Math.round(kg * (S.unit === "lb" ? LB : 1) * 2) / 2;
-  /* the five amounts in use for a lift, in the user's unit */
-  const marksOf = (t, own = S.marks) => { const l = Standards.levels(t, bodyweight(), { ...me(), own }); return l && [l.from, ...l.at].map(inUnits); };
+  /* the five amounts in use for a lift, in the user's unit, or reps for pull-ups and chin-ups */
+  const marksOf = (t, own = S.marks) => { const l = Standards.levels(t, bodyweight(), { ...me(), own }); return l && [l.from, ...l.at].map(l.count ? Math.round : inUnits); };
   const perHand = t => /dumbbell/i.test(t) ? "Weight of each dumbbell" : /\(weighted\)/i.test(t) ? "Your bodyweight plus the added weight" : "Total weight";
   function values() {
     const own = S.marks || {}, n = Object.keys(own).length, bw = bodyweight(), G = Standards.LEAGUES.filter(g => g.lifts.length);
-    return page("Level values", "The one-rep max each level starts at, for the lifts that set your muscle levels. Change any you disagree with.", !bw ? `<section class="glass"><p>These depend on your bodyweight. <a href="#settings">Add it in Settings</a> or log it in Hevy first.</p></section>` : `
+    return page("Level values", "The one-rep max each level starts at, for the lifts that set your muscle levels. Pull-ups and chin-ups go by reps. Change any you disagree with.", !bw ? `<section class="glass"><p>These depend on your bodyweight. <a href="#settings">Add it in Settings</a> or log it in Hevy first.</p></section>` : `
       <p class="small">Set for ${S.sex === "m" ? "a man" : S.sex === "f" ? "a woman" : "halfway between male and female"} at ${mass(bw)}${S.born ? ", adjusted for age" : ""}, in ${S.unit}. Ones you change stay as you typed them, even if your weight changes.</p>
-      ${G.map(g => { const T = g.lifts.flatMap(l => l[1]), c = T.filter(t => own[t]).length; return `<details class="glass mk" data-marks="${g.name}"${openMarks === g.name ? " open" : ""}><summary><h2>${g.name}</h2><small>${c ? `${c} changed` : ""}</small><i class="chev" aria-hidden="true"></i></summary>${T.map(t => `<button type="button" class="mkr" id="mk-${t.replace(/\W+/g, "-")}" data-mark="${esc(t)}"><b>${esc(t)}</b><small${own[t] ? ' class="mine"' : ""}>${own[t] ? "Yours: " : ""}${marksOf(t).map(num).join(" · ")}</small></button>`).join("")}</details>`; }).join("")}
+      ${G.map(g => { const T = Standards.titles(g), c = T.filter(t => own[t]).length; return `<details class="glass mk" data-marks="${g.name}"${openMarks === g.name ? " open" : ""}><summary><h2>${g.name}</h2><small>${c ? `${c} changed` : ""}</small><i class="chev" aria-hidden="true"></i></summary>${T.map(t => `<button type="button" class="mkr" id="mk-${t.replace(/\W+/g, "-")}" data-mark="${esc(t)}"><b>${esc(t)}</b><small${own[t] ? ' class="mine"' : ""}>${own[t] ? "Yours: " : ""}${marksOf(t).map(num).join(" · ")}${Standards.counts(t) ? " reps" : ""}</small></button>`).join("")}</details>`; }).join("")}
       ${n ? `<button type="button" class="big alt" id="mk-reset">${n > 1 ? `Reset all ${n} lifts` : "Reset it"} to default</button>` : ""}
-      <section class="glass"><h2>Share level values</h2><p class="small">${n ? `Export the ${plural(n, "lift")} you've changed for someone else to import. Nothing else about you is in the file.` : "Import someone else's values, or change a lift above to export your own."} They're fixed weights, so they suit people of a similar size best.</p><div class="row">${n ? '<button type="button" class="big alt" id="mk-out">Export</button>' : ""}<button type="button" class="big alt" id="mk-in">Import</button></div>${mkUndo ? '<button type="button" class="big alt" id="mk-undo">Undo import</button>' : ""}<p class="note" id="mk-say" role="status">${esc(mkSay)}</p></section>`, '<a class="back" href="#settings">Settings</a>');
+      <section class="glass"><h2>Share level values</h2><p class="small">${n ? `Export the ${plural(n, "lift")} you've changed for someone else to import. Nothing else about you is in the file.` : "Import someone else's values, or change a lift above to export your own."} They're fixed numbers, so they suit people of a similar size best.</p><div class="row">${n ? '<button type="button" class="big alt" id="mk-out">Export</button>' : ""}<button type="button" class="big alt" id="mk-in">Import</button></div>${mkUndo ? '<button type="button" class="big alt" id="mk-undo">Undo import</button>' : ""}<p class="note" id="mk-say" role="status">${esc(mkSay)}</p></section>`, '<a class="back" href="#settings">Settings</a>');
   }
   function markSheet() {
-    const t = sheet.mark, own = (S.marks || {})[t], base = marksOf(t, null);
-    return `<div class="shh"><h2 id="sht">${esc(t)}</h2>${CLOSE}</div><p class="small">One-rep max to start each level, in ${S.unit}. ${perHand(t)}.</p>
-      ${E.LEVELS.map((n, i) => `<div class="mkf">${Art.badge(i, 32).replace('role="img"', 'aria-hidden="true"')}<label for="mv-${i}">${n}<small>Default ${num(base[i])}</small></label><input id="mv-${i}" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(sheet.v[i])}"></div>`).join("")}
+    const t = sheet.mark, n5 = Standards.counts(t), own = (S.marks || {})[t], base = marksOf(t, null);
+    return `<div class="shh"><h2 id="sht">${esc(t)}</h2>${CLOSE}</div><p class="small">${n5 ? "Reps in one set to start each level, at bodyweight. Weighted ones count too, with the added weight turned into extra reps." : `One-rep max to start each level, in ${S.unit}. ${perHand(t)}.`}</p>
+      ${E.LEVELS.map((n, i) => `<div class="mkf">${Art.badge(i, 32).replace('role="img"', 'aria-hidden="true"')}<label for="mv-${i}">${n}<small>Default ${num(base[i])}</small></label><input id="mv-${i}" type="number" ${n5 ? 'inputmode="numeric" min="1" step="1"' : 'inputmode="decimal" min="0" step="0.5"'} value="${esc(sheet.v[i])}"></div>`).join("")}
       ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}<button type="button" class="big" id="mk-save">Save</button>${own ? '<button type="button" class="big alt" id="mk-default">Reset to default</button>' : ""}`;
   }
   /* a change of values isn't a promotion, so the levels start afresh */
   function setMarks(m) { S.marks = Object.keys(m).length ? m : null; S.levels = null; mkSay = ""; mkUndo = null; save(); shutSheet(); draw(true); }
   function saveMarks() {
-    const v = sheet.v.map(x => parseFloat(String(x).replace(",", "."))), t = sheet.mark, m = { ...S.marks };
-    sheet.bad = v.some(x => !(x > 0 && x <= 2000)) ? "Fill in all five with a weight above 0." : v.some((x, i) => i && x <= v[i - 1]) ? "Each level needs to be heavier than the one before." : "";
+    const v = sheet.v.map(x => parseFloat(String(x).replace(",", "."))), t = sheet.mark, m = { ...S.marks }, count = Standards.counts(t);
+    sheet.bad = count ? v.some(x => !(Number.isInteger(x) && x > 0 && x <= 200)) ? "Fill in all five with a whole number of reps, from 1 to 200." : v.some((x, i) => i && x <= v[i - 1]) ? "Each level needs more reps than the one before." : "" : v.some(x => !(x > 0 && x <= 2000)) ? "Fill in all five with a weight above 0." : v.some((x, i) => i && x <= v[i - 1]) ? "Each level needs to be heavier than the one before." : "";
     if (sheet.bad) return drawSheet();
-    if (marksOf(t, null).every((x, i) => x === v[i])) delete m[t]; else m[t] = v.map(x => x / (S.unit === "lb" ? LB : 1));
+    if (marksOf(t, null).every((x, i) => x === v[i])) delete m[t]; else m[t] = count ? v : v.map(x => x / (S.unit === "lb" ? LB : 1));
     setMarks(m);
   }
   let month = null, moreMonth = false;
@@ -733,12 +735,12 @@
     let id = ""; try { id = decodeURIComponent(location.hash.slice(9)); } catch (e) {}
     const w = D.workouts.find(x => x.id === id), back = '<a class="back" href="#workouts">Workouts</a>';
     if (!w) return page("Workout not found", "It may have been deleted in Hevy.", "", back);
-    const k = kind(w), P = E.pbs(w, D.workouts, x => k !== OTHER && kind(x).id === k.id), done = w.exercises.map(e => ({ e, s: E.work(e) })).filter(x => x.s.length), vol = E.volume(w), by = new Map();
+    const k = kind(w), P = E.pbs(w, D.workouts, x => k !== OTHER && kind(x).id === k.id, bodyweight()), done = w.exercises.map(e => ({ e, s: E.work(e) })).filter(x => x.s.length), vol = E.volume(w), by = new Map();
     P.forEach(p => { const n = p.title || "Best " + k.name + " session yet"; by.has(n) || by.set(n, []); by.get(n).push(p); });
     const f = (p, v) => p.kind === "reps" ? plural(v, "rep") : /volume|session/.test(p.kind) ? lifted(v) : mass(v, 2);
     return page(esc(w.title), `${date(w.start_time)}, ${clock(w.start_time)}`, `<div class="ovh">${mark(k)}<span>${esc(k.name)}</span>${P.length ? `<span class="pbw">${Art.medal("pbo", 66)}</span>` : ""}</div>
       <div class="t3">${[["Time", mins(w) + " min"], ["Volume", vol ? lifted(vol) : "None"], ["Sets", done.reduce((a, x) => a + x.s.length, 0)]].map(([a, b]) => `<section class="glass"><h2 class="label">${a}</h2><div class="val">${b}</div></section>`).join("")}</div>
-      ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
+      ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${p.kind === "reps" && /\(weighted\)/i.test(p.title) && bodyweight() ? "Reps at bodyweight" : p.kind === "weight" && Standards.counts(p.title) ? "Most weight added" : PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
       ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${esc(e.title)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
   }
   /* brings the tile into view and returns its logo, for the zoom; with a name, turns the wheel to that muscle */
@@ -808,7 +810,7 @@
   /* the top tile: what each metric says about the chosen phase */
   function phaseTile(fat, lean) {
     if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your ${hasPro() ? "weight, body fat, lean mass" : "weight"} and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
-    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, level).change, workouts: D.workouts }), pro = hasPro(), miss = o.missing.filter(m => pro || !/fat|lean/.test(m));
+    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(strength().lifts, level).change, workouts: D.workouts }), pro = hasPro(), miss = o.missing.filter(m => pro || !/fat|lean/.test(m));
     const sign = v => v > 0 ? "+" : v < 0 ? "−" : "", fmt = { weight: v => sign(v) + mass(Math.abs(v), 2) + " a week", fat: (v, n) => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points in " + n + " weeks", lean: (v, n) => sign(v) + mass(Math.abs(v)) + " in " + n + " weeks", strength: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points on last month", training: v => num(Math.round(v * 10) / 10) + " sessions a week" };
     const list = a => E.join(a.map(r => r.name.toLowerCase())), cap = t => t[0].toUpperCase() + t.slice(1), head = { "On track": `Your ${name.toLowerCase()} is on track`, "Mostly on track": `Your ${name.toLowerCase()} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name.toLowerCase()}`, "Not enough data yet": "Not enough data yet" };
     if (S.phase === "maintain") Object.assign(head, { "On track": "You're holding steady", "Mostly on track": "You're mostly holding steady" });
@@ -827,10 +829,10 @@
       <p class="small">Worked out from your weight and body fat % over ${plural(m.span, "day")}. Lean includes water, and body fat readings are rough, so trust longer periods more.</p>`);
   }
   function strengthTile() {
-    const s = T.strength(lifts, level), seen = new Set(), pbs = bests.filter(b => Date.now() - new Date(b.t) < 90 * 864e5 && !seen.has(b.id) && seen.add(b.id)).slice(0, 4);
+    const { lifts, bests } = strength(), s = T.strength(lifts, level), seen = new Set(), pbs = bests.filter(b => Date.now() - new Date(b.t) < 90 * 864e5 && !seen.has(b.id) && seen.add(b.id)).slice(0, 4);
     return fold("Strength", `${s.score != null ? `<div class="score"><b>${s.score}</b><p class="small">out of 100, averaged across your ${s.main.length === 1 ? "main lift" : s.main.length + " main lifts"} against your bodyweight.${s.change != null ? " " + moved(s.change, x => num(Math.round(x * 10) / 10) + " points", 1, 0.5) + " on the month before." : ""}</p></div>` : bodyweight() ? '<p class="small">A score appears once you\'ve logged a main lift such as bench, squat, deadlift or row.</p>' : '<p class="small">Log your weight in Hevy, or <a href="#settings">add it in Settings</a>, to get a strength score.</p>'}
-      ${s.movers.length ? `<h3 class="label">Biggest movers, 30 days</h3>${s.movers.map(m => `<div class="rm"><span>${esc(m.title)}</span><b>${moved(m.by, x => mass(x), 1, 1)}</b></div>`).join("")}` : ""}
-      <h3 class="label">Recent bests, estimated one-rep max</h3>${pbs.map(b => `<div class="rm"><span>${esc(b.title)}<small>${date(b.t)}, ${wt(b.weight)} × ${b.reps}</small></span><b>${mass(b.v)}</b></div>`).join("") || '<p class="small">None in the last 90 days.</p>'}`);
+      ${s.movers.length ? `<h3 class="label">Biggest movers, 30 days</h3>${s.movers.map(m => `<div class="rm"><span>${esc(m.title)}</span><b>${moved(m.by, x => m.reps1 ? plural(x, "rep") : mass(x), 1, m.reps1 ? 0 : 1)}</b></div>`).join("")}` : ""}
+      <h3 class="label">Recent bests, estimated one-rep max</h3>${pbs.map(b => `<div class="rm"><span>${esc(b.title)}<small>${date(b.t)}${b.weight ? `, ${wt(b.weight)} × ${b.reps}` : ""}</small></span><b>${b.reps1 ? plural(b.v, "rep") : mass(b.v)}</b></div>`).join("") || '<p class="small">None in the last 90 days.</p>'}`);
   }
   function consistencyTile() {
     const now = Date.now(), m = E.monday(now), key = t => E.ymd(E.monday(t)), weeks = [...Array(12)].map((_, i) => { const d = new Date(m); d.setDate(d.getDate() - 7 * (11 - i)); return E.ymd(d); });
@@ -1641,7 +1643,7 @@
   let trained = [], trainedFor = null;
   Recaps.start({
     dates: () => { if (!who || !D) return []; if (trainedFor !== D) { trainedFor = D; trained = D.workouts.map(w => E.ymd(w.start_time)); } return trained; },
-    data: () => ({ workouts: D.workouts, tpl, body: measures(), pro: hasPro(), lifts, bests, kind, splitAt: d => E.splitAt(S.split, d), phases: S.phases, goal: S.goal, lb: S.unit === "lb", name: callMe(),
+    data: () => ({ workouts: D.workouts, tpl, body: measures(), pro: hasPro(), ...strength(), kind, splitAt: d => E.splitAt(S.split, d), phases: S.phases, goal: S.goal, lb: S.unit === "lb", name: callMe(),
       source: D, sig: JSON.stringify([S.split, S.phases, S.goal, S.unit, callMe(), hasPro()]) }),
     gone: () => S.recaps, remove: id => { S.recaps = Backup.recaps([...S.recaps, id]); save(); draw(true); const h = $("h1"); if (h) h.focus({ preventScroll: true }); },
     sync: () => refresh(), quiet: () => !running && !sheet && !film.open && !tour.open, draw: () => draw(true), say: t => { trouble = t; draw(true); }

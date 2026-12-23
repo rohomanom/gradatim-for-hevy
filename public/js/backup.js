@@ -7,9 +7,10 @@ const Backup = (() => {
   const pack = (S, bg, hints, now = Date.now()) => JSON.stringify({ app: "gradatim", v: 1, made: new Date(now).toISOString(), settings: Object.fromEntries(KEEP.map(k => [k, S[k]])), bg, hints }, null, 1);
   function marks(o) {
     const out = {};
-    Std.LEAGUES.flatMap(g => g.lifts.flatMap(l => l[1])).forEach(t => {
+    Std.LEAGUES.flatMap(Std.titles).forEach(t => {
+      const n = Std.counts(t);
       const v = Object.hasOwn(o || {}, t) && o[t];
-      if (Array.isArray(v) && v.length === 5 && v.every((x, i) => Number.isFinite(x) && x > 0 && x <= 2000 && (!i || x > v[i - 1]))) out[t] = [...v];
+      if (Array.isArray(v) && v.length === 5 && v.every((x, i) => (n ? Number.isInteger(x) : Number.isFinite(x)) && x > 0 && x <= (n ? 200 : 2000) && (!i || x > v[i - 1]))) out[t] = [...v];
     });
     return Object.keys(out).length ? out : null;
   }
@@ -38,6 +39,6 @@ const Backup = (() => {
         sex: s.sex === "m" || s.sex === "f" ? s.sex : null, born: Number.isInteger(s.born) && age >= 13 && age <= 100 ? s.born : null, marks: marks(s.marks), hours: E.cleanHours(s.hours), sore: E.cleanFeel(s.sore, now), tops: E.cleanTops(s.tops), style: E.cleanStyle(s.style), phases: phases(s.phases), recaps: recaps(s.recaps), reused: reused(s.reused) }
     };
   }
-  return { log, phases, recaps, reused, pack, unpack, packLevels, levels };
+  return { log, marks, phases, recaps, reused, pack, unpack, packLevels, levels };
 })();
 if (typeof module !== "undefined") module.exports = Backup;

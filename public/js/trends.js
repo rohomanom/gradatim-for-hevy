@@ -62,7 +62,7 @@ const Trends = (() => {
       main, score: main.length ? Math.round(mean(main.map(pct(x => x.v)))) : null,
       /* compared only over lifts done in both months, so swapping an exercise doesn't look like a gain or loss */
       change: both.length ? mean(both.map(pct(x => x.now))) - mean(both.map(pct(x => x.was))) : null,
-      movers: all.filter(x => x.now != null && x.was != null).map(x => ({ title: x.L.title, by: x.now - x.was })).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).slice(0, 3)
+      movers: all.filter(x => x.now != null && x.was != null).map(x => ({ title: x.L.title, reps1: x.L.reps1, by: x.now - x.was })).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).slice(0, 3)
     };
   }
 
