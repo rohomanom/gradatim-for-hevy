@@ -28,7 +28,8 @@
   /* ---------- saved choices ---------- */
   const cleanLog = Backup.log;
   /* a half-finished setup, kept so closing the page doesn't lose it */
-  const cleanDraft = q => q && Array.isArray(q.days) ? { step: [2, 3].includes(q.step) ? q.step : 1, day: q.day > 0 ? Math.floor(q.day) : 0, tops: E.cleanTops(q.tops), days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
+  const cleanDraft = q => q && Array.isArray(q.days) ? { step: [2, 3].includes(q.step) ? q.step : 1, day: q.day > 0 ? Math.floor(q.day) : 0, tops: E.cleanTops(q.tops), days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again,
+    ask: q.again ? 0 : [0, 1, 2, 3].includes(q.ask) ? q.ask : 1, nosex: !!q.nosex, own: !!q.own } : null;
   let S, unsaved = false;
   /* When the phase or goal changed, so a recap is judged by what applied then. The first entry covers everything before it, and a second change in a day replaces the first. */
   function notePhase() {
@@ -68,8 +69,10 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : D && S.set && !S.draft && !ed && ["home", "today"].includes(here()) && bare(days()).length ? `<p class="alert" id="lack" role="status">${needs(bare(days()))} <a href="#split">Save ${bare(days()).length === 1 ? "it" : "them"} now</a></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+" };
-  const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step > 1 ? S.draft.step === 3 ? "tops" : "link" : "pick" : tp && here() === "split" ? "tops" : here();
+  const HELP = { you: "About you", goal: "Your goal", style: "Progression style", pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+" };
+  /* setup's questions have no videos yet, so they show no "?". Take a page out of here when its video is added. */
+  const SILENT = ["you", "goal", "style"];
+  const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.ask ? SILENT[S.draft.ask - 1] : S.draft && S.draft.step > 1 ? S.draft.step === 3 ? "tops" : "link" : "pick" : tp && here() === "split" ? "tops" : here();
   /* A speech bubble points at the "?" on each page with a video, until that page's "?" or the bubble is tapped. Settings brings them all back.
      The key doesn't start with BASE, so signing out doesn't bring them back. */
   const HINTS = "gradatim-hints-seen";
@@ -86,7 +89,7 @@
     const k = helpKey(), el = $("#hint"); if (!el) return;
     setHinted([...hinted, k]); el.remove();
   }
-  const helpButton = () => { const k = helpKey(); return `<span class="askw"><button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>${hint(k)}</span>`; };
+  const helpButton = () => { const k = helpKey(); return SILENT.includes(k) ? "" : `<span class="askw"><button type="button" class="gear ask" id="help-b" data-help="${k}" aria-haspopup="dialog" aria-label="Help video: ${HELP[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 8.2a4.2 4.2 0 1 1 6.3 3.7c-1.4.8-2.1 1.6-2.1 3.1M12 19.4v.1"/></svg></button>${hint(k)}</span>`; };
   const film = document.createElement("dialog"); film.id = "help"; film.setAttribute("aria-labelledby", "help-t"); document.body.append(film);
   function openHelp(k) {
     film.innerHTML = `<div class="hpt"><h2 id="help-t">${HELP[k]}</h2><button type="button" class="shx" aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button></div><video controls autoplay playsinline src="videos/${k}.mp4"></video>`;
@@ -1207,31 +1210,101 @@
   }
   const walked = (i, n, step) => `<p class="step">${step}Day ${i + 1} of ${n}</p><div class="walk" aria-hidden="true">${Array.from({ length: n }, (_, j) => `<i${j <= i ? ' class="on"' : ""}></i>`).join("")}</div>`;
 
-  /* ---------- setup: 1. pick workouts, 2. link routines, 3. pick top sets ---------- */
+  /* ---------- setup: three questions about the person (S.draft.ask), then 1. pick workouts, 2. link routines, 3. pick top sets (S.draft.step) ---------- */
+  /* The questions are only for someone new. Answers go straight into S, as in Settings; the draft only remembers "Rather not say" (nosex) and a style picked by hand (own). */
+  const AIM = { weight: "M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM8 10a4 4 0 018 0zM12 10l1.5-2", hold: "M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12", fat: "M12 3c3 4 6 6.5 6 10.5a6 6 0 01-12 0C6 9.5 9 7 12 3z", rise: "M4 17l6-6 4 4 6-8M15 7h5v5" };
+  /* what a phase asks of the scales each week, in the person's own weight when it's known. The percentages are the ones in T.PHASES. */
+  const weekly = (word, a, b) => { const bw = bodyweight(), pc = (b ? a + " to " + b : a) + "% of your bodyweight", v = q => (bw * q / 100 * (S.unit === "lb" ? LB : 1)).toFixed(1); return bw ? [`${word} ${v(a)}${b ? " to " + v(b) : ""} ${S.unit} a week`, pc] : [`${word} ${pc}`, "Each week"]; };
+  const GOALS = {
+    cut: ["Lose fat, keep your muscle", "You eat a little less than you burn, so your body uses fat for energy.", () => [["weight", ...weekly("Lose", 0.5, 1)], ["hold", "Hold on to your strength", "It shows you're keeping your muscle"], ["fat", "Bring your body fat down", "Most of the weight you lose should be fat"]]],
+    maintain: ["Stay the same weight, get stronger", "You eat about as much as you burn, so your weight holds steady while you train.", () => [["weight", ...weekly("Stay within", 0.25)], ["rise", "Build your strength slowly", "Small increases when a session goes well"], ["fat", "Keep your body fat level", "Small ups and downs are normal"]]],
+    bulk: ["Gain weight to build muscle", "You eat a little more than you burn, so your body has extra to build with.", () => [["weight", ...weekly("Gain", 0.25, 0.5)], ["rise", "Push your strength up", "The best time to add weight to your lifts"], ["fat", "Limit the fat you gain", "Gaining slowly keeps more of it muscle"]]]
+  };
+  /* STYLE in brief: a heading, when weights go up, and when they go down */
+  const BRIEF = {
+    steady: ["Prove it, then go up", ["Goes up after two good sessions", "6 or more reps on every set at RPE 8 or less"], ["Goes down after a hard set", "Fewer than 6 reps at RPE 9 or more"]],
+    balanced: ["Go up when it goes well", ["Goes up after one good session", "6 or more reps on every set at RPE 8 or less"], ["Goes down when you're close to failing", "Fewer than 6 reps at RPE 9.5 or more"]],
+    bold: ["Go up as soon as you can", ["Goes up after one good session", "6 or more reps on every set at RPE 8.5 or less"], ["Goes down after two tough sessions", "Fewer than 6 reps at RPE 9.5 or more"]]
+  };
+  const aims = l => `<ul class="aims">${l.map(([icon, t, why]) => `<li><i>${icon}</i><span><b>${t}</b><small>${why}</small></span></li>`).join("")}</ul>`;
+  /* three choices on a track. The white pill can be tapped or dragged along. */
+  const choices3 = (name, key, list, on, tip) => `<div class="swp" id="sl" data-key="${key}" style="--at:${list.findIndex(([k]) => k === on)}" role="group" aria-label="${name}">${list.map(([k, n]) => `<button type="button" id="sl-${k}" data-${key}="${k}" ${pressed(on === k)}>${tip === k ? BULB : ""}${n}${tip === k ? '<span class="sr">, suggested</span>' : ""}</button>`).join("")}</div>`;
+  const YEARS = () => { const y = new Date().getFullYear(); return [y - 100, y - 13]; }, HEAVY = [30, 300];
+  /* the way on from About you, or what's still missing. typed: what's in the boxes, to explain an answer that can't be right. */
+  function askGo(typed = {}) {
+    const [a, b] = YEARS(), lim = HEAVY.map(kg => Math.round(kg * (S.unit === "lb" ? LB : 1))), lack = [S.sex || S.draft.nosex ? "" : "male or female", S.born ? "" : "your year of birth", bodyweight() ? "" : "your bodyweight"].filter(Boolean);
+    return !lack.length ? '<button type="button" class="big" id="next">Next: your goal</button>' : `<p class="foot" role="status">${!S.born && String(typed.born || "").length > 3 ? `Your year of birth needs to be between ${a} and ${b}.` : !bodyweight() && typed.bw && S.born ? `Your bodyweight needs to be between ${lim[0]} and ${lim[1]} ${S.unit}.` : `Add ${E.join(lack)} to carry on.`}</p>`;
+  }
+  const full = (title, body, back = "") => page(title, "", body, `${back}<p class="step">Step ${S.draft.ask} of 6</p>`).replace('class="in"', 'class="in full"');
+  function ask() {
+    const q = S.draft;
+    if (q.ask === 1) {
+      const kg = weighed(), sex = S.sex || (q.nosex ? "x" : null);
+      return page("About you", "This sets your strength levels, so your lifts are compared with people like you.", `<p class="step">Step 1 of 6</p>
+        <section class="glass"><h2>Units</h2><div class="seg wide" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
+        <section class="glass"><h2>Male or female</h2><p class="small">Levels are different for each.${sex === "x" ? " Yours will sit halfway between the two." : ""}</p><div class="seg wide" role="group" aria-label="Male or female">${[["m", "Male"], ["f", "Female"], ["x", "Rather not say"]].map(([k, n]) => `<button type="button" id="sex-${k}" data-sex="${k}" ${pressed(sex === k)}>${n}</button>`).join("")}</div></section>
+        <section class="glass"><div class="bw"><label for="born">Year you were born<small>Adjusts levels for your age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="e.g. 1990"></div></section>
+        <section class="glass"><div class="bw">${kg ? `<span>Bodyweight<small>Your latest in Hevy</small></span><b>${mass(kg)}</b>` : `<label for="bw">Bodyweight, ${S.unit}<small>Used until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="e.g. ${S.unit === "lb" ? 165 : 75}">`}</div></section>
+        <p class="foot">Kept in this browser only. You can change any of it in Settings.</p>
+        <div id="ask-go">${askGo()}</div><button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}<button type="button" class="plain" id="leave">Sign out</button>`);
+    }
+    if (q.ask === 2) {
+      const ph = S.phase || "maintain", [head, lead, list] = GOALS[ph];
+      return full("Your goal", `${choices3("Phase", "phase", Object.entries(PH).map(([k, [n]]) => [k, n]), ph)}
+        <div class="say"><div role="status"><h2>${head}</h2><p class="lead">${lead}</p></div>${aims(list().map(([i, ...t]) => [ICO(AIM[i], 2), ...t]))}
+        ${ph === "maintain" ? "" : `<div class="bw"><label for="goal">Goal weight, ${S.unit}<small>Optional</small></label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>`}</div>
+        <button type="button" class="big" id="next">Next: progression style</button><button type="button" class="plain" id="unsure">Not sure? Choose later</button>`, '<button type="button" class="back" id="prev">About you</button>');
+    }
+    const fit = FITS[S.phase], [head, up, down] = BRIEF[S.style];
+    return full("Progression style", `${choices3("Progression style", "style", Object.entries(STYLE).map(([k, x]) => [k, x.name]), S.style, fit && fit[0])}
+      <div class="say"><div role="status"><h2>${head}</h2><p class="lead">${STYLE[S.style].say}</p></div>${aims([[UP, ...up], [DOWN, ...down]])}
+      ${fit ? `<p class="sug">${BULB}<span><b>${STYLE[fit[0]].name} is suggested while you're ${fit[1]}.</b> ${fit[2]}</span></p>` : ""}</div>
+      <button type="button" class="big" id="next">Next: choose workouts</button><button type="button" class="plain" id="prev">Back to your goal</button>`);
+  }
+  /* until someone picks a style by hand, it follows the phase */
+  const fitStyle = () => { if (!S.draft.own) S.style = S.phase ? FITS[S.phase][0] : "balanced"; };
+  /* a tap on one of the questions' buttons. True if it was one. */
+  function answer(d, id) {
+    const q = S.draft;
+    if (d.sex) { S.sex = d.sex === "x" ? null : d.sex; q.nosex = d.sex === "x"; S.levels = null; }
+    else if (d.phase) { S.phase = d.phase; fitStyle(); }
+    else if (d.style) { S.style = d.style; q.own = true; }
+    else if (id === "unsure" || id === "next" && q.ask === 2) {
+      if (id === "unsure") S.phase = null; else S.phase = S.phase || "maintain";
+      if (!S.phase || S.phase === "maintain") S.goal = null; /* the box for it is hidden */
+      fitStyle(); q.ask = 3;
+    }
+    else if (id === "next") q.ask = q.ask === 3 ? 0 : q.ask + 1;
+    else if (id === "prev") q.ask--;
+    else return false;
+    S.phases = []; /* trying each phase in setup isn't a change of phase */
+    save(); return true;
+  }
   /* what each ready-made workout trains, for someone new to the names */
   const ABOUT = { push: "Chest, shoulders, triceps", pull: "Back and biceps", legs: "All of your legs", quads: "Front of your thighs", hams: "Back of your thighs", upper: "Chest, back and arms", lower: "Legs and glutes", full: "A bit of everything", arms: "Biceps and triceps", core: "Abs", cardio: "Running, cycling" };
   function setup() {
-    if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false, day: 0, tops: {} };
-    const q = S.draft, n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
+    if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false, day: 0, tops: {}, ask: 1, nosex: false, own: false };
+    if (S.draft.ask) return ask();
+    const q = S.draft, at = i => q.again ? `Step ${i} of 3` : `Step ${i + 3} of 6`, n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
     if (q.step === 1) {
       const own = [...q.days, ...q.off].filter(d => !Split.READY_MADE.some(p => p.id === d.id)).sort((a, b) => a.id < b.id ? -1 : 1);
       const tiles = [...Split.READY_MADE.map(p => q.days.find(d => d.id === p.id) || q.off.find(d => d.id === p.id) || p), ...own];
-      return page("Which workouts do you do?", `Your split is the set of workouts you rotate through. Tap each one you do.${n && !q.again && D.routines.length ? " We've ticked the ones you already have in Hevy." : ""}`, `<p class="step">Step 1 of 3</p>
+      return page("Which workouts do you do?", `Your split is the set of workouts you rotate through. Tap each one you do.${n && !q.again && D.routines.length ? " We've ticked the ones you already have in Hevy." : ""}`, `<p class="step">${at(1)}</p>
         ${n ? "" : '<button type="button" class="big alt" style="margin-top:0" id="starter">Not sure? Start with Push, Pull and Legs</button>'}
         <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}${ABOUT[d.id] ? `<small>${ABOUT[d.id]}</small>` : ""}</span></button>`; }).join("")}
         <button type="button" class="pk new" id="new"${n >= Split.MAX ? " disabled" : ""}><span class="ti" style="--c:#fff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Make your own</span></button></div>
         <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
-        ${n ? '<button type="button" class="big" id="next">Next: choose routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
+        ${n ? '<button type="button" class="big" id="next">Next: choose routines</button>' : ""}${q.again ? "" : '<button type="button" class="big alt" id="prev">Back to progression style</button>'}${extra}`);
     }
     const L = topDays(), lack = bare(q.days), ready = L.length > 0 && !lack.length;
     if (q.step === 3 && !ready) { q.step = 2; q.day = 0; } /* a routine has gone from Hevy since */
     if (q.step === 3) {
       q.day = Math.min(q.day, L.length - 1);
       const next = L[q.day + 1];
-      return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
+      return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, at(3) + " · ")}${setPicker(L[q.day])}
         <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
     }
-    return page("Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Tap the pencil on the right to change what's in one."}`, `<p class="step">Step 2 of 3</p>${cards()}
+    return page("Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Tap the pencil on the right to change what's in one."}`, `<p class="step">${at(2)}</p>${cards()}
       ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : `<p class="foot" role="status">${lack.length ? needs(lack) + " Make or choose one to carry on." : ""}</p>`}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
@@ -1494,7 +1567,24 @@
     msg = bkSay = mkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+  /* dragging the pill in setup's sliders. It follows the finger, then settles on the nearest choice. */
+  let pull = null, pulled = false;
+  const settlePill = from => { const e = $("#sl"); if (!e) return; const to = e.style.getPropertyValue("--at"); e.classList.add("dr"); e.style.setProperty("--at", from); e.offsetWidth; e.classList.remove("dr"); e.style.setProperty("--at", to); };
+  view.addEventListener("pointerdown", e => { const el = e.target.closest(".swp"); pulled = false; pull = el && e.isPrimary ? { x: e.clientX, at: +el.style.getPropertyValue("--at"), w: (el.clientWidth - 8) / 3 } : null; });
+  addEventListener("pointermove", e => {
+    const el = $("#sl"); if (!pull || !el || !e.isPrimary) return;
+    const by = e.clientX - pull.x; if (!pulled && Math.abs(by) < 6) return;
+    pulled = true; el.classList.add("dr"); pull.now = Math.max(0, Math.min(2, pull.at + by / pull.w)); el.style.setProperty("--at", pull.now);
+  });
+  const letGo = e => {
+    const q = pull, el = $("#sl"); pull = null; if (!q || !pulled || !el) return;
+    setTimeout(() => pulled = false); /* after the click that follows a drag */
+    if (e.type === "pointerup") answer(el.children[Math.round(q.now)].dataset);
+    draw(true); settlePill(q.now);
+  };
+  addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo);
   view.addEventListener("click", e => {
+    if (pulled) return;
     /* a tap anywhere else closes the question without accepting */
     if (!e.target.closest("[data-accept], [data-arm]")) disarm();
     const b = e.target.closest("button"); if (!b) return;
@@ -1510,6 +1600,10 @@
     if (b.id === "unpick") return bring(deal().first, true);
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }
     if (b.id === "ci-skip" || b.id === "ci-back") { ci.i += b.id === "ci-skip" ? 1 : -1; ci.near = true; return step(true); }
+    if (inSetup() && S.draft && S.draft.ask) {
+      const was = $("#sl") && $("#sl").style.getPropertyValue("--at");
+      if (answer(d, b.id)) { if (!d.sex && !d.phase && !d.style) return turn(); draw(true); return was && settlePill(was); }
+    }
     if (d.day) { pickDay(d.day); save(); return draw(true); }
     if (d.side) return slideTo(b.closest(".tabs").nextElementSibling, +d.side, true);
     if (d.tops) { tp = { i: topDays().findIndex(q => q.id === d.tops), walk: false }; return turn(); }
@@ -1590,6 +1684,7 @@
     else if (b.id === "ed-del") { const l = [...editing()], [gone] = l.splice(ed.i, 1); if (S.draft) S.draft.off.push(gone); setEditing(l); ed = null; return turn(); }
     else if (b.id === "next" || b.id === "prev") {
       const q = S.draft, by = b.id === "next" ? 1 : -1;
+      if (q.step === 1 && by < 0) { q.ask = 3; save(); return turn(); }
       if (q.step === 1 && q.days.length > FREE && !isPro()) return openSheet({ pro: true, then: () => { S.draft.step = 2; S.draft.day = 0; save(); turn(); } }); /* not q: a refresh behind the popup loads the choices afresh */
       if (q.step === 3) { settle(topDays()[q.day]); if (q.day + by < 0) q.step = 2; else q.day += by; }
       else { q.step += by; q.day = 0; }
@@ -1628,9 +1723,19 @@
     setEditing(ed.i == null ? [...L, { id: "c" + Date.now().toString(36), ...look, routines: [] }] : L.map((d, i) => i === ed.i ? { ...d, ...look } : d));
     ed = null; turn();
   }
-  view.addEventListener("input", e => { if (e.target.id === "rng") { reach = +e.target.value; e.target.setAttribute("aria-valuetext", REACH[reach][1]); $("#radar").innerHTML = radar(); } if (e.target.id === "ed-name" && ed) ed.name = e.target.value; });
+  view.addEventListener("input", e => { if (e.target.id === "rng") { reach = +e.target.value; e.target.setAttribute("aria-valuetext", REACH[reach][1]); $("#radar").innerHTML = radar(); } if (e.target.id === "ed-name" && ed) ed.name = e.target.value; if (asking()) typed(e.target); });
+  /* Setup's boxes are read as they're typed, and only the button below them is redrawn. Redrawing the page when a box loses focus would swallow the tap on Next that took it. */
+  const asking = () => who && D && inSetup() && S.draft && S.draft.ask;
+  function typed(el) {
+    if (el.id === "born") { const y = Math.round(+el.value), [a, b] = YEARS(); S.born = y >= a && y <= b ? y : null; S.levels = null; }
+    else if (el.id === "bw" || el.id === "goal") { const v = +el.value / (S.unit === "lb" ? LB : 1); S[el.id] = v >= HEAVY[0] && v <= HEAVY[1] ? v : null; }
+    else return;
+    S.phases = []; save();
+    const go = $("#ask-go"), html = go && askGo({ born: $("#born").value, bw: $("#bw") && $("#bw").value }); if (go && go.innerHTML !== html) go.innerHTML = html;
+  }
   view.addEventListener("change", e => {
     const d = e.target.dataset;
+    if (asking()) { if (e.target.id === "goal") e.target.value = inUnit(S.goal); return; }
     if (d.link) { setEditing(Split.link(editing(), editing()[+d.to].id, d.link)); draw(true); }
     else if (e.target.id === "bw" || e.target.id === "goal") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S[e.target.id] = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
     else if (e.target.id === "born") { const y = Math.round(+e.target.value), a = new Date().getFullYear() - y; S.born = a >= 13 && a <= 100 ? y : null; S.levels = null; save(); draw(true); }
