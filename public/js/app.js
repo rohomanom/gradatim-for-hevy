@@ -778,7 +778,7 @@
   let asFree = false;
   const hasPro = () => !asFree && (typeof D.pro === "boolean" ? D.pro : !!D.bodyOff || S.pro || T.usesPro(D.body) || real().length > FREE);
   const measures = () => hasPro() ? D.body : T.free(D.body);
-  const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.500V7.500a4 4 0 018 0v3M12 14.500v2"/></svg>';
+  const LOCK = '<svg class="plk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.500V7.500a4 4 0 018 0v3M12 14.500v2"/></svg>';
   /* what each locked tile would show: name, what it's for, what to log, and the shape and colour of the example behind the frost */
   const PROS = {
     fat: ["Body fat", "your body fat % over time, and how much fat that is", "body fat %", "M0 14C40 20 60 40 100 38S170 66 210 62 270 84 320 82", "#d7a8ff"],
