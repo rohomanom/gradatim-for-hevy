@@ -1329,7 +1329,7 @@
     draw(true); const el = $("#bk-say"); if (el) el.scrollIntoView({ block: "center" });
   });
   /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
-  const VERSION = "1.1", isBeta = () => "version" in document.documentElement.dataset;
+  const VERSION = "1.2", isBeta = () => "version" in document.documentElement.dataset;
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
   /* ---------- progression style ---------- */
   /* The rules are STYLES in engine.js. up and down explain them, and the second of each is for people who don't log RPE. */
