@@ -159,3 +159,16 @@ test("only whether someone has Hevy Pro is passed on from their profile", async 
   assert.deepEqual(await ask({ data: { id: "u", name: "Jo", is_pro: true } }), { pro: true }); assert.deepEqual(await ask({ data: { is_pro: false } }), { pro: false }); assert.deepEqual(await ask({ data: { id: "u" } }), { pro: null }); assert.equal(hit[0], "https://api.hevyapp.com/v1/user/info");
   global.fetch = async () => new Response("", { status: 403 }); assert.equal((await run("/api/pro", { headers: ck })).status, 403); assert.equal((await run("/api/pro")).status, 401);
 });
+
+test("a whole routine is saved only if Hevy still has what was read, and a repeat of the same save is harmless", async () => {
+  const { run, seal } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "tok", r: "r", x: Date.now() + 36e5, u: "u", n: "jo" }) }; let now = PLAN(), puts = [];
+  global.fetch = async (u, o = {}) => { if (o.method === "PUT") { puts.push(JSON.parse(o.body).routine); now = { ...now, ...puts.at(-1) }; return Response.json({}); } return Response.json({ routine: now }); };
+  const post = b => run("/api/routine?id=r1", { method: "POST", headers: ck, body: JSON.stringify(b) });
+  const had = (await (await run("/api/routine?id=r1", { headers: ck })).json()).routine; assert.equal(had.exercises[0].notes, "Elbows in");
+  const body = { had, title: "Push A", edit: [{ from: 1, id: "plank", rest: 60, sets: [{ type: "normal", duration_seconds: 45 }] }, { from: 0, id: "bench", rest: 120, sets: had.exercises[0].sets }, { from: null, id: "dip", rest: null, sets: [{ type: "normal", reps: 10 }] }] };
+  assert.equal((await post(body)).status, 200); assert.equal(puts.length, 1); assert.deepEqual([puts[0].title, puts[0].notes, puts[0].exercises.map(e => e.exercise_template_id), puts[0].exercises[1].notes], ["Push A", "Go steady", ["plank", "bench", "dip"], "Elbows in"]);
+  assert.equal((await post(body)).status, 200); assert.equal(puts.length, 1);
+  now = PLAN(); now.exercises[0].sets[2].weight_kg = 90; assert.equal((await post(body)).status, 409); assert.equal(puts.length, 1);
+  for (const bad of [{ edit: [] }, { title: " " }, { had: null }, { edit: [{ ...body.edit[0], from: 7 }] }, { edit: [body.edit[0], body.edit[0]] }, { edit: [{ ...body.edit[0], id: "../x" }] }, { edit: [{ ...body.edit[0], sets: [{ type: "normal", reps: -1 }] }] }]) assert.equal((await post({ ...body, ...bad })).status, 400);
+  assert.equal((await run("/api/routine?id=r1")).status, 401); assert.equal((await run("/api/routine?id=..%2Fx", { headers: ck })).status, 400);
+});

@@ -226,6 +226,18 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .way{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-top:8px;padding:9px 14px;border-radius:16px;border:1px solid var(--edge);background:rgba(255,255,255,.09);line-height:1.35;text-align:left}.way[aria-pressed=true]{border-color:#ffb86b}.dot{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--mute)}.dot.on{border:7px solid #ffb86b}
 .tick{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 15px;font-weight:500;font-size:15px}.tick input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:#ffb86b}
 .chg{margin-top:10px}.chg li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;line-height:1.3}.chg b{flex:none;font-weight:600}
+/* editing a routine: the pencil at a tile's top right, then the exercises, then one exercise's sets */
+.pair{position:relative}.pen.r{left:auto;right:-10px;z-index:1}.ex>.pen.r{top:4px;right:4px}.hp .exh{padding-right:32px}
+.bk{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-left:-14px;border:0;background:none}.bk svg,.addb svg,.del svg,.grip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.shh h2{flex:1;overflow-wrap:anywhere;outline:0}
+.rl{margin-top:12px}.rl li{display:flex;align-items:center;border-top:1px solid var(--hair)}.rl li.up{border-radius:14px;background:rgba(255,255,255,.16)}
+.go1{flex:1;display:flex;align-items:center;gap:12px;min-height:74px;padding:7px 0;border:0;background:none;text-align:left}.go1>span{flex:1}.go1 b,.go1 small{display:block;overflow-wrap:anywhere}.go1 b{line-height:1.3}.go1 .pic{width:54px;height:54px}
+.grip{display:grid;place-items:center;flex:none;width:44px;height:60px;margin-right:-10px;padding:0;border:0;background:none;color:var(--mute);touch-action:none;cursor:grab}
+.addb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin:12px 0;border:1.5px dashed var(--edge);border-radius:16px;background:none;font-weight:600;font-size:15px}.addb:disabled,.del:disabled{opacity:.35}
+.srs{margin-top:14px}.srw{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 40px;gap:8px;align-items:center;margin-top:8px}.c1 .srw{grid-template-columns:44px minmax(0,1fr) 40px}.srh{margin:0;font-size:14px;color:var(--mute);text-align:center}
+.srw input{min-height:50px;padding:4px;text-align:center;font:600 18px var(--display)}.srw input[aria-invalid]{border:2px solid var(--low)}.rng2{display:flex;align-items:center;gap:4px}.rng2 input{flex:1 1 0;width:0}.rng2 i{flex:none;font:400 13px var(--text);color:var(--mute)}
+.no,.del{display:grid;place-items:center;height:50px;padding:0;border:0;border-radius:14px;background:rgba(255,255,255,.09);font:600 16px var(--display)}.no.w{background:rgba(255,184,107,.2);color:var(--mid)}.del{background:none;color:var(--mute)}
+.stp.rst{grid-template-columns:minmax(0,1fr) 44px 64px 44px;margin-top:12px;border-top:1px solid var(--hair)}.big.rmv{color:var(--low)}
+.mkgo .big:disabled{opacity:.45;cursor:default}.edc li{display:block}.edc b,.edc small{display:block}.mkgo .big+.big{margin-top:10px}
 /* workouts, laid out like Ben's health hub */
 .wk{padding:0 2px}.wkh{display:flex;align-items:center}.wkh .small{margin:0 0 0 auto}.wkn{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:22px;line-height:1}.wkn:first-child{margin-left:-14px}.wkn:disabled,.arr:disabled{opacity:.3;cursor:default}
 .wkd{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:4px 0}.wkd::-webkit-scrollbar{display:none}

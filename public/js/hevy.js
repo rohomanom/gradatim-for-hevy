@@ -82,11 +82,14 @@ const Hevy = (() => {
     await store(d);
     return d;
   }
-  /* Change one routine in Hevy. Gives back the routine as Hevy now has it, and each changed exercise as it was. */
-  async function edit(id, changes, again = true) {
-    const r = await fetch("/api/routine?id=" + encodeURIComponent(id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }), ...limit(45) }).catch(() => { throw new Fail("offline"); });
+  /* Change one routine in Hevy. Gives back the routine as Hevy now has it, and from edit each changed exercise as it was. */
+  const edit = (id, changes) => change(id, { changes }), rewrite = (id, b) => change(id, b);
+  /* one routine fresh from Hevy, with its rest timers and notes, or null if it has gone */
+  const one = id => get("routine?id=" + encodeURIComponent(id)).then(o => o && o.routine || null);
+  async function change(id, body, again = true) {
+    const r = await fetch("/api/routine?id=" + encodeURIComponent(id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...limit(45) }).catch(() => { throw new Fail("offline"); });
     if (r.ok) return r.json();
-    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return edit(id, changes, false); }
+    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return change(id, body, false); }
     /* signed in, and still refused: the permission to edit routines is missing */
     throw new Fail({ 401: "scope", 403: "scope", 404: "changed", 409: "changed", 429: "busy" }[r.status] || "hevy");
   }
@@ -119,6 +122,6 @@ const Hevy = (() => {
   const logout = async () => { await wipe(); const r = await fetch("/api/logout", { method: "POST" }); if (!r.ok) throw new Fail("hevy"); };
   /* turn a sign-in carried in the address into this app's own */
   const claim = async k => { const r = await fetch("/api/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k }) }).catch(() => { throw new Fail("offline"); }); if (!r.ok) throw new Fail(r.status === 410 ? "expired" : "hevy"); };
-  return { session, claim, sync, edit, create, keep, load, wipe, logout, withRepeats };
+  return { session, claim, sync, one, edit, rewrite, create, keep, load, wipe, logout, withRepeats };
 })();
 if (typeof module !== "undefined") module.exports = Hevy;

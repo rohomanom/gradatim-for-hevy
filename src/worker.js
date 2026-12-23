@@ -135,6 +135,7 @@ export function edit(routine, changes) {
 }
 async function change(url, request, env, ck) {
   const b = await request.json().catch(() => null), list = b && b.changes;
+  if (b && b.edit) return rewrite(url, b, env, ck);
   if (b && b.had) return replace(url, b, env, ck);
   const s = ck[COOKIE] && await open(env, ck[COOKIE]);
   if (!s) return json({ error: "signed-out" }, 401);
@@ -195,6 +196,49 @@ async function replace(url, b, env, ck) {
   return json({ routine: saved || { id, title, exercises } });
 }
 
+/* The whole routine, edited in the app. had: the routine as the app read it, which must still be what Hevy has.
+   edit: the exercises it should have now. from says which one of had it was, so its superset and notes carry over; null means it's new. */
+const goodEdit = b => typeof b.title === "string" && b.title.trim() && b.title.length <= 200 && b.had && typeof b.had === "object" && Array.isArray(b.had.exercises) && b.had.exercises.every(e => e && typeof e === "object" && (e.sets == null || (Array.isArray(e.sets) && e.sets.every(s => s && typeof s === "object"))))
+  && Array.isArray(b.edit) && b.edit.length > 0 && b.edit.length <= 60 && b.edit.every(e => e && ID.test(e.id) && (e.from === null || (Number.isInteger(e.from) && e.from >= 0 && e.from < b.had.exercises.length)) && within(e.rest, 86400) && Array.isArray(e.sets) && e.sets.length <= 60 && e.sets.every(editedSet))
+  && new Set(b.edit.filter(e => e.from !== null).map(e => e.from)).size === b.edit.filter(e => e.from !== null).length;
+const editedSet = s => s && TYPES.includes(s.type || "normal") && within(value(s.weight_kg), 5000) && [s.reps, s.duration_seconds, s.distance_meters, s.custom_metric].every(v => within(value(v), 1e6)) && (s.rep_range == null || (typeof s.rep_range === "object" && within(value(s.rep_range.start), 10000) && within(value(s.rep_range.end), 10000)));
+export function rebuilt(b) {
+  const was = b.had.exercises.map(tidy), pairs = l => l.reduce((n, e) => e.superset_id == null ? n : { ...n, [e.superset_id]: (n[e.superset_id] || 0) + 1 }, {});
+  const exercises = b.edit.map(e => ({ exercise_template_id: e.id, superset_id: e.from === null ? null : was[e.from].superset_id, rest_seconds: value(e.rest), notes: e.from === null ? null : was[e.from].notes, sets: e.sets.map(tidySet) }));
+  /* one exercise left on its own isn't a superset any more */
+  const then = pairs(was), now = pairs(exercises);
+  exercises.forEach(e => { if (e.superset_id != null && now[e.superset_id] === 1 && then[e.superset_id] > 1) e.superset_id = null; });
+  return exercises;
+}
+async function rewrite(url, b, env, ck) {
+  const s = ck[COOKIE] && await open(env, ck[COOKIE]);
+  if (!s) return json({ error: "signed-out" }, 401);
+  const id = url.searchParams.get("id") || "";
+  if (!ID.test(id) || !goodEdit(b)) return json({ error: "routine" }, 400);
+  const at = api(env) + "/v1/routines/" + id, headers = { authorization: "Bearer " + s.a };
+  const get = async () => { const r = await fetch(at, { headers }); if (!r.ok) return [r]; const o = await r.json(), q = o.routine || o; return [r, Array.isArray(q) ? q[0] : q]; };
+  const [r, now] = await get();
+  if (!r.ok) return refused(r);
+  const title = b.title.trim(), exercises = rebuilt(b), same = (t, l) => !!now && JSON.stringify([now.title, (now.exercises || []).map(tidy)]) === JSON.stringify([t, l]);
+  /* an earlier try got through without its answer getting back */
+  if (same(title, exercises)) return json({ routine: now });
+  if (!same(b.had.title, b.had.exercises.map(tidy))) return json({ error: "changed" }, 409);
+  const put = await fetch(at, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ routine: { title, ...(now.notes ? { notes: now.notes } : {}), exercises } }) });
+  if (!put.ok) return refused(put);
+  const [, saved] = await get().catch(() => []);
+  return json({ routine: saved || { ...now, title, exercises } });
+}
+/* one routine, with everything Hevy has on it, for editing */
+async function routine(url, env, ck) {
+  const s = ck[COOKIE] && await open(env, ck[COOKIE]), id = url.searchParams.get("id") || "";
+  if (!s) return json({ error: "signed-out" }, 401);
+  if (!ID.test(id)) return json({ error: "routine" }, 400);
+  const r = await fetch(api(env) + "/v1/routines/" + id, { headers: { authorization: "Bearer " + s.a } });
+  if (!r.ok) return refused(r);
+  const o = await r.json(), q = o.routine || o;
+  return json({ routine: Array.isArray(q) ? q[0] : q });
+}
+
 /* iPhones only play a video if the server can send it in pieces, which the file store may not do by itself */
 async function video(request, env) {
   const r = await env.ASSETS.fetch(new Request(request.url, { method: request.method })), m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || "");
@@ -242,6 +286,7 @@ export default {
       if (p === "/oauth/login") return await login(url, env);
       if (p === "/oauth/callback") return await callback(url, env, ck);
       if (p === "/api/pro") return await pro(env, ck);
+      if (p === "/api/routine") return await routine(url, env, ck);
       if (READS[p]) return await read(url, env, ck);
       return json({ error: "not found" }, 404);
     } catch (e) {

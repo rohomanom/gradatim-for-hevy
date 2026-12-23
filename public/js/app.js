@@ -441,6 +441,7 @@
     return `<h3 class="label" role="status">${words ? a.length ? plural(a.length, "match").replace("matchs", "matches") : "No matches. Try fewer words." : a.length ? "Good alternatives" : "Nothing else in your Hevy list trains the same muscle. Try a search."}</h3><ul class="opts">${show.map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before(m.was, x)}</small></span></button></li>`).join("")}</ul>`;
   }
   function sheetHtml() {
+    if (sheet.rt) return editSheet();
     if (sheet.room) return roomSheet();
     if (sheet.pro) return proSheet();
     if (sheet.ask) return askSheet();
@@ -472,8 +473,8 @@
     const el = id && box.querySelector("#" + CSS.escape(id)); if (el) el.focus();
   }
   function openSheet(o) { wrong = ""; sheet = o; armed = closing = null; drawSheet(); }
-  function shutSheet() { if (sending) return; if (sheet && sheet.ask) askOff = true; sheet = null; if (box.open) box.close(); }
-  box.addEventListener("cancel", e => { if (sending) e.preventDefault(); });
+  function shutSheet() { if (sending || leaving()) return; if (sheet && sheet.ask) askOff = true; sheet = null; if (box.open) box.close(); }
+  box.addEventListener("cancel", e => { if (sending || leaving()) e.preventDefault(); });
   /* this arrives a moment after closing, by when another may have opened */
   box.addEventListener("close", () => { if (box.open) return; if (sheet && sheet.ask) askOff = true; sheet = null; });
   /* One change at a time, and never while Hevy is being read, or the older copy would land on top. jobs: [{r: routine, changes}].
@@ -485,7 +486,7 @@
     running = true;
     try {
       for (const j of jobs) {
-        const o = await Hevy.edit(j.r.id, j.changes);
+        const o = await (j.whole ? Hevy.rewrite(j.r.id, j.whole) : Hevy.edit(j.r.id, j.changes));
         D = await Hevy.keep(D, o.routine);
         done.push({ ...j, before: o.before });
       }
@@ -535,6 +536,7 @@
     const b = e.target.closest("button"); if (!b || sending) return;
     const d = b.dataset;
     if ("x" in d) return shutSheet();
+    if (sheet.rt) return editTap(b);
     if (d.choose) { wrong = ""; sheet.x = d.choose; drawSheet(); return $("#sh-again", box).focus(); }
     if (b.id === "sh-again") { wrong = ""; sheet.x = null; drawSheet(); return $("#find", box).focus(); }
     if (d.mode) { wrong = ""; sheet.mode = d.mode; return drawSheet(); }
@@ -558,6 +560,7 @@
     const { m, x } = sheet; put("swaps", swapsNow(), m.slot, x); unpend(m.slot); calm(); save(); shutSheet(); draw(true);
   });
   box.addEventListener("input", e => {
+    if (sheet && sheet.rt) return editType(e.target);
     if (e.target.dataset.goes) { const id = e.target.dataset.goes, l = going().map(r => r.id); S.go = e.target.checked ? [...l, id] : l.filter(q => q !== id); save(); drawSheet(); draw(true); }
     else if (e.target.id.startsWith("mv-")) sheet.v[+e.target.id.slice(3)] = e.target.value;
     else if (e.target.id === "mr-name") sheet.title = e.target.value;
@@ -1017,12 +1020,147 @@
       const order = on ? [...all].sort((a, b) => (Split.guess(b.r, tpl) === d.id) - (Split.guess(a.r, tpl) === d.id) || b.n - a.n) : [];
       const half = mine.length ? `<span class="lk">${mine.map(r => `<span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span>`).join("")}</span>` : `<span class="lk"><span><b>No routine yet</b></span></span>`;
       return `<section class="glass wo" id="w-${i}" style="--c:${d.color}"><div class="pair${mine.length ? " on" : ""}">
-        <div class="day">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="pen" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">${PEN}</button></div>
+        ${pencil(mine, d.name)}<div class="day">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="pen" id="e-${i}" data-edit="${i}" aria-label="Change the name and icon of ${esc(d.name)}">${PEN}</button></div>
         <span class="chain">${CHAIN}</span>
         ${D.routines.length ? `<button type="button" class="rtn" id="p-${i}" data-pick="${i}" aria-expanded="${on}"><span class="sr">Hevy routine for ${esc(d.name)}: </span>${half}<span class="rtm">${on ? "Done" : mine.length ? "Change" : "Choose one"}</span></button>` : `<div class="rtn">${half}</div>`}</div>
-      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}${offerRow(d, i)}${!S.draft && mine.length ? topRow(d, i) : ""}</section>`;
+      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}${mine.some(q => q.id === savedFor) ? SAVED : ""}${offerRow(d, i)}${!S.draft && mine.length ? topRow(d, i) : ""}</section>`;
     }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
   }
+
+  /* ---------- editing a whole routine ---------- */
+  /* sheet.rt: {list: routine ids to choose from, id, was: the routine as Hevy sent it, q: the copy being edited (routine.js),
+     at: which, load, list, one (an exercise), find (add or swap), check (before saving) or leave (unsaved changes), one: that exercise's u, find: "add" or "swap", words: the search} */
+  let savedFor = null;
+  const SAVED = '<p class="ofr ok" role="status">Saved to Hevy.</p>', PREV = ICO("M15 5l-7 7 7 7", 2), ONEMORE = ICO("M12 5v14M5 12h14", 2);
+  const pencil = (mine, name) => { const l = mine.filter(r => !r.repeat); return l.length ? `<button type="button" class="pen r" id="rt-${esc(l[0].id)}" data-routine="${esc(l.map(r => r.id).join(" "))}" aria-haspopup="dialog" aria-label="Edit the ${esc(l.length === 1 ? l[0].title : name)} ${l.length === 1 ? "routine" : "routines"}">${PEN}</button>` : ""; };
+  const kindOf = id => (tpl[id] || {}).type, inLb = () => S.unit === "lb", edits = () => Routine.changes(sheet.rt.was, sheet.rt.q, tpl, inLb()), exNow = () => sheet.rt.q.ex.find(e => e.u === sheet.rt.one);
+  /* true, and asks, if closing now would lose changes */
+  function leaving() {
+    const t = sheet && sheet.rt;
+    if (!t || t.drop || !t.q || !edits().length) return false;
+    if (t.at !== "leave") { t.back = t.at === "find" ? "list" : t.at; editGo("leave"); } return true;
+  }
+  function editGo(at) { sheet.rt.at = at; wrong = ""; drawSheet(); box.scrollTop = 0; const h = $("#sht", box); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+  /* at: the exercise whose pencil was tapped, by position */
+  async function editRoutine(list, at) {
+    savedFor = null;
+    if (list.length > 1) return openSheet({ rt: { list, at: "which" } });
+    const id = list[0], r = D.routines.find(q => q.id === id), t = { id, at: "load" }; if (!r) return;
+    openSheet({ rt: t }); /* read afresh, because the saved copy leaves out rest timers and more */
+    let o = null, bad = "";
+    try { o = await Hevy.one(id); if (!o) bad = "gone"; } catch (e) { bad = e.code || "hevy"; }
+    if (!sheet || sheet.rt !== t) return;
+    if (bad === "signed-out") { sheet = null; box.close(); return void refresh(true); }
+    if (bad) { t.bad = bad; return drawSheet(); }
+    t.was = o; t.q = Routine.open(o, tpl);
+    const tops = topsIn(r);
+    t.q.ex.forEach((e, i) => { const j = tops[E.topKey(o.exercises, i)], w = e.sets.filter(s => s.v.type !== "warmup"); if (j != null && w[j]) e.top = w[j].u; });
+    const e = at == null ? null : t.q.ex[at];
+    if (e && r.exercises[at] && e.id === r.exercises[at].exercise_template_id) t.one = e.u;
+    editGo(t.one ? "one" : "list");
+  }
+  const editFoot = () => { const n = edits().length, ok = Routine.ready(sheet.rt.q); return `<button type="button" class="big" id="rt-check"${n && ok ? "" : " disabled"}>${!ok ? sheet.rt.q.title.trim() ? sheet.rt.q.ex.length ? "Check the sets in red" : "Add an exercise to save" : "Give it a name to save" : n ? "Save to Hevy" : "No changes yet"}</button>`; };
+  const editHead = (t, back) => `<div class="shh">${back ? `<button type="button" class="bk" id="rt-back" data-at="${back}" aria-label="Back">${PREV}</button>` : ""}<h2 id="sht">${t}</h2>${CLOSE}</div>`;
+  function editSheet() {
+    const t = sheet.rt, q = t.q;
+    if (t.at === "which") return `${editHead("Which routine?")}<ul class="opts">${t.list.map(id => D.routines.find(r => r.id === id)).filter(Boolean).map(r => `<li><button type="button" data-which="${esc(r.id)}"><span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span></button></li>`).join("")}</ul>`;
+    if (t.at === "load") return `${editHead("Edit routine")}${t.bad ? `<p class="alert" role="alert">${t.bad === "gone" ? "This routine isn't in Hevy any more." : (TROUBLE[t.bad] || TROUBLE.hevy) + " Close this and try again."}</p>` : '<p class="small" role="status">Reading it from Hevy</p>'}`;
+    if (t.at === "leave") return `<div class="shh"><h2 id="sht">Leave without saving?</h2></div><p class="small">Your changes to ${esc(t.was.title)} haven't gone to Hevy yet.</p><button type="button" class="big" id="rt-stay">Keep editing</button><button type="button" class="big alt" id="rt-drop">Discard changes</button>`;
+    if (t.at === "check") return `${editHead("Save these changes?")}<p class="small">They go into your ${esc(t.was.title)} routine in Hevy.</p><ul class="chg edc">${edits().map(([a, l]) => `<li><b>${esc(a)}</b>${l.map(x => `<small>${esc(x)}</small>`).join("")}</li>`).join("")}</ul>${fault()}
+      <div class="mkgo"><button type="button" class="big" id="rt-save"${sending ? " disabled" : ""}>${sending ? "Saving to Hevy" : "Save to Hevy"}</button><button type="button" class="big alt" id="rt-keep" data-at="list"${sending ? " disabled" : ""}>Keep editing</button></div>`;
+    if (t.at === "find") return `${editHead(t.find === "swap" ? "Swap exercise" : "Add exercise", t.find === "swap" ? "one" : "list")}${t.find === "swap" ? `<p class="small">In place of ${esc(exNow().title)}. Your sets and reps stay.</p>` : ""}<input id="find" type="search" aria-label="Search exercises" placeholder="Search exercises" autocomplete="off" value="${esc(t.words)}"><div id="opts">${editOptions()}</div>`;
+    if (t.at === "one") {
+      const e = exNow(), type = kindOf(e.id), C = Routine.cols(type); let k = 0;
+      return `${editHead(esc(e.title), "list")}
+        <div class="srs c${C.length}"><div class="srw srh" aria-hidden="true"><span>Set</span>${C.map(c => `<span>${Routine.head(c, type, inLb())}</span>`).join("")}<span></span></div>
+        ${e.sets.map((s, j) => {
+          const w = s.v.type === "warmup", top = !w && s.u === e.top, mark = { dropset: "D", failure: "F" }[s.v.type]; if (!w) k++;
+          const input = b => `<input id="sv-${s.u}-${b}" data-set="${j}" data-box="${b}" inputmode="${["kg", "km", "min"].includes(b) ? "decimal" : "numeric"}" autocomplete="off" maxlength="7" value="${esc(s.text && b in s.text ? s.text[b] : Routine.show(s.v, b, inLb()))}" aria-label="Set ${j + 1}, ${{ lo: "fewest reps", hi: "most reps" }[b] || Routine.head(b, type, inLb())}"${Routine.wrong(s) && (!s.bad || !s.bad.length || s.bad.includes(b)) ? ' aria-invalid="true"' : ""}>`;
+          return `<div class="srw"><button type="button" class="no${w ? " w" : ""}" id="sw-${s.u}" data-warm="${j}" ${pressed(w)} aria-label="Set ${j + 1}${top ? ", top set" : ""}. Warm-up">${w ? "W" : top ? `<span class="top1">${TOP}</span>` : mark || k}</button>${C.map(c => c === "reps" && Routine.boxes(s.v, type).includes("lo") ? `<span class="rng2">${input("lo")}<i>to</i>${input("hi")}</span>` : input(c)).join("")}<button type="button" class="del" id="sd-${s.u}" data-del="${j}"${e.sets.length < 2 ? " disabled" : ""} aria-label="Remove set ${j + 1}">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button></div>`;
+        }).join("")}</div>
+        <button type="button" class="addb" id="rt-set"${e.sets.length >= 30 ? " disabled" : ""}>${ONEMORE}Add set</button><p class="small">Tap a set's number to make it a warm-up.</p>
+        <div class="stp rst"><b>Rest timer</b><button type="button" id="rs-less" data-rest="-15" aria-label="Shorter rest"${e.rest ? "" : " disabled"}>&minus;</button><b class="stv" role="status">${e.rest ? Routine.clock(e.rest) : "Off"}</b><button type="button" id="rs-more" data-rest="15" aria-label="Longer rest"${e.rest >= 300 ? " disabled" : ""}>+</button></div>
+        <div class="row"><button type="button" class="big alt" id="rt-swap">Swap exercise</button><button type="button" class="big alt rmv" id="rt-remove">Remove</button></div>
+        <div class="mkgo"><button type="button" class="big" id="rt-done" data-at="list">Done</button></div>`;
+    }
+    return `${editHead("Edit routine")}<label class="f" style="margin-top:8px">Name in Hevy<input id="rt-name" maxlength="60" autocomplete="off" value="${esc(q.title)}"></label>${t.bad ? `<p class="alert" role="alert">${t.bad}</p>` : ""}
+      <ul class="rl">${q.ex.map(e => `<li><button type="button" class="go1" id="ro-${e.u}" data-one="${e.u}">${pic(e.id)}<span><b>${esc(e.title)}</b><small${e.sets.some(Routine.wrong) ? ' class="amber">Check its sets' : ">" + (e.sets.length ? setText(e.sets.map(s => ({ ...s.v, reps: s.v.reps || (s.v.rep_range || {}).start }))) : "No sets")}</small></span></button><button type="button" class="grip" id="rg-${e.u}" data-grip="${e.u}" aria-label="Move ${esc(e.title)}. Use the up and down arrow keys">${ICO("M5 9h14M5 15h14", 2)}</button></li>`).join("")}</ul>
+      <button type="button" class="addb" id="rt-add"${q.ex.length >= 40 ? " disabled" : ""}>${ONEMORE}Add exercise</button><div class="mkgo" id="rt-foot">${editFoot()}</div>`;
+  }
+  /* what can be added, or put in place of the open exercise */
+  function editOptions() {
+    const t = sheet.rt, e = t.find === "swap" ? exNow() : null, was = e ? { title: e.title, exercise_template_id: e.id, sets: e.sets.map(s => s.v) } : { title: "", exercise_template_id: "", sets: [] }, skip = t.q.ex.map(x => x.id), words = t.words.trim();
+    const done = () => { const l = new Map(); E.newestFirst(D.workouts).forEach(w => w.exercises.forEach(x => { const id = x.exercise_template_id; if (tpl[id] && !skip.includes(id) && !l.has(id)) l.set(id, { id, title: tpl[id].title, last: w.start_time }); })); return [...l.values()]; };
+    const a = words ? E.find(was, words, D.workouts, tpl, skip) : e ? E.swaps(was, D.workouts, tpl, skip) : done();
+    return `<h3 class="label" role="status">${words ? a.length ? a.length === 1 ? "1 match" : a.length + " matches" : "No matches. Try fewer words." : !a.length ? "Search for an exercise by name" : e ? "Good alternatives" : "Exercises you've done"}</h3><ul class="opts">${a.slice(0, words ? 40 : 12).map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before({ ...was, sets: [] }, x)}</small></span></button></li>`).join("")}</ul>`;
+  }
+  function editTap(b) {
+    const t = sheet.rt, d = b.dataset, e = t.q && exNow();
+    if (d.which) return void editRoutine([d.which], null);
+    if (d.at) { t.bad = ""; return editGo(d.at); }
+    if (b.id === "rt-stay") return editGo(t.back || "list");
+    if (b.id === "rt-drop") { t.drop = true; return shutSheet(); }
+    if (d.one) { t.one = +d.one; return editGo("one"); }
+    if (b.id === "rt-add" || b.id === "rt-swap") { t.find = b.id === "rt-add" ? "add" : "swap"; t.words = ""; editGo("find"); return; }
+    if (d.choose) {
+      const x = tpl[d.choose];
+      if (t.find === "swap") { const l = lastOf({ title: e.title, exercise_template_id: e.id, sets: e.sets.map(s => s.v) }, x.id); Routine.swap(e, x.id, x.title, x.type, l && l.weight ? l.weight : null); }
+      else { const n = Routine.newEx(x.id, x.title, Split.setsFor(x.id, t.q.ex.length, D.workouts, tpl)); t.q.ex.push(n); t.one = n.u; }
+      return editGo("one");
+    }
+    if (d.warm) { const s = e.sets[+d.warm]; if (s.v.type === "warmup") s.v.type = s.usual || "normal"; else { s.usual = s.v.type; s.v.type = "warmup"; } }
+    else if (d.del) { e.sets.splice(+d.del, 1); drawSheet(); return $("#rt-set", box).focus({ preventScroll: true }); }
+    else if (b.id === "rt-set") { const l = e.sets, s = l[l.length - 1]; l.push(Routine.newSet(s ? { ...s.v, type: "normal" } : { type: "normal" })); }
+    else if (d.rest) e.rest = Math.max(0, +d.rest > 0 ? Math.min(300, e.rest + 15) : e.rest - 15);
+    else if (b.id === "rt-remove") { t.q.ex = t.q.ex.filter(x => x !== e); return editGo("list"); }
+    else if (b.id === "rt-check") {
+      const name = t.q.title.trim().toLowerCase();
+      t.bad = name !== String(t.was.title).trim().toLowerCase() && D.routines.some(r => !r.repeat && r.id !== t.id && r.title.trim().toLowerCase() === name) ? "You already have a routine with that name in Hevy. Change the name first." : "";
+      return editGo(t.bad ? "list" : "check");
+    }
+    else if (b.id === "rt-save") return void saveEdits();
+    else return;
+    drawSheet();
+  }
+  function editType(el) {
+    const t = sheet.rt;
+    if (el.id === "find") { t.words = el.value; $("#opts", box).innerHTML = editOptions(); }
+    else if (el.id === "rt-name") { t.q.title = el.value; $("#rt-foot", box).innerHTML = editFoot(); }
+    else if (el.dataset.box) {
+      const k = el.dataset.box, s = exNow().sets[+el.dataset.set], ok = Routine.type(s.v, k, el.value, inLb());
+      /* the text stays as typed until the popup closes, so 62. isn't tidied to 62 half way through */
+      s.text = { ...s.text, [k]: el.value }; s.bad = (s.bad || []).filter(q => q !== k); if (!ok) s.bad.push(k);
+      el.closest(".srw").querySelectorAll("input").forEach(i => { const bad = Routine.wrong(s) && (!s.bad.length || s.bad.includes(i.dataset.box)); bad ? i.setAttribute("aria-invalid", "true") : i.removeAttribute("aria-invalid"); });
+    }
+  }
+  async function saveEdits() {
+    const t = sheet.rt, r = D.routines.find(q => q.id === t.id) || { id: t.id };
+    const done = await send([{ r, whole: Routine.pack(t.was, t.q) }]);
+    if (!done) return;
+    if (!done.length) return drawSheet();
+    /* top sets follow their set. Weights waiting on Today, and swaps that could be undone, belonged to the routine as it was. */
+    [S.tops, S.draft && S.draft.tops].forEach(o => { if (o && o[t.id]) o[t.id] = Routine.moveTops(o[t.id], t.was, t.q, E.topKey); });
+    Object.keys(pendNow()).forEach(k => { if (k.startsWith(t.id + "|")) put("pend", pendNow(), k, null); });
+    Object.entries(undoNow()).forEach(([k, u]) => { if (u.list.some(q => q.id === t.id)) put("undo", undoNow(), k, null); });
+    calm(); save(); t.drop = true; savedFor = t.id; shutSheet(); draw(true);
+  }
+  /* hold the two lines and drag to move an exercise, or use the arrow keys */
+  const shift = (u, by) => { const l = sheet.rt.q.ex, a = l.findIndex(e => e.u === u), z = a + by; if (z < 0 || z >= l.length) return false; l.splice(z, 0, ...l.splice(a, 1)); return true; };
+  box.addEventListener("keydown", e => { const g = e.target.closest("[data-grip]"), by = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (g && by) { e.preventDefault(); if (shift(+g.dataset.grip, by)) drawSheet(); } });
+  box.addEventListener("pointerdown", e => {
+    const g = e.target.closest("[data-grip]"); if (!g || e.button) return; e.preventDefault();
+    const u = +g.dataset.grip, li = g.closest("li"), id = e.pointerId, mid = n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; }; li.classList.add("up");
+    let y = e.clientY, on = true;
+    const place = () => {
+      for (let p; (p = li.previousElementSibling) && y < mid(p) && shift(u, -1);) li.after(p);
+      for (let n; (n = li.nextElementSibling) && y > mid(n) && shift(u, 1);) li.before(n);
+    };
+    /* near the top or bottom of the popup, scroll it along */
+    const roll = () => { if (!on || !box.open || !li.isConnected) return; const r = box.getBoundingClientRect(), by = y < r.top + 70 ? -7 : y > Math.min(r.bottom, innerHeight) - 130 ? 7 : 0; if (by) { box.scrollTop += by; place(); } requestAnimationFrame(roll); };
+    const move = q => { if (q.pointerId === id) { y = q.clientY; if (sheet && sheet.rt) place(); } };
+    const end = q => { if (q.pointerId !== id) return; on = false; removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); if (sheet && sheet.rt && sheet.rt.at === "list") drawSheet(); };
+    addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end); requestAnimationFrame(roll);
+  });
 
   /* ---------- top sets ---------- */
   /* One workout at a time, in setup (S.draft.day) or from My split. tp: null, or {i: which workout, walk: carry on to the next one}. */
@@ -1037,14 +1175,14 @@
   }
   function setPicker(d) {
     const L = E.linked(d, D.routines), n = topCount(d, topsIn);
-    return `<section class="glass"><div class="lwr" style="margin:0">${mark(d)}<div class="val">${esc(d.name)}</div><span class="small" style="margin:0" role="status">${n ? plural(n, "top set") : "None picked"}</span></div></section>
+    return `<section class="glass"><div class="lwr" style="margin:0">${mark(d)}<div class="val">${esc(d.name)}</div><span class="small" style="margin:0" role="status">${n ? plural(n, "top set") : "None picked"}</span></div>${L.some(q => q.id === savedFor) ? SAVED : ""}</section>
       ${L.map((r, a) => `<div class="exs" style="--c:${esc(d.color)};margin-top:0">${L.length > 1 ? `<h2 class="label">${esc(r.title)}</h2>` : ""}${r.exercises.map((e, i) => {
         if (E.timed(tpl[e.exercise_template_id])) return "";
         const key = E.topKey(r.exercises, i), at = topsIn(r)[key], img = pic(e.exercise_template_id);
-        return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3></div></div><div class="tsets" role="group" aria-label="Sets of ${esc(e.title)}">${E.lifting(e).map(([s], j) => { const top = at === j, back = at != null && E.lifting(e)[at] && j > at;
+        return `<section class="glass ex${r.repeat ? "" : " hp"}"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3></div></div>${r.repeat ? "" : `<button type="button" class="pen r" id="re-${a}-${i}" data-routine="${esc(r.id)}" data-ex="${i}" aria-haspopup="dialog" aria-label="Edit ${esc(e.title)}">${PEN}</button>`}<div class="tsets" role="group" aria-label="Sets of ${esc(e.title)}">${E.lifting(e).map(([s], j) => { const top = at === j, back = at != null && E.lifting(e)[at] && j > at;
           return `<button type="button" class="tset${top ? " is" : ""}" id="ts-${a}-${i}-${j}" data-top="${a}|${i}|${j}" ${pressed(top)}>${top ? `<span class="top1">${TOP}</span>` : back ? `<span class="back1">${OFF}</span>` : ""}<small class="${top ? "top1" : back ? "back1" : ""}">${top ? "Top set" : back ? "Back-off" : "Set " + (j + 1)}</small>${s.weight_kg > 0 ? `<b>${wt(s.weight_kg)}</b>` : ""}${s.reps ? `<span>× ${s.reps}</span>` : ""}</button>`; }).join("")}</div></section>`; }).join("")}</div>`).join("")}`;
   }
-  const TOPWHY = "Some people start an exercise with one heavy set, called a top set, then do lighter ones. If you do, tap the heavy one. If not, just carry on.";
+  const TOPWHY = "Some people start an exercise with one heavy set, called a top set, then do lighter ones. If you do, tap the heavy one. If not, just carry on. The pencil changes the sets.";
   function topSets() {
     const L = topDays(), d = L[tp.i], next = tp.walk && L[tp.i + 1];
     return page(tp.walk ? "Pick your top sets" : esc(d.name) + " top sets", TOPWHY, `${tp.walk ? walked(tp.i, L.length, "") : ""}${setPicker(d)}
@@ -1076,7 +1214,7 @@
       return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
         <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
     }
-    return page("Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Check they look right."}`, `<p class="step">Step 2 of 3</p>${cards()}
+    return page("Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Tap the pencil on the right to change what's in one."}`, `<p class="step">Step 2 of 3</p>${cards()}
       ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : `<p class="foot" role="status">${lack.length ? needs(lack) + " Make or choose one to carry on." : ""}</p>`}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
@@ -1287,7 +1425,7 @@
   const VIEWS = { home, today, workouts, workout, progress, split, settings, recovery, values, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return Object.hasOwn(VIEWS, h) ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
-  const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
+  const turn = () => { picking = savedFor = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
   function draw(keep) {
     const id = document.activeElement && document.activeElement.id, scr = [...view.querySelectorAll(".chips, [data-keep]")].map(c => c.scrollLeft), y = scrollY;
     /* on the sign-in page only the tile changes, so the figures don't start their animation again */
@@ -1319,7 +1457,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
+    msg = bkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -1364,6 +1502,7 @@
     if (d.mark) return openSheet({ mark: d.mark, v: marksOf(d.mark).map(num) });
     if (b.id === "mk-reset") return openSheet({ wipe: true });
     if (b.id === "save-w") return openSheet({ save: true });
+    if (d.routine) return void editRoutine(d.routine.split(" "), d.ex == null ? null : +d.ex);
     if (d.make) return openMake(editing()[+d.make].id);
     if (d.swap) return openSheet({ m: M[+d.swap], q: "", x: null, mode: "manual", also: [] });
     if (d.putback) return void putBack(d.putback);
