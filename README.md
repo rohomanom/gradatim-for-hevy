@@ -39,11 +39,11 @@ All the maths is in [`public/js/engine.js`](public/js/engine.js) and [`public/js
 - **Go up, stay or go down:** RPE 8 or less with 6 or more reps on every top set means go up; RPE 9.5 or more with fewer than 6 means go down. If the routine has a rep range in Hevy, its top and bottom are used instead of 6. Without RPE, it goes by reps alone. A muscle that isn't recovered holds the weight or brings it down.
 - **Saving to Hevy:** the routine is read fresh, only the chosen exercise changes, and the rest goes back as it was. A new weight goes on the sets at the top weight, so warm-ups and lighter sets stay. Accepting a suggestion sets its reps too, unless the set has a rep range.
 - **Swaps:** the same main muscle, ranked by the same movement, whether you've done it before, and different equipment.
-- **Levels:** estimated one-rep max as a multiple of bodyweight, against approximate standards.
+- **Levels:** estimated one-rep max against others of the same sex and bodyweight, adjusted for age. Squat, bench press and deadlift are fitted to [OpenPowerlifting](https://gitlab.com/openpowerlifting/opl-data) results (public domain, read December 2026): the best full raw meet of 402,298 lifters. Contest lifters are stronger than most gym-goers, so among those aged 20 to 39 Intermediate starts at the weakest 5%, Advanced at the middle and Elite at the top 10%. Novice is 72% of Intermediate. Every other lift is our estimate of its share of one of those three, not a measurement. Without a choice of male or female in Settings, levels sit halfway between. Assisted, band and rep-only exercises have no level. The numbers are in `public/js/standards.js`.
 - **Weekly weight change:** a straight line through the last four weeks of weigh-ins. It needs at least three, across ten days.
 - **Phase guide:** losing 0.5 to 1% of bodyweight a week in a cut ([Helms and others, 2014](https://pubmed.ncbi.nlm.nih.gov/24864135/)), gaining 0.25 to 0.5% in a bulk ([Iraki and others, 2019](https://pubmed.ncbi.nlm.nih.gov/31247944/)).
 - **Fat and lean change:** weight times body fat %, trended with a straight line. Lean is everything else, including water.
-- **Strength score:** estimated one-rep max against bodyweight for your five most-logged main lifts, using approximate standards.
+- **Strength score:** estimated one-rep max for your five most-logged main lifts, placed on the same levels.
 
 These are rules of thumb, not medical or coaching advice.
 

@@ -1,6 +1,7 @@
 /* The training maths. Pure functions, no page access, so it can be tested on its own.
    Everything takes data in the shape the Hevy API returns: workouts, routines and exercise templates. */
 const Engine = (() => {
+  const Std = typeof module !== "undefined" ? require("./standards.js") : Standards;
   const HOUR = 36e5;
   const MUSCLES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Core", "Quads", "Hamstrings", "Glutes", "Calves"];
   /* Hevy's muscle group names, folded into the ten shown on the body map */
@@ -364,19 +365,14 @@ const Engine = (() => {
     while (wk.has(ymd(c))) { n++; c.setDate(c.getDate() - 7); }
     return n;
   }
-  /* rough strength standards as multiples of bodyweight, for the start of Novice, Intermediate, Advanced and Elite */
   const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
-  /* main: the big lifts that count towards the strength score. Anything unlisted uses a general scale. */
-  function level(title, v, bw) {
-    if (!(bw > 0) || /assist/i.test(title)) return null;
-    const d = /dumbbell/i.test(title), R = [
-      [/leg extension|leg curl/i, [.4, .7, 1, 1.4], 1], [/deadlift/i, [1, 1.5, 2, 2.5], 1], [/leg press|hack/i, [1.5, 2.5, 3.5, 4.5], 1],
-      [/squat|lunge/i, d ? [.4, .65, .9, 1.2] : [.9, 1.4, 2, 2.5], 1], [/incline bench/i, d ? [.25, .4, .6, .8] : [.75, 1.25, 1.75, 2.25], 1], [/bench|chest press/i, d ? [.2, .35, .5, .7] : [.75, 1.25, 1.75, 2.25], 1],
-      [/pulldown|pull up|chin/i, [.75, 1.1, 1.5, 2], 1], [/upright row/i, d ? [.12, .2, .3, .45] : [.3, .5, .8, 1.1]], [/row/i, d ? [.2, .35, .5, .7] : [.6, 1, 1.4, 1.9], 1], [/shoulder press|overhead press/i, d ? [.2, .3, .45, .6] : [.5, .8, 1.1, 1.5], 1],
-      [/arnold/i, [.2, .3, .45, .6]], [/raise|rear delt|reverse fly/i, /calf/i.test(title) ? [.5, 1, 1.5, 2.2] : d ? [.08, .15, .22, .3] : [.2, .4, .6, .9]], [/fly|crossover|pec deck/i, d ? [.2, .35, .5, .7] : [.75, 1.25, 1.75, 2.25]],
-      [/curl/i, d ? [.12, .2, .3, .45] : [.3, .5, .8, 1.1]], [/triceps|skull|pushdown|extension|dip/i, d ? [.1, .2, .3, .45] : [.3, .5, .8, 1.1]], [/shrug/i, d ? [.25, .45, .7, 1] : [.5, .9, 1.4, 2]], [/calf/i, [.5, 1, 1.5, 2.2]], [/./, [.5, .9, 1.4, 2]]];
-    const [, t, main] = R.find(q => q[0].test(title)) || R[R.length - 1], r = v / bw, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0, part = i > 3 ? 1 : (r - lo) / (t[i] - lo);
-    return { name: LEVELS[i], i, main: !!main, next: i < 4 ? Math.ceil(t[i] * bw) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25) };
+  /* the big lifts that count towards the strength score */
+  const MAIN = /deadlift|squat|lunge|leg (press|extension|curl)|bench press|chest press|pulldown|pull up|chin up|(?<!upright )\brow\b|(shoulder|overhead|military) press/i;
+  /* me: {sex: "m" or "f", age}, both optional. v is the estimated one-rep max; for weighted pull-ups and dips it's the weight added. */
+  function level(title, v, bw, me) {
+    const L = Std.levels(title, bw, me); if (!L) return null;
+    const t = L.at, own = L.plus ? bw : 0, r = v + own, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0, part = i > 3 ? 1 : (r - lo) / (t[i] - lo);
+    return { name: LEVELS[i], i, main: MAIN.test(title), measured: L.measured, next: i < 4 ? Math.ceil(t[i] - own) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25) };
   }
 
   /* Every exercise over time, oldest first, one point per workout. v is the estimated one-rep max, the most reps when it's

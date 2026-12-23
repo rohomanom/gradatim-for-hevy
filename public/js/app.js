@@ -36,7 +36,7 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, levels: null, hours: null, sore: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, std: null, hours: null, sore: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
@@ -146,6 +146,8 @@
   }
   const weighed = () => { const r = reading("weight_kg", mass); return r ? r.v : null; };
   const bodyweight = () => weighed() || S.bw;
+  /* a lift's level for this person. STD goes up when the standards change, so levels that only moved for that reason aren't shown as promotions. */
+  const STD = 2, level = (title, v) => E.level(title, v, bodyweight(), { sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null });
   /* when a muscle will be ready, in words */
   function when(t, now = Date.now()) {
     if (t == null || t <= now) return "now";
@@ -568,7 +570,7 @@
     D.workouts.forEach(w => { const k = kind(w), t = T0.find(x => x.d.id === k.id), at = t || (new Date(w.start_time) > old ? extra : null); if (at) w.exercises.forEach(e => E.work(e).length && at.ids.add(e.exercise_template_id)); });
     return [...T0, ...(extra.ids.size ? [extra] : [])];
   }
-  const rank = (L, v) => L.bw || L.help ? null : E.level(L.title, v, bodyweight());
+  const rank = (L, v) => L.bw || L.help ? null : level(L.title, v);
   const short = t => t.replace(/ \((Smith Machine|Barbell|Dumbbell|Cable|Machine)\)/, (_, g) => ({ "Smith Machine": " (Smith)", Dumbbell: " (DB)" }[g] || ""));
   function liftsTile() {
     const H = E.history(D.workouts), tabs = liftTabs(), tab = tabs.find(x => x.d.id === liftDay) || tabs[0]; if (!tab) return "";
@@ -582,7 +584,7 @@
     return `<section class="glass"><h2 class="label">Lift progress</h2>${tabs.length > 1 ? `<div class="chips" role="group" aria-label="Workout">${tabs.map(x => `<button type="button" class="chip" id="lt-${esc(x.d.id)}" data-lifts="${esc(x.d.id)}" ${pressed(x === tab)}>${mark(x.d)}${esc(x.d.name)}</button>`).join("")}</div>` : ""}
       <div class="lfs">${show.map(row).join("") || `<p class="small">No ${esc(tab.d.name)} lifts in Hevy yet.</p>`}</div>${rows.length > 6 ? `<button type="button" class="more2" id="mlf">${moreLifts ? "Show less" : "Show " + (rows.length - 6) + " more"}</button>` : ""}
       <div class="legend2">${E.LEVELS.map((n, i) => `<span>${Art.badge(i, 30).replace('role="img"', 'aria-hidden="true"')}${n}</span>`).join("")}</div>
-      <p class="small">${bw ? `Level from your estimated one-rep max against your ${mass(bw)} bodyweight.` : 'Levels appear once your weight is in Hevy, or you <a href="#settings">add it in Settings</a>.'} Arrows compare the last 30 days with the 30 before. Standards are approximate and don't account for age or sex.</p></section>`;
+      <p class="small">${bw ? `Level from your estimated one-rep max against your ${mass(bw)} bodyweight.` : 'Levels appear once your weight is in Hevy, or you <a href="#settings">add it in Settings</a>.'} Arrows compare the last 30 days with the 30 before.</p><p class="small">Squat, bench press and deadlift are compared with contest results from <a href="https://www.openpowerlifting.org" target="_blank" rel="noopener">OpenPowerlifting</a>. Other levels are estimated from those three. ${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}; <a href="#settings">change this in Settings</a>.` : 'For levels that fit you better, <a href="#settings">choose male or female in Settings</a>.'}</p></section>`;
   }
   let month = null, moreMonth = false;
   const months = () => [...new Set(D.workouts.map(w => E.ymd(w.start_time).slice(0, 7)))].sort();
@@ -632,10 +634,10 @@
   function levelUps() {
     if (!who || !D || !D.synced || inSetup() || !bodyweight() || here() !== "workouts" || document.hidden) return;
     if (document.querySelector(".intro, dialog[open]")) return void setTimeout(levelUps, 500);
-    const H = E.history(D.workouts), now = {}, old = S.levels, list = [];
+    const H = E.history(D.workouts), now = {}, old = S.std === STD ? S.levels : null, list = [];
     liftTabs().forEach(t => t.ids.forEach(id => { const L = H[id], l = L && L.points.length && rank(L, E.form(L).cur); if (l) now[id] = l; }));
     if (old) for (const id in now) if (old[id] != null && old[id] !== now[id].i) { const l = now[id], t = H[id].title; list.push({ id, name: short(t), from: old[id], to: l.i, part: l.part, note: nextUp(l.i, l.next, l.i > old[id], /dumbbell/i.test(t) ? " each" : "") }); }
-    S.levels = { ...old, ...Object.fromEntries(Object.entries(now).map(([id, l]) => [id, l.i])) }; save(); League.play(list, seekLift);
+    S.levels = { ...old, ...Object.fromEntries(Object.entries(now).map(([id, l]) => [id, l.i])) }; S.std = STD; save(); League.play(list, seekLift);
   }
 
   /* ---------- progress ---------- */
@@ -656,7 +658,7 @@
   /* the top tile: what each metric says about the chosen phase */
   function phaseTile(fat, lean) {
     if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your weight, body fat, lean mass and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
-    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, (t, v) => E.level(t, v, bodyweight())).change, workouts: D.workouts });
+    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, level).change, workouts: D.workouts });
     const sign = v => v > 0 ? "+" : v < 0 ? "−" : "", fmt = { weight: v => sign(v) + mass(Math.abs(v), 2) + " a week", fat: (v, n) => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points in " + n + " weeks", lean: (v, n) => sign(v) + mass(Math.abs(v)) + " in " + n + " weeks", strength: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points on last month", training: v => num(Math.round(v * 10) / 10) + " sessions a week" };
     const list = a => E.join(a.map(r => r.name.toLowerCase())), cap = t => t[0].toUpperCase() + t.slice(1), head = { "On track": `Your ${name.toLowerCase()} is on track`, "Mostly on track": `Your ${name.toLowerCase()} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name.toLowerCase()}`, "Not enough data yet": "Not enough data yet" };
     if (S.phase === "maintain") Object.assign(head, { "On track": "You're holding steady", "Mostly on track": "You're mostly holding steady" });
@@ -675,7 +677,7 @@
       <p class="small">Worked out from your weight and body fat % over ${plural(m.span, "day")}. Lean includes water, and body fat readings are rough, so trust longer periods more.</p>`);
   }
   function strengthTile() {
-    const s = T.strength(lifts, (t, v) => E.level(t, v, bodyweight())), seen = new Set(), pbs = bests.filter(b => Date.now() - new Date(b.t) < 90 * 864e5 && !seen.has(b.id) && seen.add(b.id)).slice(0, 4);
+    const s = T.strength(lifts, level), seen = new Set(), pbs = bests.filter(b => Date.now() - new Date(b.t) < 90 * 864e5 && !seen.has(b.id) && seen.add(b.id)).slice(0, 4);
     return fold("Strength", `${s.score != null ? `<div class="score"><b>${s.score}</b><p class="small">out of 100, averaged across your ${s.main.length === 1 ? "main lift" : s.main.length + " main lifts"} against your bodyweight.${s.change != null ? " " + moved(s.change, x => num(Math.round(x * 10) / 10) + " points", 1, 0.5) + " on the month before." : ""}</p></div>` : bodyweight() ? '<p class="small">A score appears once you\'ve logged a main lift such as bench, squat, deadlift or row.</p>' : '<p class="small">Log your weight in Hevy, or <a href="#settings">add it in Settings</a>, to get a strength score.</p>'}
       ${s.movers.length ? `<h3 class="label">Biggest movers, 30 days</h3>${s.movers.map(m => `<div class="rm"><span>${esc(m.title)}</span><b>${moved(m.by, x => mass(x), 1, 1)}</b></div>`).join("")}` : ""}
       <h3 class="label">Recent bests, estimated one-rep max</h3>${pbs.map(b => `<div class="rm"><span>${esc(b.title)}<small>${date(b.t)}, ${wt(b.weight)} × ${b.reps}</small></span><b>${mass(b.v)}</b></div>`).join("") || '<p class="small">None in the last 90 days.</p>'}`);
@@ -821,7 +823,10 @@
       <a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
       <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
-        ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>For strength levels, until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
+        </section>
+      <section class="glass"><h2>Strength levels</h2><p class="small">${S.sex ? "Your lifts are compared with " + (S.sex === "m" ? "male" : "female") + " levels at your bodyweight." : "Until you choose, levels sit halfway between male and female."}</p><div class="chips" role="group" aria-label="Male or female levels">${[["m", "Male"], ["f", "Female"]].map(([k, n]) => `<button type="button" class="chip" id="sex-${k}" data-sex="${k}" ${pressed(S.sex === k)}>${n}</button>`).join("")}</div>
+        <div class="bw"><label for="born">Year you were born<small>Optional. Adjusts levels for age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="None"></div>
+        ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>Until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
       <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
@@ -974,6 +979,7 @@
     else if (d.tape) tape = d.tape;
     else if (d.rtm) rtm = d.rtm;
     else if (d.unit) S.unit = d.unit;
+    else if (d.sex) { S.sex = S.sex === d.sex ? null : d.sex; S.levels = null; }
     else if (d.hours) setHours(d.hours, +d.by);
     else if (b.id === "h-reset") S.hours = E.cleanHours({ learn: S.hours.learn });
     else if (b.id === "learn") S.hours.learn = !S.hours.learn;
@@ -1027,6 +1033,7 @@
     const d = e.target.dataset;
     if (d.link) { setEditing(Split.link(editing(), editing()[+d.to].id, d.link)); draw(true); }
     else if (e.target.id === "bw" || e.target.id === "goal") { const v = +e.target.value / (S.unit === "lb" ? LB : 1); S[e.target.id] = v >= 30 && v <= 300 ? v : null; save(); draw(true); }
+    else if (e.target.id === "born") { const y = Math.round(+e.target.value), a = new Date().getFullYear() - y; S.born = a >= 13 && a <= 100 ? y : null; S.levels = null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
   view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "hrs") openHours = e.target.open; }, true);

@@ -1,6 +1,6 @@
 /* node --test */
 const test = require("node:test"), assert = require("node:assert");
-const E = require("../public/js/engine.js"), Sample = require("./sample.js"), Split = require("../public/js/split.js");
+const E = require("../public/js/engine.js"), Std = require("../public/js/standards.js"), Sample = require("./sample.js"), Split = require("../public/js/split.js");
 const now = new Date(2026, 11, 22, 17, 0).getTime(), D = Sample(now), tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
 const days = D.routines.map(r => ({ id: r.id, name: r.title, routines: [r.id] }));
 const go = (feel = {}, pick) => { const rec = E.recovery(D.workouts, tpl, feel, now); return { rec, s: E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days, rec, pick, now }) }; };
@@ -77,8 +77,20 @@ test("history handles bodyweight, assisted and repeated exercises", () => {
   const f = E.form(H.bench, now); assert.equal(f.cur, 93.3); assert.ok(Math.abs(f.by - 26.6) < 0.1);
 });
 test("levels follow bodyweight, and only main lifts count to the score", () => {
-  const b = E.level("Bench Press (Barbell)", 100, 80); assert.equal(b.name, "Intermediate"); assert.equal(b.pct, 50); assert.ok(b.main); assert.equal(E.level("Bench Press (Barbell)", 200, 80).i, 4);
+  const m = { sex: "m" }, b = E.level("Bench Press (Barbell)", 107, 80, m); assert.equal(b.name, "Intermediate"); assert.equal(b.pct, 63); assert.ok(b.measured); assert.ok(b.main); assert.equal(E.level("Bench Press (Barbell)", 200, 80, m).i, 4);
   assert.equal(E.level("Bicep Curl (Dumbbell)", 16, 80).main, false); assert.equal(E.level("Bench Press (Barbell)", 100, null), null); assert.equal(E.level("Pull Up (Assisted)", 20, 80), null);
+});
+test("levels differ by sex and age, and rise more slowly than bodyweight", () => {
+  const at = (t, bw, me) => Std.levels(t, bw, me).at, B = "Bench Press (Barbell)", m = at(B, 70, { sex: "m" }), f = at(B, 70, { sex: "f" }), none = at(B, 70);
+  assert.ok(m[1] > f[1] && none[1] < m[1] && none[1] > f[1]); assert.ok(at(B, 70, { sex: "m", age: 52 })[1] < m[1]); assert.deepEqual(at(B, 70, { sex: "m", age: 30 }), m);
+  const heavy = at(B, 140, { sex: "m" }); assert.ok(heavy[1] > m[1] && heavy[1] < m[1] * 2);
+  for (const sex of ["m", "f"]) for (const t of ["Squat (Barbell)", B, "Deadlift (Barbell)"]) for (let bw = 40; bw <= 160; bw += 5) { const a = at(t, bw, { sex }); assert.ok(a.every((v, i) => !i || v > a[i - 1]), t + bw); }
+});
+test("levels pick the right exercise, and leave out ones with no fair estimate", () => {
+  const at = t => Std.levels(t, 80, { sex: "m" }).at[1], less = (a, b) => assert.ok(at(a) < at(b), a + " < " + b);
+  less("Single Leg Extensions", "Leg Extension (Machine)"); less("Seated Incline Curl (Dumbbell)", "Bicep Curl (Barbell)"); less("Incline Bench Press (Dumbbell)", "Incline Bench Press (Barbell)"); less("Standing Leg Curls", "Lying Leg Curl (Machine)"); less("Upright Row (Barbell)", "Bent Over Row (Barbell)"); less("Rear Delt Reverse Fly (Dumbbell)", "Rear Delt Reverse Fly (Machine)");
+  ["Pull Up (Assisted)", "Chest Press (Band)", "Farmers Walk", "Wall Ball", "Push Up (Weighted)", "My made-up move"].forEach(t => assert.equal(Std.levels(t, 80), null, t));
+  const p = E.level("Pull Up (Weighted)", 20, 80, { sex: "m" }); assert.equal(p.i, 2); assert.ok(p.next > 20 && p.next < 80);
 });
 test("personal bests only look backwards", () => {
   const a = lift([[60, 8]], 20), b = lift([[65, 8]], 10), c = lift([[70, 8]], 1), P = E.pbs(b, [a, b, c], () => true);
