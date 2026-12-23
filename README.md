@@ -54,7 +54,7 @@ These are rules of thumb, not medical or coaching advice.
 
 Plain HTML, CSS and JavaScript, with one Cloudflare Worker.
 
-- Scopes: `read-workout`, `read-routine`, `read-exercise`, `read-body-measurement`, and `modify-routine` for saving weights and replacing exercises. Nothing is written without a tap on Save or Replace, and workouts are never changed.
+- Scopes: `read-workout`, `read-routine`, `read-exercise`, `read-body-measurement`, `read-profile` for whether they have Hevy Pro (without it, that is worked out from what they have logged), and `modify-routine` for saving weights and replacing exercises. Nothing is written without a tap on Save or Replace, and workouts are never changed.
 - Exercise pictures load from Hevy's own image store.
 - Settings can be exported to a file and imported again. It holds choices only, never workouts or the sign-in.
 - No database. Tokens are kept in an AES-GCM encrypted, HttpOnly cookie, and workouts are kept in your browser.

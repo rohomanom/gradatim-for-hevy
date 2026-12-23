@@ -106,6 +106,8 @@ const Trends = (() => {
       ${ref == null ? "" : `<path d="M12 ${ry}H308" stroke="rgba(255,255,255,.5)" stroke-dasharray="4 4"/><text x="14" y="${ry < 24 ? ry + 14 : ry - 6}">${esc(refText)}</text>`}<path d="${line}L${end[0]} 104L14 104Z" fill="url(#${g})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${end[0]}" cy="${end[1]}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2"/>
       <text x="14" y="126">${esc(day(t0))}</text><text x="306" y="126" text-anchor="end">${esc(day(t1))}</text></svg>`;
   }
-  return { DAY, at, series, within, span, slope, weekly, PHASES, verdict, drift, overview, weeksTo, parts, split, strength, chart };
+  /* Hevy's free plan logs only weight and waist, so everything else needs Hevy Pro */
+  const free = body => (body || []).map(({ date, weight_kg, waist }) => ({ date, ...(weight_kg ? { weight_kg } : {}), ...(waist ? { waist } : {}) })), usesPro = body => (body || []).some(b => Object.keys(b).some(k => !["date", "weight_kg", "waist"].includes(k)));
+  return { free, usesPro, DAY, at, series, within, span, slope, weekly, PHASES, verdict, drift, overview, weeksTo, parts, split, strength, chart };
 })();
 if (typeof module !== "undefined") module.exports = Trends;

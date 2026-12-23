@@ -446,6 +446,7 @@
     if (sheet.ask) return askSheet();
     if (sheet.make) return makeSheet();
     if (sheet.how) return howSheet();
+    if (sheet.locked) return lockSheet();
     if (sheet.mark) return markSheet();
     if (sheet.wipe) return `<div class="shh"><h2 id="sht">Reset every lift?</h2>${CLOSE}</div><p class="small">This removes all the values you typed in and goes back to ours.</p><button type="button" class="big" id="mk-wipe">Reset to default</button><button type="button" class="more2" data-x>Keep mine</button>`;
     if (sheet.save) {
@@ -466,7 +467,7 @@
   function drawSheet() {
     /* it can be closed while Hevy is being updated, so say what went wrong on the page instead */
     if (!sheet) { if (wrong && !sending) { tell(WRONG[wrong] || WRONG.hevy); draw(true); } return; }
-    const id = (document.activeElement || {}).id; box.className = sheet.save || sheet.pro || sheet.ask || sheet.how || sheet.mark || sheet.wipe ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
+    const id = (document.activeElement || {}).id; box.className = sheet.save || sheet.pro || sheet.locked || sheet.ask || sheet.how || sheet.mark || sheet.wipe ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
     if (!box.open) box.showModal();
     const el = id && box.querySelector("#" + CSS.escape(id)); if (el) el.focus();
   }
@@ -772,6 +773,27 @@
   const fold = (name, body, side = "") => `<details class="glass fold" data-tile="${name}"${shut.has(name) ? "" : " open"}><summary><h2 class="label">${name}</h2>${side}<i class="chev" aria-hidden="true"></i></summary>${body}</details>`;
   /* good: 1 when up is good, -1 when down is, 0 when neither */
   const moved = (by, text, good = 0, flat = 0.05) => { const d = by > flat ? 1 : by < -flat ? -1 : 0; return `<span class="mv ${!d || !good ? "" : d === good ? "u" : "d"}">${d > 0 ? "↑" : d < 0 ? "↓" : "→"} ${d ? text(Math.abs(by)) : "No change"}</span>`; };
+  /* ---------- what needs Hevy Pro ---------- */
+  /* Hevy says who has Pro if it's allowed to. If not, go by what they've said, or by having more than the free plan holds. asFree: the beta's preview of the app without it. */
+  let asFree = false;
+  const hasPro = () => !asFree && (typeof D.pro === "boolean" ? D.pro : !!D.bodyOff || S.pro || T.usesPro(D.body) || real().length > FREE);
+  const measures = () => hasPro() ? D.body : T.free(D.body);
+  const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.500V7.500a4 4 0 018 0v3M12 14.500v2"/></svg>';
+  /* what each locked tile would show: name, what it's for, what to log, and the shape and colour of the example behind the frost */
+  const PROS = {
+    fat: ["Body fat", "your body fat % over time, and how much fat that is", "body fat %", "M0 14C40 20 60 40 100 38S170 66 210 62 270 84 320 82", "#d7a8ff"],
+    lean: ["Lean mass", "whether you're keeping or building lean mass", "body fat %", "M0 82C50 80 70 60 110 64S180 40 220 44 280 22 320 20", "#7ee0b0"],
+    mix: ["Fat and lean change", "how much of your weight change was fat and how much was lean", "body fat %", "M0 28H250M0 66H130", "#d7a8ff"],
+    tape: ["More tape measurements", "your chest, shoulders, arms, hips and legs over time", "them", "M0 74C40 70 80 72 120 52S200 48 240 30 290 28 320 18", "#ffb86b"]
+  };
+  const proTile = k => { const [name, , , d, c] = PROS[k]; return `<section class="glass prt"><div class="lph"><h2 class="label">${name}</h2><button type="button" class="qm" id="pq-${k}" data-locked="${k}" aria-haspopup="dialog" aria-label="Why ${name.toLowerCase()} is locked">?</button></div>
+    <button type="button" class="frost" id="pf-${k}" data-locked="${k}" aria-haspopup="dialog"><svg class="eg" viewBox="0 0 320 96" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${c}" stroke-width="${k === "mix" ? 16 : 6}" stroke-linecap="round"/></svg><span class="fro">${LOCK}<b>Hevy Pro feature</b></span></button></section>`; };
+  function lockSheet() {
+    const [name, does, log] = PROS[sheet.locked];
+    return `<div class="shh"><h2 id="sht">${name} needs Hevy Pro</h2>${CLOSE}</div><p class="small">This tile shows ${does}. Hevy's free plan only records your weight and waist.</p>
+      <p class="small" style="margin-top:12px">With Hevy Pro, log ${log} under Measures in Hevy and it appears here.</p>${upgrade(true)}
+      ${D.pro === false ? '<p class="small" style="margin-top:14px;text-align:center">Just upgraded? Refresh from the top of the page.</p>' : '<button type="button" class="big alt" id="pro-yes">I already have Pro</button>'}<button type="button" class="more2" data-x>Not now</button>`;
+  }
   /* a chart with its period buttons, and the change over that period */
   function track(k, pts, { say, gap = say, good = 0, color, label, ref, refText }) {
     const d = spanOf(k, pts), p = T.within(pts, d), name = SPANS.find(q => q[0] === d)[1].toLowerCase();
@@ -781,15 +803,15 @@
   const latest = p => p[p.length - 1], pc = v => num(Math.round(v * 10) / 10) + "%";
   /* the top tile: what each metric says about the chosen phase */
   function phaseTile(fat, lean) {
-    if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your weight, body fat, lean mass and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
-    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, level).change, workouts: D.workouts });
+    if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your ${hasPro() ? "weight, body fat, lean mass" : "weight"} and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
+    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(lifts, level).change, workouts: D.workouts }), pro = hasPro(), miss = o.missing.filter(m => pro || !/fat|lean/.test(m));
     const sign = v => v > 0 ? "+" : v < 0 ? "−" : "", fmt = { weight: v => sign(v) + mass(Math.abs(v), 2) + " a week", fat: (v, n) => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points in " + n + " weeks", lean: (v, n) => sign(v) + mass(Math.abs(v)) + " in " + n + " weeks", strength: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points on last month", training: v => num(Math.round(v * 10) / 10) + " sessions a week" };
     const list = a => E.join(a.map(r => r.name.toLowerCase())), cap = t => t[0].toUpperCase() + t.slice(1), head = { "On track": `Your ${name.toLowerCase()} is on track`, "Mostly on track": `Your ${name.toLowerCase()} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name.toLowerCase()}`, "Not enough data yet": "Not enough data yet" };
     if (S.phase === "maintain") Object.assign(head, { "On track": "You're holding steady", "Mostly on track": "You're mostly holding steady" });
     return fold("How you're getting on", `<div class="val">${head[o.sum[1]]}</div>
       ${o.good.length || o.off.length ? `<p class="small">${o.good.length ? "Going well: " + list(o.good) + ". " : ""}${o.off.length ? "Worth watching: " + list(o.off) + "." : ""}</p>` : ""}
-      ${o.rows.map(r => `<div class="rm"><span>${r.name}<small>${fmt[r.key](r.by, r.weeks)}</small></span><b class="says"><i class="rq ${r.tone}"></i>${r.word}</b></div>`).join("")}
-      ${o.missing.length ? `<p class="small">${cap(E.join(o.missing))} ${o.missing.length > 1 ? "need" : "needs"} more recent readings in Hevy before ${o.missing.length > 1 ? "they" : "it"} can be judged.</p>` : ""}
+      ${o.rows.map(r => `<div class="rm"><span>${r.name}<small>${fmt[r.key](r.by, r.weeks)}</small></span><b class="says"><i class="rq ${r.tone}"></i>${r.word}</b></div>`).join("")}${pro ? "" : `<div class="rm"><span>Body fat and lean mass</span><button type="button" class="prb" id="pb-fat" data-locked="fat" aria-haspopup="dialog">${LOCK}Hevy Pro</button></div>`}
+      ${miss.length ? `<p class="small">${cap(E.join(miss))} ${miss.length > 1 ? "need" : "needs"} more recent readings in Hevy before ${miss.length > 1 ? "they" : "it"} can be judged.</p>` : ""}
       ${S.goal && last ? `<p class="small">${toGoal(last)}${weeks ? ", about " + plural(weeks, "week") + " away at this pace" : ""}.</p>` : ""}
       <p class="small">${PH[S.phase][1]} <a href="#settings-phase">Change phase or goal</a></p>`, `<span class="pill ${o.sum[0]}">${name}</span>`);
   }
@@ -837,15 +859,15 @@
       <p class="small"><a href="#recovery-progress">Recovery time</a></p>`);
   }
   function progress() {
-    const W = weights(), F = T.series(D.body, "fat_percent"), G = T.series(D.body, "lean_mass_kg"), P = T.parts(D.body), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G, good = { cut: -1, bulk: 1 }[S.phase] || 0;
-    const tapes = Object.keys(PARTS).filter(k => !/fat|lean/.test(k) && T.series(D.body, k).length), k = tapes.includes(tape) ? tape : tapes[0], M = k ? T.series(D.body, k) : [];
+    const pro = hasPro(), B = measures(), W = weights(), F = T.series(B, "fat_percent"), G = T.series(B, "lean_mass_kg"), P = T.parts(B), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G, good = { cut: -1, bulk: 1 }[S.phase] || 0;
+    const tapes = Object.keys(PARTS).filter(k => !/fat|lean/.test(k) && T.series(B, k).length), k = tapes.includes(tape) ? tape : tapes[0], M = k ? T.series(B, k) : [];
     const off = D.bodyOff ? '<p class="small">Hevy isn\'t sharing your measurements yet. <a href="/oauth/login">Sign in again to allow it</a>.</p>' : null, none = t => off || `<p class="small">${t}</p>`, on = p => `<small>${shortDay(T.at(latest(p).d))}</small>`;
     return page("Progress", "", `${phaseTile(F, lean)}
       ${fold("Weight", W.length ? `<div class="val">${mass(latest(W).v, 2)}${on(W)}</div>${S.goal ? `<p class="small">${toGoal(latest(W).v)}</p>` : ""}${track("w", W, { say: v => mass(v, 2), gap: v => mass(v), good, label: "Weight", ref: S.goal, refText: S.goal ? "Goal " + mass(S.goal) : "" })}` : none("Log your weight under Measures in Hevy and it will be charted here."))}
-      ${fold("Body fat", F.length ? `<div class="val">${pc(latest(F).v)}${on(F)}</div>${P.length ? `<p class="small">About ${mass(latest(P).fat)} of fat, from your weight and body fat %.</p>` : ""}${track("f", F, { say: pc, gap: v => num(Math.round(v * 10) / 10) + " points", good: -1, color: "#d7a8ff", label: "Body fat" })}` : none("Log your body fat % under Measures in Hevy and it will be charted here."))}
-      ${fold("Lean mass", lean.length ? `<div class="val">${mass(latest(lean).v)}${on(lean)}</div><p class="small">${est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."}</p>${track("l", lean, { say: v => mass(v), good: 1, color: "#7ee0b0", label: "Lean mass" })}` : none("Needs lean mass, or a weight and body fat % close together, in Hevy."))}
-      ${W.length && F.length ? madeOf() : ""}
-      ${k ? fold("Tape measurements", `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div><div class="val">${length(latest(M).v)}${on(M)}</div>${track("t", M, { say: length, label: PARTS[k][0], color: "#ffb86b" })}`) : ""}
+      ${!pro ? proTile("fat") : fold("Body fat", F.length ? `<div class="val">${pc(latest(F).v)}${on(F)}</div>${P.length ? `<p class="small">About ${mass(latest(P).fat)} of fat, from your weight and body fat %.</p>` : ""}${track("f", F, { say: pc, gap: v => num(Math.round(v * 10) / 10) + " points", good: -1, color: "#d7a8ff", label: "Body fat" })}` : none("Log your body fat % under Measures in Hevy and it will be charted here."))}
+      ${!pro ? proTile("lean") : fold("Lean mass", lean.length ? `<div class="val">${mass(latest(lean).v)}${on(lean)}</div><p class="small">${est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."}</p>${track("l", lean, { say: v => mass(v), good: 1, color: "#7ee0b0", label: "Lean mass" })}` : none("Needs lean mass, or a weight and body fat % close together, in Hevy."))}
+      ${!pro ? proTile("mix") : W.length && F.length ? madeOf() : ""}
+      ${k ? fold("Tape measurements", `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div><div class="val">${length(latest(M).v)}${on(M)}</div>${track("t", M, { say: length, label: PARTS[k][0], color: "#ffb86b" })}`) : ""}${pro ? "" : proTile("tape")}
       ${recoveryTrends()}${strengthTile()}${consistencyTile()}
       ${fold("Past recaps", Recaps.past())}
       <p class="foot">Tap or slide along a chart to read a value. These are training estimates, not medical advice.</p>`);
@@ -889,11 +911,11 @@
     const l = sets.filter(s => s.type !== "warmup"), a = l.length ? l : sets, kg = a.map(s => s.weight_kg).filter(v => v > 0), n = a.map(s => s.reps).filter(v => v > 0), lo = Math.min(...n), hi = Math.max(...n), t = a[0].duration_seconds;
     return plural(a.length, "set") + (t ? ` of ${t < 60 ? t + " seconds" : plural(t / 60, "minute")}` : n.length ? ` of ${lo === hi ? lo : lo + " to " + hi}` : "") + (kg.length ? ", " + wt(Math.max(...kg)) : "");
   }
-  /* Hevy's free plan holds FREE routines. The app can't see who has Pro, so it goes by having more than that, or being told (S.pro).
+  /* Hevy's free plan holds FREE routines. Hevy says who has Pro if it's allowed to (D.pro). If not, the app goes by having more than that, or being told (S.pro).
      jammed: Hevy itself has said there's no room, which beats both. */
   const FREE = 4, PLANS = "https://hevy.com/plans", real = () => D.routines.filter(r => !r.repeat);
   let jammed = false;
-  const isPro = () => !jammed && (S.pro || real().length > FREE), isFull = () => !isPro() && (jammed || real().length >= FREE);
+  const isPro = () => !jammed && (D.pro === true || S.pro || real().length > FREE), isFull = () => !isPro() && (jammed || real().length >= FREE);
   const upgrade = main => `<a class="big${main ? "" : " alt"}" href="${PLANS}" target="_blank" rel="noopener">Upgrade to Hevy Pro</a>`;
   /* asked before a split grows past the free plan. then: what they were doing, to carry on with if they have Pro */
   const proSheet = () => `<div class="shh"><h2 id="sht">More than ${FREE} needs Hevy Pro</h2>${CLOSE}</div><p class="small">Each workout needs its own routine in Hevy, and the free plan only allows up to ${FREE}.</p>
@@ -1056,7 +1078,7 @@
   const inUnit = kg => kg ? num(S.unit === "lb" ? Math.round(kg * LB * 10) / 10 : kg) : "";
   /* what has been read from Hevy, and what to do about anything missing. Repeated workouts stand in for routines when none are saved. */
   const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.routines.filter(r => !r.repeat).length, D.repeats ? "None saved, so Gradatim+ uses workouts you repeat" : ""],
-    D.bodyOff ? ["Body measurements", "Not shared", '<a href="/oauth/login">Sign in again to allow it</a>'] : ["Body measurements", (D.body || []).length, (D.body || []).length ? "Newest from " + day(D.body[0].date) : "Add them under Measures in Hevy"]];
+    D.bodyOff ? ["Body measurements", "Not shared", '<a href="/oauth/login">Sign in again to allow it</a>'] : ["Body measurements", (D.body || []).length, (D.body || []).length ? "Newest from " + day(D.body[0].date) : "Add them under Measures in Hevy"], ...(typeof D.pro === "boolean" ? [["Hevy Pro", D.pro ? "Yes" : "No"]] : [])];
   /* how long muscles take to be ready: one time for all, and any muscle can have its own */
   let openHours = false;
   const dayText = h => { const d = Math.floor(h / 24), r = h % 24; return plural(d, "day") + (r ? " " + plural(r, "hour") : ""); };
@@ -1169,7 +1191,8 @@
       <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
-      ${isBeta() ? `<section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>` : ""}
+      ${isBeta() ? `<section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
+      <section class="glass"><div class="swr"><h2 id="as-free-t">See it without Hevy Pro</h2><button type="button" class="switch" id="as-free" role="switch" aria-checked="${asFree}" aria-labelledby="as-free-t"></button></div><p class="small">Shows Progress and the monthly and annual recaps as someone on Hevy's free plan sees them, until you close the app.</p></section>` : ""}
       <section class="glass"><h2>Help suggestions</h2><p class="small">The "First time? Start here" bubbles that point to each page's help video.</p><button type="button" class="big alt" id="hints">Reset suggestions</button><p class="note" role="status">${esc(msg)}</p></section>
       <section class="glass"><h2>Back up your settings</h2><p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
@@ -1233,7 +1256,7 @@
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
       ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: `<a class="big" id="signin" href="/oauth/login${PHONE === "ios" && offerAdd() ? "?add=1" : ""}">Sign in with Hevy</a>${PHONE === "ios" && inApp() ? '<p class="note">If Hevy sends you to Safari, sign in there instead, then copy the sign-in link it shows and paste it here.</p><button type="button" class="big alt" id="add-paste">Paste sign-in link</button>' : ""}`, retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
       <p class="ro">It only changes a routine when you tap to save or replace. It never changes your workouts.</p>
-      <details><summary>What Gradatim+ reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul>
+      <details><summary>What Gradatim+ reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li><li><b>Hevy Pro</b><small>Whether you have it, to know which measurements you can log</small></li></ul>
       <p class="note">Your workouts pass through Gradatim+'s server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
       <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></div>`;
   }
@@ -1316,6 +1339,8 @@
       save(); return patch();
     }
     if (b.id === "how") return openSheet({ how: true });
+    if (d.locked) return openSheet({ locked: d.locked, then: () => { asFree = false; draw(true); } });
+    if (b.id === "as-free") { asFree = !asFree; return draw(true); }
     if (d.mark) return openSheet({ mark: d.mark, v: marksOf(d.mark).map(num) });
     if (b.id === "mk-reset") return openSheet({ wipe: true });
     if (b.id === "save-w") return openSheet({ save: true });
@@ -1437,8 +1462,8 @@
   let trained = [], trainedFor = null;
   Recaps.start({
     dates: () => { if (!who || !D) return []; if (trainedFor !== D) { trainedFor = D; trained = D.workouts.map(w => E.ymd(w.start_time)); } return trained; },
-    data: () => ({ workouts: D.workouts, tpl, body: D.body, lifts, bests, kind, splitAt: d => E.splitAt(S.split, d), phases: S.phases, goal: S.goal, lb: S.unit === "lb", name: callMe(),
-      source: D, sig: JSON.stringify([S.split, S.phases, S.goal, S.unit, callMe()]) }),
+    data: () => ({ workouts: D.workouts, tpl, body: measures(), pro: hasPro(), lifts, bests, kind, splitAt: d => E.splitAt(S.split, d), phases: S.phases, goal: S.goal, lb: S.unit === "lb", name: callMe(),
+      source: D, sig: JSON.stringify([S.split, S.phases, S.goal, S.unit, callMe(), hasPro()]) }),
     gone: () => S.recaps, remove: id => { S.recaps = Backup.recaps([...S.recaps, id]); save(); draw(true); const h = $("h1"); if (h) h.focus({ preventScroll: true }); },
     sync: () => refresh(), quiet: () => !running && !sheet && !film.open && !tour.open, draw: () => draw(true), say: t => { trouble = t; draw(true); }
   });

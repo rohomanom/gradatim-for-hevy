@@ -25,7 +25,7 @@ const Hevy = (() => {
     const lost = () => { throw new Fail("offline"); }, r = await fetch("/api/" + path, limit(30)).catch(lost);
     if (r.ok) return r.json().catch(lost);
     if (r.status === 404) return null; /* a page past the end */
-    if (r.status === 401 && again) { if (!(await session(!path.startsWith("measurements"))).connected) throw new Fail("signed-out"); return get(path, false, tries); }
+    if (r.status === 401 && again) { if (!(await session(!/^(measurements|pro)/.test(path))).connected) throw new Fail("signed-out"); return get(path, false, tries); }
     if ((r.status === 429 || r.status >= 500) && tries < WAITS.length) { await new Promise(ok => setTimeout(ok, WAITS[tries])); return get(path, again, tries + 1); }
     throw new Fail(r.status === 429 ? "busy" : r.status === 401 ? "refused" : r.status === 403 ? "scope" : "hevy");
   }
@@ -57,6 +57,9 @@ const Hevy = (() => {
     }
   }
 
+  /* true or false once Hevy says whether they have Pro. Null while it won't, which is when that permission is missing. */
+  const paid = had => get("pro").then(o => o && typeof o.pro === "boolean" ? o.pro : null, e => ["scope", "refused", "signed-out"].includes(e.code) || !had || had.pro === undefined ? null : had.pro);
+
   async function sync(user, old, say = () => {}) {
     const start = Date.now(), had = old && old.user === user ? old : null, d = { user, workouts: [], routines: [], exercise_templates: had ? had.exercise_templates : [], templatesAt: had && had.templatesV === 2 ? had.templatesAt : 0, templatesV: 2, synced: start };
     if (had) {
@@ -74,7 +77,8 @@ const Hevy = (() => {
     const known = new Set(d.exercise_templates.map(t => t.id)), missing = [...d.workouts, ...d.routines].some(w => w.exercises.some(e => !known.has(e.exercise_template_id)));
     if (!known.size || start - d.templatesAt > 24 * HOUR || (missing && start - d.templatesAt > HOUR)) { say("Reading your exercises"); d.exercise_templates = (await all("exercises", "exercise_templates")).map(slimT); d.templatesAt = start; }
     say("Reading your measurements");
-    Object.assign(d, await measure(had, start));
+    const [body, pro] = await Promise.all([measure(had, start), paid(had)]);
+    Object.assign(d, body, { pro });
     await store(d);
     return d;
   }

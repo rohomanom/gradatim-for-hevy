@@ -141,6 +141,10 @@ nav.off::before{opacity:0}
 .fold>summary+*{margin-top:16px}.val small{margin-left:10px;font:400 14px var(--text)}
 h3.label{margin-top:18px;font:500 12px/1.3 var(--text);letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .chips+.val{margin-top:14px}
+/* a tile that needs Hevy Pro: an example chart behind frosted glass, with a padlock */
+.frost{position:relative;display:block;width:100%;height:112px;margin-top:14px;padding:0;overflow:hidden;border:1px solid var(--edge);border-radius:18px;background:rgba(255,255,255,.06);color:var(--ink)}.eg{position:absolute;inset:12px 0;width:100%;height:calc(100% - 24px);filter:blur(6px);opacity:.8}
+.fro{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.06))}.fro b{font:600 15px var(--text);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.lk{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.prb{display:flex;align-items:center;gap:5px;flex:none;min-height:44px;margin:-10px 0;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--text)}.prb .lk{width:18px;height:18px}
 .rq{--c:var(--good);display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--c);vertical-align:1px}.rq.mid{--c:var(--mid)}.rq.low{--c:#ff8a94}.rm .says{font-size:14px;font-weight:500}
 .mv{font-weight:600;color:var(--ink);white-space:nowrap}.mv.u{color:var(--good)}.mv.d{color:var(--mid)}
 .score{display:flex;align-items:center;gap:16px}.score>b{flex:none;font:600 44px/1 var(--display)}.score .small{margin:0}
@@ -238,7 +242,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .ls{text-align:right;font-size:13px}.ls b{display:block;font:600 18px var(--display)}.lbody{padding-bottom:12px}.sl2{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--hair);font-size:13px;color:var(--mute)}.sl2 span:first-child{flex:none}.sl2 span:last-child{text-align:right}
 .ll{border-top:1px solid var(--hair)}.ll summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;min-height:44px}.ll[open]>summary .chev{transform:rotate(-135deg);margin-top:4px}.pub{font-style:normal;color:#7ee0b0}.lbody .label{margin:12px 0 6px}.lbody>.small{margin:10px 0}
 /* the wheel of muscles, with the big level logo beside it: wheel.js moves both */
-.lph{display:flex;align-items:center;justify-content:space-between;margin:-12px -12px -8px 0}#how{width:44px;height:44px;padding:0;border:0;background:none;font:600 20px/1 var(--display)}
+.lph{display:flex;align-items:center;justify-content:space-between;margin:-12px -12px -8px 0}#how,.qm{width:44px;height:44px;padding:0;border:0;background:none;font:600 20px/1 var(--display)}
 .duo{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:12px;align-items:center;margin:4px 0 6px -16px}
 .whl{position:relative;height:var(--h);--h:340px;--p:164px;--f:118px;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 20%,#000 80%,transparent);mask:linear-gradient(transparent,#000 20%,#000 80%,transparent)}
 .rim{position:absolute;width:560px;height:560px;border-radius:50%;right:6px;top:50%;margin-top:-280px;border:1px solid rgba(255,255,255,.16);background:radial-gradient(circle at 100% 50%,rgba(255,255,255,.1),transparent 42%)}

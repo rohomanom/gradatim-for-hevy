@@ -154,3 +154,8 @@ test("a new routine can take an old one's place, but only if the old one is as i
   assert.ok(!hit.includes("PUT")); const r = await post(body), o = await r.json();
   assert.equal(r.status, 200); assert.deepEqual([o.routine.id, o.routine.title, o.routine.exercises.map(e => e.exercise_template_id)], ["r1", "Arms", ["curl"]]);
 });
+test("only whether someone has Hevy Pro is passed on from their profile", async () => {
+  const { run, seal } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "tok", r: "r", x: Date.now() + 36e5, u: "u", n: "jo" }) }, hit = [], ask = async o => { global.fetch = async u => { hit.push(u); return Response.json(o); }; return (await run("/api/pro", { headers: ck })).json(); };
+  assert.deepEqual(await ask({ data: { id: "u", name: "Jo", is_pro: true } }), { pro: true }); assert.deepEqual(await ask({ data: { is_pro: false } }), { pro: false }); assert.deepEqual(await ask({ data: { id: "u" } }), { pro: null }); assert.equal(hit[0], "https://api.hevyapp.com/v1/user/info");
+  global.fetch = async () => new Response("", { status: 403 }); assert.equal((await run("/api/pro", { headers: ck })).status, 403); assert.equal((await run("/api/pro")).status, 401);
+});

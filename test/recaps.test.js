@@ -42,3 +42,7 @@ test("a recap is judged by the phase that was on for most of it", () => {
   const log = [{ d: "0000-00-00", p: "bulk", g: 85 }, { d: "2026-11-20", p: "cut", g: 80 }];
   assert.deepEqual(G.phaseOver(log, "2026-11-01", "2026-11-30"), { p: "bulk", sw: { d: "2026-11-20", p: "cut" }, g: 80 }); assert.deepEqual(G.phaseOver(log, "2026-12-07", "2026-12-13"), { p: "cut", sw: null, g: 80 }); assert.deepEqual(G.phaseOver([], "2026-12-07", "2026-12-13"), { p: null, sw: null, g: null });
 });
+test("without Hevy Pro, a month and a year say so, and a week doesn't", () => {
+  const y = { ...x, pro: false, body: x.body.map(({ date, weight_kg }) => ({ date, weight_kg })) }, f = t => G.gather(get(t), y, now);
+  assert.deepEqual(["week", "month", "year"].map(t => f(t).free), [undefined, true, true]); assert.ok(f("month").wt.fat == null && f("year").wt.fat == null); assert.equal(G.gather(get("year"), { ...x, pro: true }, now).free, undefined);
+});

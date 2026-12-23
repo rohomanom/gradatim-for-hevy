@@ -92,6 +92,15 @@ async function read(url, env, ck) {
   if (r.ok) return new Response(r.body, { headers: { ...SAFE, "content-type": "application/json" } });
   return refused(r);
 }
+/* Whether they pay for Hevy Pro. Nothing else in the profile is passed on. Needs the read-profile permission. */
+async function pro(env, ck) {
+  const s = ck[COOKIE] && await open(env, ck[COOKIE]);
+  if (!s) return json({ error: "signed-out" }, 401);
+  const r = await fetch(api(env) + "/v1/user/info", { headers: { authorization: "Bearer " + s.a } });
+  if (!r.ok) return refused(r);
+  const o = await r.json(), u = o.data || o;
+  return json({ pro: typeof u.is_pro === "boolean" ? u.is_pro : null });
+}
 const refused = r => json({ error: r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 404 ? "none" : r.status === 403 ? "scope" : "hevy" }, [401, 403, 404, 429].includes(r.status) ? r.status : 502);
 
 /* ---------- editing a routine ---------- */
@@ -232,6 +241,7 @@ export default {
       if (p === "/api/manifest") return await manifest(url, env);
       if (p === "/oauth/login") return await login(url, env);
       if (p === "/oauth/callback") return await callback(url, env, ck);
+      if (p === "/api/pro") return await pro(env, ck);
       if (READS[p]) return await read(url, env, ck);
       return json({ error: "not found" }, 404);
     } catch (e) {

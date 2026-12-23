@@ -175,7 +175,8 @@ const RecapData = (() => {
     days(r.from, end).forEach(d => { const p = (log.filter(q => q.d <= d).pop() || log[0] || { p: null }).p; if (!bands.length || bands[bands.length - 1].p !== p) bands.push({ p, from: d }); });
     G.wt = { w, a, b, dx, k: weightTone(G.phase, dx, pace), fm: f == null ? null : fm, lm: f == null ? null : lm, fat: f, lean: l, fk: t[0], lk: t[1], bands };
   }
-  const gather = (r, x, now = Date.now()) => ({ week, month: monthly, year: yearly })[r.type](r, x, now);
+  /* free: they don't have Hevy Pro, so a month or year ends with what it would have added. A week has nothing that needs it. */
+  const gather = (r, x, now = Date.now()) => { const G = { week, month: monthly, year: yearly }[r.type](r, x, now); if (x.pro === false && r.type !== "week") G.free = true; return G; };
   return { gather, phaseOver, cmp };
 })();
 if (typeof module !== "undefined") module.exports = RecapData;

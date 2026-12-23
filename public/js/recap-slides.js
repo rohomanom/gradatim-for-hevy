@@ -77,7 +77,9 @@ h1{font:700 clamp(32px,10vw,42px)/1.08 Sora,system-ui;letter-spacing:-.02em;marg
 .gp ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.gp li{display:flex;align-items:center;gap:6px;border-radius:99px;background:rgba(255,255,255,.14);padding:5px 11px 5px 8px;font:500 14px "DM Sans",system-ui;animation:pop2 .4s calc(var(--d) + .25s + var(--n)*.1s) both}.gp li svg{width:16px;height:16px}
 .nx{display:flex;gap:12px;align-items:center}.nx .ic{flex:none;width:44px;height:44px}.nx .ic svg{width:26px;height:26px}.nx b{display:block;font:600 15px Sora,system-ui}.nx span{font-size:14.5px;line-height:1.35;display:block}
 .bt{display:flex;gap:8px}.bt button{flex:1;height:48px;border-radius:99px;border:0;background:#fff;color:#1c0b38;font:600 16px "DM Sans",system-ui;cursor:pointer}.bt button+button{flex:none;width:112px;background:rgba(255,255,255,.18);color:#fff}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.bt.lo button{background:rgba(255,255,255,.18);color:#fff}.go{display:grid;place-items:center;flex:none;height:48px;border-radius:99px;background:#fff;color:#1c0b38;font:600 16px "DM Sans",system-ui;text-decoration:none}
+.frz{position:relative;overflow:hidden;border-radius:14px}.frz>div{filter:blur(5px);opacity:.75}.frz>span{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;display:flex;align-items:center;gap:6px;border-radius:99px;padding:6px 13px;background:rgba(5,10,30,.62);font:600 14px "DM Sans",system-ui}.frz .i{width:17px;height:17px}
+a:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .out .fl{animation:none}.out .fw svg{filter:grayscale(1) opacity(.55)}.pbs b{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .nu{--k:#fff}
 @media(max-height:700px){.pbs b{-webkit-line-clamp:1}.pbs .box{padding:7px 12px}.medal{width:min(60%,27vh)}.hd{height:46px;margin-bottom:6px}.ic{width:44px;height:44px}.fill{gap:8px}.box{padding:10px 12px}h1{font-size:31px;margin-bottom:8px}}
@@ -127,6 +129,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     arm: '<path d="M12.4 13A5 5 0 0122 15c0 3.9-4 7-9 7-4.1 0-8.2-.8-10.4-2.5-.4-.3-.6-.8-.6-1.3C2.1 12.7 2.6 2 10 2a3 3 0 013 3 2 2 0 01-2 2c-1.1 0-1.6-.4-2-1M15 14a5 5 0 00-7.6 2M10 6.8C8 8 9.5 13 8 15"/>',
     flame: '<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-6 2-9.500z"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5v-3a4 4 0 018 0v3"/>',
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>', ok: '<path d="M5 13l5 5 9-11"/>', dn: '<path d="M12 5v14M6 13l6 6 6-6"/>'
   }).map(([k, v]) => [k, `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
   const T = { up: "Getting better", ok: "On track", dn: "Slipping" }, D = ["M", "T", "W", "T", "F", "S", "S"], DL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], UP = "#5ff0ae", OK = "#8fd0ff", DN = "#ffb35c", COL = { up: UP, ok: OK, dn: DN };
@@ -180,10 +183,18 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   }
   /* the scoreboard at the end, sorted into three groups as the slides are made */
   const board = () => { const a = { up: [], ok: [], dn: [] }; return { a, put: (k, i, t) => { if (a[k]) a[k].push([i, t]); } }; };
+  const ENDS = '<div class="bt"><button type="button" data-b="done">Done</button><button type="button" data-b="again">Replay</button></div>';
   const END = ["#8a4df5", "#e0528f", "#260c40"];
   function last(head, top, a, G, focus) {
     const cut = l => l.length > 6 ? [...l.slice(0, 5), ["ok", `${l.length - 5} more`]] : l;
-    return { last: 1, c: END, h: `${head}<div class="fill ${sum(Object.values(a).map(l => l.length)) > 9 ? "tot" : ""}">${top}<div class="bd">${["up", "ok", "dn"].filter(k => a[k].length).map((k, i) => `<section class="gp ${k}" style="--d:${.3 + i * .4}s"><h2>${m(k)}${T[k]}<em>${a[k].length}</em></h2><ul>${cut(a[k]).map(([ic, t], j) => `<li style="--n:${j}">${I[ic]}${esc(t)}</li>`).join("")}</ul></section>`).join("")}</div><div class="box nx u" style="--d:1.5s"><div class="ic">${I.target}</div><div><b>Focus for ${focus}</b><span>${esc(G.focus)}</span></div></div>${G.miss.length ? `<p class="foot">Not enough ${jn(G.miss)} data in Hevy this time.</p>` : ""}<div class="bt"><button type="button" data-b="done">Done</button><button type="button" data-b="again">Replay</button></div></div>` };
+    return { last: !G.free, c: END, h: `${head}<div class="fill ${sum(Object.values(a).map(l => l.length)) > 9 ? "tot" : ""}">${top}<div class="bd">${["up", "ok", "dn"].filter(k => a[k].length).map((k, i) => `<section class="gp ${k}" style="--d:${.3 + i * .4}s"><h2>${m(k)}${T[k]}<em>${a[k].length}</em></h2><ul>${cut(a[k]).map(([ic, t], j) => `<li style="--n:${j}">${I[ic]}${esc(t)}</li>`).join("")}</ul></section>`).join("")}</div><div class="box nx u" style="--d:1.5s"><div class="ic">${I.target}</div><div><b>Focus for ${focus}</b><span>${esc(G.focus)}</span></div></div>${G.miss.length ? `<p class="foot">Not enough ${jn(G.miss)} data in Hevy this time.</p>` : ""}${G.free ? "" : ENDS}</div>` };
+  }
+  /* The last slide for someone without Hevy Pro: what body fat % would have added to this month or year */
+  function withPro(G) {
+    const dx = G.wt && G.wt.dx, x = Math.abs(dx || 0), moved = x >= .2, when = G.type === "year" ? "this year" : "in " + MN(G.r.from), eg = up => [...Array(9)].map((_, i) => [i, (up ? .13 : -.3) * i + (i % 2 ? .12 : 0)]);
+    return { last: 1, c: ["#ffb52e", "#7a4df5", "#1d1040"], h: `${hd("lock", "What you'd also see")}<h1>Included with Hevy Pro</h1><p class="sub u">With Hevy Pro and your body fat % logged, this recap would also have shown:</p><div class="fill"><div class="box u" style="--d:.4s"><p>${moved ? `What the ${one(x)} ${U} you ${dx < 0 ? "lost" : "gained"} ${when} was made of` : `How your fat and lean mass changed ${when}`}</p><div class="sil"><i style="flex:1;background:${FC}">? ${U} fat</i><i style="flex:1;background:${LC}">? ${U} lean</i></div></div>
+      <div class="box u opt" style="--d:.6s"><p>Your fat and lean mass over time</p><div class="frz"><div aria-hidden="true">${comp(eg(false), eg(true), 9, [])}</div><span>${I.lock}Example</span></div></div>
+      <a class="go u" style="--d:.8s" href="https://hevy.com/plans" target="_blank" rel="noopener">Upgrade to Hevy Pro</a>${ENDS.replace('"bt"', '"bt lo"')}</div>` };
   }
   /* what a month or year of weight change was made of: words for each phase, from the hub */
   function madeOf(p, dx, f, fk, lk) {
@@ -317,7 +328,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     S.push(last(confetti() + hd("trophy", "Your " + y), `<div class="box crd"><p>This year you were</p><h2>${who[0]}</h2><span>${who[1]}</span></div>`, a, G, y + 1));
     return S;
   }
-  const slides = G => { lb = G.lb; U = lb ? "lb" : "kg"; return { week, month: monthly, year: yearly }[G.type](G); };
+  const slides = G => { lb = G.lb; U = lb ? "lb" : "kg"; return { week, month: monthly, year: yearly }[G.type](G).concat(G.free ? withPro(G) : []); };
 
   /* ---------- player ---------- */
   /* Full screen, in a shadow root so its styles and the app's can't touch each other. Slides move on every 8 seconds; tap the sides to skip, hold to pause, swipe down, Escape or × to close. */
@@ -355,7 +366,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     }
     const next = () => { if (at < S.length - 1) go(at + 1); };
     $("#x").addEventListener("click", close, o); box0.addEventListener("cancel", e => { e.preventDefault(); close(); }, o); pg.addEventListener("animationend", next, o);
-    box.addEventListener("pointerdown", e => { if (e.target.closest("button") || !e.isPrimary) return; d = { x: e.clientX, y: e.clientY, t: Date.now() }; hold(true); }, o);
+    box.addEventListener("pointerdown", e => { if (e.target.closest("button, a") || !e.isPrimary) return; d = { x: e.clientX, y: e.clientY, t: Date.now() }; hold(true); }, o);
     addEventListener("pointerup", e => {
       if (!d || !e.isPrimary) return; const q = d, dx = e.clientX - q.x, dy = e.clientY - q.y; d = null; hold(false);
       if (dy > 90 && dy > Math.abs(dx)) return close(); if (Math.abs(dx) > 50) return dx < 0 ? next() : go(at - 1);
