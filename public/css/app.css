@@ -350,3 +350,8 @@ body:has(.home,.ci)>.dock::before,body:has(.home,.ci)>.dock::after{display:none}
 .ends{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}.ends .txt{min-height:44px}
 .hint{min-height:22px;margin-top:10px;font-size:15px;color:var(--mute)}
 .res li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hair)}.res i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--t);color:var(--night);font:700 15px var(--display)}.res small{display:block}
+/* Recovery times on Progress */
+.rtt{--slow:#ff6b78;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:14px}.rtt>div>b{display:block;font:600 clamp(40px,13vw,54px)/1 var(--display)}.rtt abbr{font-size:.6em;text-decoration:none}.rtt small{display:block;width:min-content;min-width:100%;margin-top:6px;font-size:12px;line-height:1.3;color:var(--mute)}
+.rtt p{font-size:14px;line-height:1.4;color:var(--mute)}.rtt p b{color:var(--ink)}.rtt p .u{color:var(--good)}.rtt p .d{color:var(--slow)}
+.rtl{position:relative;height:16px;margin-top:18px}.rtl::before,.rtl i{content:"";position:absolute;top:5px;height:6px;border-radius:6px}.rtl::before{left:0;right:0;background:rgba(255,255,255,.16)}.rtl::after{content:"";position:absolute;left:calc(50% - 8px);top:0;width:16px;height:16px;border-radius:50%;background:#fff}
+.rtl .u{right:50%;background:var(--good)}.rtl .d{left:50%;background:#ff6b78}.rtc{margin-top:8px;font-size:13px;text-align:center;color:var(--mute)}
