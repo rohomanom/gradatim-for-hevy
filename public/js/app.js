@@ -684,16 +684,19 @@
     const L = E.LEARN, got = E.learned(D.workouts, tpl, S.sore, Date.now(), S.hours), all = Object.fromEntries(E.MUSCLES.map(m => [m, E.recoveryTrend(got[m])]));
     const m = rtm || E.MUSCLES.find(k => all[k].way != null) || E.MUSCLES[0], x = got[m], t = all[m], low = m.toLowerCase();
     const said = (r, i) => `${r.hours} hours ${i ? "after" : "after your"} ${esc(kind(r.w).name)}${i ? "" : " workout"} on ${shortDay(r.w.start_time)}`, late = t.way == null ? "" : E.join(t.late.map(said));
-    const more = { 1: " You also did more sets, which takes longer.", "-1": " You also did fewer sets, which takes less time.", 0: "" }[t.sets];
+    const more = !t.sets || t.sets !== t.way ? "" : t.sets > 0 ? " You also did more sets, which takes longer." : " You also did fewer sets, which takes less time.";
     const why = t.way == null ? (x.idle == null ? `You haven't trained your ${low} yet.` : (t.rest ? `You haven't trained your ${low} for ${x.idle} days. ` : "") + (x.n < L.need ? `${x.n} of ${L.need} check-ins so far in ${L.days} days. Answer the check-in after you train your ${low} to see this.` : `It needs check-ins from at least 2 workouts that you've recovered from.`))
       : t.rest ? `You haven't trained your ${low} for ${x.idle} days, so expect it to take longer next time. Before the break, you recovered ${late}.`
       : t.way < 0 ? `You recovered only ${late}. Before that, it took ${t.before} hours on average.${more}`
       : t.way > 0 ? `You recovered ${late}. Before that, it took only ${t.before} hours on average.${more}`
       : `You recovered ${late}. That's close to the ${t.before} hours it took before.`;
-    const pill = t.way == null ? "" : `<span class="pill${t.way > 0 ? " mid" : t.way ? "" : " none"}">${t.way > 0 ? "Going up" : t.way ? "Going down" : "Staying the same"}</span>`;
+    /* the line under it: the dot is the default, and 36 hours away from it reaches the end */
+    const far = Math.abs(t.off), dir = t.off < 0 ? "u" : "d", from = t.way == null ? "" : `${t.rest ? "Next time" : "Lately"}, ${far ? `${plural(far, "hour")} ${t.off < 0 ? "quicker" : "slower"} than` : "the same as"} your default${t.rest ? "" : ` for ${plural(t.lateSets, "set")}`}`;
+    const go = t.way == null ? "" : `<b class="${t.way < 0 ? "u" : t.way ? "d" : ""}">${t.way > 0 ? "Going up" : t.way ? "Going down" : "Staying the same"}.</b> `;
     return fold("Recovery times", `<div class="chips" role="group" aria-label="Muscle">${E.MUSCLES.map(k => `<button type="button" class="chip" id="rt-${k}" data-rtm="${k}" ${pressed(k === m)}>${k}${all[k].way == null ? "" : ` <span aria-hidden="true">${all[k].way > 0 ? "↑" : all[k].way ? "↓" : "→"}</span>`}</button>`).join("")}</div>
-      <div class="val">${t.way == null ? "Still calculating…" : `${t.avg} hours<small>on average, over ${x.rows.length} workouts</small>`}</div>${pill}
-      <p class="small">${why}</p><p class="small">${S.hours.learn ? `Gradatim+ is planning on ${x.hours} hours after your next 10 sets.` : `Learning is off, so Gradatim+ plans on your default of ${x.base} hours.`} <a href="#recovery-progress">Recovery time</a></p>`);
+      ${t.way == null ? `<div class="val">Still calculating…</div><p class="small">${why}</p>` : `<div class="rtt"><div><b>${t.avg}<abbr title="hours">h</abbr></b><small>average of ${x.rows.length} workouts</small></div><p>${go}${why}</p></div>
+      <div class="rtl" aria-hidden="true">${far ? `<i class="${dir}" style="width:${Math.max(4, Math.min(50, far / 36 * 50))}%"></i>` : ""}</div><p class="rtc">${from}</p>`}
+      <p class="small"><a href="#recovery-progress">Recovery time</a></p>`);
   }
   function progress() {
     const W = weights(), F = T.series(D.body, "fat_percent"), G = T.series(D.body, "lean_mass_kg"), P = T.parts(D.body), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G, good = { cut: -1, bulk: 1 }[S.phase] || 0;

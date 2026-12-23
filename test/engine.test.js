@@ -127,7 +127,7 @@ test("bad saved hours are dropped", () => assert.deepEqual(E.cleanHours({ all: "
   test("the trend needs enough to go on, and says which way it's going", () => {
     const ds = [25, 20, 15, 10], go = vs => { const [ws, f] = run(ds, 2); f.Chest.forEach((a, i) => a.v = vs[i]); return [ws, f]; }, at = (vs, t = now) => { const [ws, f] = go(vs); return E.recoveryTrend(E.learned(ws, T, f, t, hours).Chest); };
     assert.equal(at([4, 4, 1, 1]).way, -1); assert.equal(at([1, 1, 4, 4]).way, 1); assert.equal(at([2, 2, 2, 2]).way, 0);
-    const d = at([4, 4, 1, 1]); assert.ok(d.before > d.late[1].hours && d.late.length === 2 && d.late[1].w.start_time);
+    const d = at([4, 4, 1, 1]); assert.ok(d.off < 0 && at([1, 1, 4, 4]).off > 0 && at([2, 2, 2, 2]).off === 0 && d.lateSets === 10, "distance from the default"); assert.ok(d.before > d.late[1].hours && d.late.length === 2 && d.late[1].w.start_time);
     assert.equal(at([4, 4, 1, 1], now + 6 * day).way, 1, "left alone, it goes up");
     const [ws, f] = run(ds.slice(1), 1); assert.equal(E.recoveryTrend(E.learned(ws, T, f, now, hours).Chest).way, null);
   });

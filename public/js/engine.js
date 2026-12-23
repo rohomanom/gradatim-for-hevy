@@ -111,18 +111,20 @@ const Engine = (() => {
       const plan = needed(s.sets, base / HOURS.usual) * READY / 100 * HOUR, to = own.reduce((r, a) => moved(r, a.v, a.t), s.t + plan);
       const move = Math.max(LEARN.lo, Math.min(LEARN.hi, (to - s.t) / plan)) - 1;
       moves.push(move < 0 ? move * keep : move);
-      if (to <= t) rows.unshift({ w: s.w, sets: s.sets, hours: Math.round((to - s.t) / HOUR) });
+      if (to <= t) rows.unshift({ w: s.w, sets: s.sets, hours: Math.round((to - s.t) / HOUR), from: (to - s.t - plan) / HOUR });
     }
     const by = moves.length ? moves.reduce((a, b) => a + b, 0) / moves.length : 0;
     return { base, hours: Math.max(HOURS.min, Math.min(HOURS.max, Math.round(base * (1 + by)))), n, idle, rows };
   }
   /* One muscle from learned(), as a trend for Progress: the hours its answered sessions really took, the later half against the earlier half.
-     way: null until there's enough to go on, else -1 quicker, 0 the same, 1 slower. A muscle left for LEARN.idle days always counts as slower. */
+     way: null until there's enough to go on, else -1 quicker, 0 the same, 1 slower. A muscle left for LEARN.idle days always counts as slower.
+     off: hours from the default for that many sets, over the later half; after a break, what the next session gets instead. lateSets: the sets it's for. */
   function recoveryTrend(x) {
     const r = x.rows, mean = (a, k) => a.reduce((s, q) => s + q[k], 0) / a.length, rest = x.idle != null && x.idle >= LEARN.idle;
     if (x.n < LEARN.need || r.length < 2) return { way: null, rest };
     const cut = Math.ceil(r.length / 2), was = r.slice(0, cut), late = r.slice(cut), before = mean(was, "hours"), by = mean(late, "hours") - before, sets = mean(late, "sets") / mean(was, "sets");
-    return { way: rest ? 1 : Math.abs(by) < 4 ? 0 : Math.sign(by), rest, avg: Math.round(mean(r, "hours")), before: Math.round(before), sets: sets > 1.25 ? 1 : sets < 0.8 ? -1 : 0, late: late.slice(-2) };
+    return { way: rest ? 1 : Math.abs(by) < 4 ? 0 : Math.sign(by), rest, avg: Math.round(mean(r, "hours")), before: Math.round(before), sets: sets > 1.25 ? 1 : sets < 0.8 ? -1 : 0, late: late.slice(-2),
+      off: Math.round(rest ? x.hours - x.base : mean(late, "from")), lateSets: Math.round(mean(late, "sets")) };
   }
   /* for the Recovery time page: {muscle: {base, hours, n, idle}}, where hours is what the next session gets, n the answers counted and idle the days since training */
   function learned(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
