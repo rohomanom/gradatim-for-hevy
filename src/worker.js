@@ -63,7 +63,7 @@ async function claim(request, env) {
 }
 /* the same details as manifest.webmanifest, but the app opens already carrying the sign-in */
 async function manifest(url, env) {
-  const m = await (await env.ASSETS.fetch(new Request(url.origin + "/manifest.webmanifest"))).json(), k = url.searchParams.get("k") || "", t = url.searchParams.get("t") || "";
+  const file = await (await env.ASSETS.fetch(new Request(url.origin + "/manifest.webmanifest"))).text(), m = JSON.parse(env.TEST_COPY ? beta(file) : file), k = url.searchParams.get("k") || "", t = url.searchParams.get("t") || "";
   const start = /^[\w-]+\.[\w-]+$/.test(k) && /^\d+$/.test(t) ? `/?k=${k}&t=${t}` : "/";
   return json({ ...m, id: "/", start_url: start, scope: "/", icons: m.icons.map(i => ({ ...i, src: "/" + i.src })) });
 }
@@ -151,10 +151,24 @@ async function video(request, env) {
   return new Response(all.slice(from, to + 1), { status: 206, headers: h });
 }
 
+/* The test copy wears a beta tag: its own icons, and "- Beta" after its name. Only wrangler.jsonc's env.test sends these pages here, so the live app never shows it.
+   The file store's ETag is dropped both ways, because it describes the page before these changes. */
+const PAGES = ["/", "/index.html", "/privacy", "/privacy.html", "/manifest.webmanifest"];
+export const beta = s => s.replace(/icon-(180|512)\.png(\?v=\d+)?/g, "icon-beta-$1.png").replace(/icon\.svg(\?v=\d+)?/g, "icon-beta.svg")
+  .replace("</title>", " - Beta</title>").replace(/"((?:short_)?name)":"([^"]*)"/g, '"$1":"$2 - Beta"');
+async function page(request, env) {
+  const ask = new Headers(request.headers); ["if-none-match", "if-modified-since", "range"].forEach(k => ask.delete(k));
+  const r = await env.ASSETS.fetch(new Request(request.url, { method: request.method, headers: ask, redirect: "manual" }));
+  if (r.status !== 200) return r;
+  const h = new Headers(r.headers); ["etag", "last-modified", "content-length"].forEach(k => h.delete(k)); h.set("cache-control", "no-cache");
+  return new Response(request.method === "HEAD" ? null : beta(await r.text()), { headers: h });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname, ck = cookies(request), from = request.headers.get("sec-fetch-site");
     if (p.startsWith("/videos/")) return video(request, env);
+    if (env.TEST_COPY && PAGES.includes(p) && /^(GET|HEAD)$/.test(request.method)) return page(request, env);
     if (!p.startsWith("/api/") && !p.startsWith("/oauth/")) return env.ASSETS.fetch(request);
     if (!env.HEVY_CLIENT_SECRET) return p === "/api/session" ? json({ connected: false, setup: true }) : json({ error: "The Hevy secret hasn't been set in Cloudflare yet." }, 503);
     try {

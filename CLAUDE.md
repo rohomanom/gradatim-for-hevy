@@ -10,6 +10,8 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 - Phones can show an old copy, so give links a fresh number, such as `/?v=40#today`.
 - Change Hevy client IDs in `wrangler.jsonc`, not the Cloudflare dashboard: deploys overwrite the dashboard. `HEVY_CLIENT_SECRET` lives only in Cloudflare.
 
+- The beta's orange-tagged icons (`icon-beta*`) and "- Beta" name are put in by `beta()` in `src/worker.js`, only when `TEST_COPY` is set. Don't write them into `index.html` or the manifest, or they'd go live. A new path the Worker must handle goes in both `run_worker_first` lists in `wrangler.jsonc`.
+
 ## Layout
 - `src/worker.js`: Hevy sign-in, the Hevy proxy, routine writes (`POST /api/routine`), and `/videos/*` in ranges for iPhones. No database; the token sits in an encrypted cookie.
 - `public/js/app.js`: every screen. `VIEWS` maps `#route` to a function; `HELP` lists the help videos, and a new screen needs an entry. `greet()` plays `videos/onboarding.mp4` once before setup.
