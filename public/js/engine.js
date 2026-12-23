@@ -349,8 +349,14 @@ const Engine = (() => {
   }
   /* Fewer reps than this on a top set means it's too heavy. */
   const TOP_MIN = 4;
-  /* role, from parts(), looks at only the top set or only the back-off sets */
-  function target(ex, workouts, tpl, rec, lb, role) {
+  /* ---------- progression style ---------- */
+  /* How soon the weight changes. up: the hardest RPE that still adds weight. down: the RPE where too few reps means drop it.
+     upTwice, downTwice: it has to happen two sessions running. Balanced is the default. */
+  const STYLES = { steady: { up: 8, upTwice: true, down: 9 }, balanced: { up: 8, down: 9.5 }, bold: { up: 8.5, down: 9.5, downTwice: true } };
+  const cleanStyle = v => typeof v === "string" && Object.hasOwn(STYLES, v) ? v : "balanced";
+  /* role, from parts(), looks at only the top set or only the back-off sets. style is a key of STYLES */
+  function target(ex, workouts, tpl, rec, lb, role, style) {
+    const Q = STYLES[cleanStyle(style)];
     const id = ex.exercise_template_id, type = (tpl[id] || {}).type;
     if (TIMED.includes(type)) return { go: 0, timed: true, why: "Match last time, then add a little" };
     const help = assisted(ex, tpl);
@@ -365,40 +371,57 @@ const Engine = (() => {
     const s = ws[0].sets, kg = s.map(q => q.weight_kg || 0), top = help ? Math.min(...kg) : Math.max(...kg);
     const at = s.filter(q => (q.weight_kg || 0) === top), reps = at.map(q => q.reps), min = Math.min(...reps), avg = reps.reduce((a, b) => a + b, 0) / reps.length;
     const rp = at.map(q => q.rpe).filter(v => v != null), rpe = rp.length ? Math.max(...rp) : null;
-    const pr = ws[1] ? ws[1].sets.filter(q => (q.weight_kg || 0) === top).map(q => q.reps) : [], pa = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
+    const before = ws[1] ? ws[1].sets.filter(q => (q.weight_kg || 0) === top) : [], pr = before.map(q => q.reps), pa = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
     /* a rep range set on the routine in Hevy decides when the weight goes up; without one, 6 reps is the floor */
     const R = (ex.sets || []).map(q => q.range).find(Boolean), lo = R ? R[0] : 6, hi = R ? R[1] : null;
     let go = 0, why, match = false;
-    const isTop = !!role && role.part === "top", floor = Math.min(TOP_MIN, lo), goal = hi || 6, n = min + (min === 1 ? " rep" : " reps");
+    /* the time before, at the same weight */
+    const prpe = before.reduce((a, q) => q.rpe == null ? a : Math.max(a ?? 0, q.rpe), null), pmin = pr.length ? Math.min(...pr) : null;
+    const isTop = !!role && role.part === "top", floor = Math.min(TOP_MIN, lo), goal = hi || 6, wasGood = pmin != null && pmin >= goal && (prpe == null || prpe <= Q.up);
+    const again = "do that once more before adding weight", retry = "give it one more try", n = min + (min === 1 ? " rep" : " reps");
     if (isTop) {
-      if (min < floor && !(rpe <= 8 && rpe != null)) { go = -1; why = n + " is under " + floor + ", so drop a little"; }
-      else if (min >= goal && (rpe != null ? rpe <= 8 : pr.length && Math.min(...pr) >= goal)) { go = 1; why = n + (rpe != null ? " at RPE " + rpe + ", so you had more in the tank" : " or more, two sessions running"); }
+      if (min < floor && !(rpe <= 8 && rpe != null)) {
+        if (Q.downTwice && !(pmin != null && pmin < floor && !(prpe <= 8 && prpe != null))) { match = true; why = n + " is under " + floor + ", but " + retry; }
+        else { go = -1; why = n + " is under " + floor + ", so drop a little"; }
+      }
+      else if (min >= goal && (rpe != null ? rpe <= Q.up && (!Q.upTwice || wasGood) : Q === STYLES.bold || pmin != null && pmin >= goal)) { go = 1; why = n + (rpe != null ? " at RPE " + rpe + (rpe > 8 ? ", so try a little more" : ", so you had more in the tank") : pmin != null && pmin >= goal ? ", two sessions running" : ", so try a little more"); }
       else if (rpe >= 9 && min >= floor) { match = true; why = min >= goal ? "RPE " + rpe + " was hard, so match it first" : n + " is enough to keep this weight"; }
-      else why = min >= goal ? n + ", so do that once more before adding weight" : n + (min < floor ? " with some left" : " is enough to keep this weight") + ", so build towards " + goal;
+      else why = min >= goal ? n + ", so " + again : n + (min < floor ? " with some left" : " is enough to keep this weight") + ", so build towards " + goal;
     }
     else if (rpe != null) {
-      if (rpe >= 9.5 && min < lo) { go = -1; why = "RPE " + rpe + " and down to " + min + " reps"; }
+      if (rpe >= Q.down && min < lo) {
+        why = "RPE " + rpe + " and down to " + n;
+        if (Q.downTwice && !(pmin != null && pmin < lo && (prpe == null || prpe >= Q.down))) { match = true; why += ", but " + retry; }
+        else go = -1;
+      }
       else if (rpe >= 9) { match = true; why = "RPE " + rpe + " was hard, so match it first"; }
-      else if (rpe > 8) why = "RPE " + rpe + " was about right, so build your reps";
-      else if (min >= (hi || 6)) { go = 1; why = "RPE " + rpe + (hi ? " at the top of your " + lo + " to " + hi + " range" : ", so you had more in the tank"); }
+      else if (rpe > Q.up) why = "RPE " + rpe + " was about right, so build your reps";
+      else if (min >= goal && Q.upTwice && !wasGood) why = "RPE " + rpe + " was good, so " + again;
+      else if (min >= goal) { go = 1; why = "RPE " + rpe + (hi ? " at the top of your " + lo + " to " + hi + " range" : rpe > 8 ? ", so try a little more" : ", so you had more in the tank"); }
       else why = hi ? "RPE " + rpe + ", so add reps until every set reaches " + hi : "Only " + min + " reps on a set, so build reps first";
     }
     else if (hi) {
-      if (min >= hi) { go = 1; why = "Every set reached " + hi + " reps, the top of your range"; }
+      if (min >= hi && Q.upTwice && !wasGood) why = "Every set reached " + hi + " reps, so " + again;
+      else if (min >= hi) { go = 1; why = "Every set reached " + hi + " reps, the top of your range"; }
+      else if (min < lo && pa != null && avg < pa && Q.downTwice && pmin >= lo) { match = true; why = "Reps fell to " + min + ", below your " + lo + " to " + hi + " range, but " + retry; }
       else if (min < lo && pa != null && avg < pa) { go = -1; why = "Reps fell to " + min + ", below your " + lo + " to " + hi + " range"; }
       else why = "Build up to " + hi + " reps on every set first";
     }
+    else if (Q.upTwice && min >= 10 && !(pmin >= 10 && avg >= pa)) why = n + " or more on every set, so " + again;
     else if (min >= 12) { go = 1; why = "Every set reached 12 reps"; }
-    else if (pa != null && min >= 8 && avg >= pa) { go = 1; why = "8 or more reps on every set, two sessions running"; }
-    else if (pa != null && min < 5 && avg < pa) { go = -1; why = "Reps fell to " + min + ", fewer than the time before"; }
+    else if (Q === STYLES.bold && min >= 8) { go = 1; why = "8 or more reps on every set"; }
+    else if (pa != null && min >= (Q.upTwice ? 10 : 8) && avg >= pa) { go = 1; why = (Q.upTwice ? 10 : 8) + " or more reps on every set, two sessions running"; }
+    else if (Q.downTwice && pa != null && min < 5 && avg < pa && pmin >= 5) { match = true; why = "Reps fell to " + min + ", but " + retry; }
+    else if (pa != null && min < (style === "steady" ? 6 : 5) && avg < pa) { go = -1; why = "Reps fell to " + min + ", fewer than the time before"; }
     else why = "Build your reps before adding weight";
     const m = Object.entries(musclesOf(id, tpl)).find(q => q[1] === 1), p = m && rec ? rec[m[0]].pct : 100;
+    const plain = go;
     if (p < 60) { go = Math.max(-1, go - 1); why = m[0] + " only " + p + "% recovered, so " + (go < 0 ? "go easier" : "hold for now"); }
     else if (p < READY && go > 0) { go = 0; match = true; why = m[0] + " " + p + "% recovered, so hold for now"; }
     const st = step(id, ex.title, workouts, lb), weight = top ? Math.max(0, Math.round((top + (help ? -go : go) * st) * 100) / 100) : 0;
     const more = match ? Math.max(min, Math.round(avg)) : hi ? Math.max(min, Math.min(hi, min + 1)) : min + 1;
     const aim = top ? (go > 0 ? (R ? lo : Math.max(5, min - 1)) : go < 0 ? (isTop ? Math.max(floor, min) : min) : more) : go < 0 ? Math.max(1, min - 1) : go > 0 ? min + 1 : more;
-    return { go, weight, reps: aim, help, why, last: { weight: top, reps, rpe, all: at.length === s.length, date: ws[0].w.start_time } };
+    return { go, weight, reps: aim, help, why, tired: go !== plain, last: { weight: top, reps, rpe, all: at.length === s.length, date: ws[0].w.start_time } };
   }
 
   /* true when most logged weights are whole pounds and not whole or half kilos */
@@ -551,6 +574,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
+  return { find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

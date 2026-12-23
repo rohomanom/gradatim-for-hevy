@@ -219,3 +219,26 @@ test("back-off sets are judged by themselves", () => {
 test("this routine's own sessions come before a newer one from another routine", () => assert.equal(both([logged([[70, 10]], 2, "other"), logged([[100, 5, 9], [90, 6]])])[0].last.weight, 100));
 test("no back-off sets logged yet keeps the routine's", () => { const b = both([logged([[100, 4]])])[1]; assert.equal(b.weight, null); assert.match(b.why, /None logged yet/); });
 test("saved top sets are checked", () => assert.deepEqual(E.cleanTops({ r1: { bench: 0, bad: -1, worse: "1" }, r2: [], r3: null, r4: {} }), { r1: { bench: 0 }, r4: {} }));
+
+/* ---------- progression style ---------- */
+const styled = (style, sets, prev, range) => E.target({ title: "Bench Press (Barbell)", exercise_template_id: "bench", sets: [{ type: "normal", range }] }, [lift(sets), ...(prev ? [lift(prev, 14)] : [])], tpl, null, false, null, style).go;
+const all3 = (...a) => ["steady", "balanced", "bold"].map(s => styled(s, ...a));
+test("each style moves the weight when its explanation says", () => {
+  assert.deepEqual(all3([[60, 8, 8]]), [0, 1, 1]); assert.deepEqual(all3([[60, 8, 8]], [[60, 8, 8]]), [1, 1, 1]); assert.deepEqual(all3([[60, 8, 8]], [[60, 8, 8.5]]), [0, 1, 1]);
+  assert.deepEqual(all3([[60, 7, 8.5]]), [0, 0, 1]); assert.deepEqual(all3([[60, 5, 9]]), [-1, 0, 0]);
+  assert.deepEqual(all3([[60, 5, 9.5]]), [-1, -1, 0]); assert.deepEqual(all3([[60, 5, 9.5]], [[60, 5, 10]]), [-1, -1, -1]);
+});
+test("each style has rules without RPE, and with a rep range", () => {
+  assert.deepEqual(all3([[60, 8]]), [0, 0, 1]); assert.deepEqual(all3([[60, 8]], [[60, 8]]), [0, 1, 1]); assert.deepEqual(all3([[60, 10]], [[60, 10]]), [1, 1, 1]); assert.deepEqual(all3([[60, 12]]), [0, 1, 1]);
+  assert.deepEqual(all3([[60, 5]], [[60, 6]]), [-1, 0, 0]); assert.deepEqual(all3([[60, 4]], [[60, 6]]), [-1, -1, 0]); assert.deepEqual(all3([[60, 3]], [[60, 4]]), [-1, -1, -1]);
+  assert.deepEqual(all3([[60, 12]], null, [8, 12]), [0, 1, 1]); assert.deepEqual(all3([[60, 6]], [[60, 9]], [8, 12]), [-1, -1, 0]);
+});
+test("Steady never beats Balanced, and Balanced never beats Bold", () => {
+  const R = [null, 7, 8, 8.5, 9, 9.5, 10], N = [2, 3, 4, 5, 6, 8, 10, 12];
+  for (const range of [undefined, [3, 5], [8, 12]]) for (const a of N) for (const r of R) for (const b of [null, ...N]) for (const q of b ? R : [null]) {
+    const got = [all3([[60, a, r]], b && [[60, b, q]], range)], top = { id: "r1", exercises: [{ title: "Bench Press (Barbell)", exercise_template_id: "bench", sets: [{ type: "normal", weight_kg: 60, range }] }] }, p = E.parts(top, 0, { bench: 0 }, tpl)[0];
+    got.push(["steady", "balanced", "bold"].map(s => E.target(p.ex, [logged([[60, a, r]]), ...(b ? [logged([[60, b, q]], 14)] : [])], tpl, null, false, p.role, s).go));
+    got.forEach((g, i) => { assert.ok(g[0] <= g[1] && g[1] <= g[2], [i ? "top" : "plain", range, a, r, b, q, g].join(" ")); if (i && a >= 4) assert.ok(g[0] >= 0); });
+  }
+});
+test("no style, or an unknown one, is Balanced", () => { assert.equal(E.cleanStyle("toString"), "balanced"); assert.equal(E.cleanStyle(null), "balanced"); assert.equal(styled(undefined, [[60, 8, 8]]), 1); });

@@ -60,7 +60,7 @@ const Recaps = (() => {
   function room() {
     const home = document.querySelector(".home"), t = home && home.querySelector(".rcb"); if (!home) return;
     home.style.paddingTop = ""; if (!t) return;
-    const p = parseFloat(getComputedStyle(home).paddingTop) || 0, need = t.offsetHeight + 8; if (need > p) home.style.paddingTop = need + "px";
+    const p = parseFloat(getComputedStyle(home).paddingTop) || 0, need = t.offsetHeight + (innerHeight > 500 ? 8 : 2); if (need > p) home.style.paddingTop = need + "px";
   }
   function setOpen(v) {
     const b = document.querySelector(".rcb"), r = cur(); opened = v; if (!b || !r) return;

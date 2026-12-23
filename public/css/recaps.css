@@ -13,3 +13,6 @@ body:has(.home) .rcb,body:has(.home) .rcb *{touch-action:none}
 .rcgo{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.92);color:#0b1530;font-weight:600;font-size:14px}.rccl{flex:none;width:40px;height:44px;border:0;background:none;font-size:22px;line-height:1}
 .rcl{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:7px 0;border:0;background:none}.rcl+.rcl{border-top:1px solid var(--hair)}.rcl .rci{width:38px;height:38px;border-radius:12px;font-size:12px}.rcl .rcx b{font-size:15px}.rcl>i{color:var(--mute);font-style:normal;font-size:20px}.rcall{justify-content:center;font-weight:600;font-size:14px}
 #recap{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#05080f;overflow:hidden}#recap::backdrop{background:#05080f}
+/* very short screens: a slimmer tab, so the workout card keeps its room */
+@media(max-height:500px){.rcb:not(.op) .rch{min-height:0;padding:2px 16px 3px;font-size:12px}.rcb:not(.op) .rch i{display:none}}
+@media(max-height:440px){.home:has(.rct) .under{display:none}}
