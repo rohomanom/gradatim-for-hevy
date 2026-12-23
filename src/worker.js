@@ -146,7 +146,7 @@ async function change(url, request, env, ck) {
 
 /* ---------- adding a routine ---------- */
 const TYPES = ["normal", "warmup", "dropset", "failure"], within = (v, max) => v == null || (Number.isFinite(v) && v >= 0 && v <= max);
-const goodSet = s => s && TYPES.includes(s.type) && within(s.weight_kg, 5000) && whole(s.reps, 10000) && whole(s.duration_seconds, 86400);
+const goodSet = s => s && TYPES.includes(s.type) && within(s.weight_kg, 5000) && whole(s.reps, 10000) && whole(s.duration_seconds, 86400) && (s.rep_range == null || (whole(s.rep_range.start, 10000) && whole(s.rep_range.end, 10000)));
 const goodNew = b => b && typeof b.title === "string" && b.title.trim() && b.title.length <= 60 && Array.isArray(b.exercises) && b.exercises.length > 0 && b.exercises.length <= 40
   && b.exercises.every(e => e && ID.test(e.id) && Array.isArray(e.sets) && e.sets.length > 0 && e.sets.length <= 60 && e.sets.every(goodSet));
 async function create(request, env, ck) {

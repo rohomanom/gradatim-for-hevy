@@ -44,9 +44,9 @@
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
     if (held) return standIn();
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [], reused: {}, go: [] };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [], reused: {}, go: [], pro: false, lost: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); notePhase();
+    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); if (!S.lost || typeof S.lost !== "object") S.lost = {}; notePhase();
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
     standIn();
   }
@@ -442,6 +442,8 @@
   }
   function sheetHtml() {
     if (sheet.room) return roomSheet();
+    if (sheet.pro) return proSheet();
+    if (sheet.ask) return askSheet();
     if (sheet.make) return makeSheet();
     if (sheet.how) return howSheet();
     if (sheet.mark) return markSheet();
@@ -464,12 +466,12 @@
   function drawSheet() {
     /* it can be closed while Hevy is being updated, so say what went wrong on the page instead */
     if (!sheet) { if (wrong && !sending) { tell(WRONG[wrong] || WRONG.hevy); draw(true); } return; }
-    const id = (document.activeElement || {}).id; box.className = sheet.save || sheet.how || sheet.mark || sheet.wipe ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
+    const id = (document.activeElement || {}).id; box.className = sheet.save || sheet.pro || sheet.ask || sheet.how || sheet.mark || sheet.wipe ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
     if (!box.open) box.showModal();
     const el = id && box.querySelector("#" + CSS.escape(id)); if (el) el.focus();
   }
   function openSheet(o) { wrong = ""; sheet = o; armed = closing = null; drawSheet(); }
-  function shutSheet() { if (sending) return; sheet = null; if (box.open) box.close(); }
+  function shutSheet() { if (sending) return; if (sheet && sheet.ask) askOff = true; sheet = null; if (box.open) box.close(); }
   box.addEventListener("cancel", e => { if (sending) e.preventDefault(); });
   /* this arrives a moment after closing, by when another may have opened */
   box.addEventListener("close", () => { if (!box.open) sheet = null; });
@@ -540,13 +542,14 @@
     if (b.id === "mk-wipe") return setMarks({});
     if (d.nextx) { const r = sheet.rows[+d.nextx], inUse = sheet.rows.slice(0, sheet.n).map(q => q.ids[q.at]); for (let k = 1; k < r.ids.length; k++) { const at = (r.at + k) % r.ids.length; if (!inUse.includes(r.ids[at])) { r.at = at; break; } } wrong = ""; return drawSheet(); }
     if (d.count) { sheet.n = Math.max(sheet.min, Math.min(sheet.rows.length, sheet.n + +d.count)); return drawSheet(); }
-    if (b.id === "mr-new" || b.id === "mr-old") return openSheet(making(sheet.make, b.id === "mr-new"));
-    if (b.id === "mr-keep") { const [g] = going(); S.go = S.go.filter(id => !g || id !== g.id); save(); drawSheet(); return draw(true); }
-    if (b.id === "mr-out") { sheet.bad = sheet.title.trim() ? "" : "Give it a name first."; wrong = ""; if (!sheet.bad) sheet.out = {}; drawSheet(); return box.scrollTo(0, 0); }
-    if (d.out) { sheet.out.id = d.out; return drawSheet(); }
-    if (b.id === "out-ask" || b.id === "out-back") { wrong = ""; sheet.out.sure = b.id === "out-ask"; return drawSheet(); }
-    if (b.id === "out-stop") { sheet.out = null; return drawSheet(); }
-    if (b.id === "out-go") { const r = spare().find(q => q.id === sheet.out.id); return void (r ? saveRoutine(r) : drawSheet()); }
+    if (b.id === "mr-new" || b.id === "mr-old") return openMake(sheet.make, b.id === "mr-new");
+    if (b.id === "mr-room") { sheet = { room: true, next: sheet }; return drawSheet(); }
+    if (b.id === "room-ok") { sheet = sheet.next; return drawSheet(); }
+    if (b.id === "pro-yes") { S.pro = true; jammed = false; save(); const { next, then } = sheet; if (next) { sheet = next; return drawSheet(); } shutSheet(); return then(); }
+    if (b.id === "ask-no") return shutSheet();
+    if (b.id === "ask-make") return openMake(sheet.ask);
+    if (b.id === "ask-link") { const id = sheet.ask; sheet = null; shutSheet(); history.pushState(null, "", "#split"); turn(); picking = id; draw(true); const el = $("#w-" + days().findIndex(q => q.id === id)); return void (el && el.scrollIntoView({ block: "center" })); }
+    if (b.id === "ask-out") { setDays(days().filter(q => q.id !== sheet.ask)); delete S.lost[sheet.ask]; save(); standIn(); sheet = null; shutSheet(); draw(true); return askMissing(); }
     if (b.id !== "sh-go") return;
     if (sheet.make) return void saveRoutine(going()[0] || null);
     if (sheet.save) return void saveWeights();
@@ -861,22 +864,23 @@
   function offer(d) {
     const mine = E.linked(d, D.routines), stand = mine.find(r => r.repeat);
     if (stand) return { w: E.newestFirst(D.workouts).find(w => "t:" + w.title.trim().toLowerCase() === stand.id), stand };
+    if (!mine.length && S.lost[d.id]) return { w: S.lost[d.id], lost: true };
     if (mine.length || D.routines.some(r => !r.repeat && Split.named(r.title) === d.id && !editing().some(q => q.routines.includes(r.id)))) return null;
     return { w: Split.recent(d, D.workouts, D.routines, editing().filter(q => q !== d).map(q => q.name)) };
   }
   let madeFor = null;
   /* every workout in the split needs a routine saved in Hevy; these don't have one yet */
   const bare = l => l.filter(d => !E.linked(d, D.routines).some(r => !r.repeat));
-  const needs = l => `${esc(E.join(l.map(d => d.name)))} still ${l.length === 1 ? "needs" : "need"} a saved routine.`;
+  const needs = l => `${esc(E.join(l.map(d => d.name)))} still ${l.length === 1 ? "needs" : "need"} a routine.`;
   function offerRow(d, i) {
     const o = offer(d), name = esc(d.name);
     if (!o) return madeFor === d.id ? '<p class="ofr ok" role="status">Saved to Hevy as a new routine.</p>' : "";
-    return `<div class="ofr"><p>${o.stand ? `This is a workout you repeat, not a saved routine.` : `You don't seem to have a ${name} routine.${o.w ? ` You did ${esc(o.w.title)} on ${date(o.w.start_time)}.` : ""}`}</p><button type="button" class="mini" id="mr-${i}" data-make="${i}" aria-haspopup="dialog">${o.w ? "Save it as a routine" : "Suggest one"}<span class="sr"> for ${name}</span></button></div>`;
+    return `<div class="ofr"><p>${o.stand ? `This is a workout you repeat, not a saved routine.` : o.lost ? `${esc(o.w.title)} isn't in Hevy any more.` : `You don't have a ${name} routine yet.${o.w ? ` You did ${esc(o.w.title)} on ${date(o.w.start_time)}.` : ""}`}</p><button type="button" class="mini" id="mr-${i}" data-make="${i}" aria-haspopup="dialog">${o.lost ? "Recreate it" : o.w ? "Save it as a routine" : "Make one for me"}<span class="sr"> for ${name}</span></button></div>`;
   }
   /* the popup's contents. fresh: a suggestion, even if there's a recent workout to save */
   function making(id, fresh) {
     const d = editing().find(q => q.id === id), o = offer(d) || {}, w = fresh ? null : o.w;
-    if (w) return { make: id, w, stand: o.stand, title: w.title.trim().slice(0, 60) };
+    if (w) return { make: id, w, stand: o.stand, lost: o.lost, title: w.title.trim().slice(0, 60) };
     const s = Split.suggest(d, D.workouts, tpl), few = s.key === "cardio";
     return { make: id, old: o.w, title: d.name, known: s.known, rows: s.list.map(ids => ({ ids, at: 0 })), min: Math.min(few ? 1 : Split.COUNT.min, s.list.length), n: Math.min(few ? 1 : Split.COUNT.usual, s.list.length) };
   }
@@ -885,58 +889,67 @@
     const l = sets.filter(s => s.type !== "warmup"), a = l.length ? l : sets, kg = a.map(s => s.weight_kg).filter(v => v > 0), n = a.map(s => s.reps).filter(v => v > 0), lo = Math.min(...n), hi = Math.max(...n), t = a[0].duration_seconds;
     return plural(a.length, "set") + (t ? ` of ${t < 60 ? t + " seconds" : plural(t / 60, "minute")}` : n.length ? ` of ${lo === hi ? lo : lo + " to " + hi}` : "") + (kg.length ? ", " + wt(Math.max(...kg)) : "");
   }
-  /* Hevy won't let an app delete a routine, so an old one makes room by being replaced. out: {id: the one picked, sure: asking to confirm, full: Hevy had no room} */
-  const FREE = 4, PRO = '<a href="https://hevy.com/plans" target="_blank" rel="noopener">Upgrade to Hevy Pro</a>';
+  /* Hevy's free plan holds FREE routines. The app can't see who has Pro, so it goes by having more than that, or being told (S.pro).
+     jammed: Hevy itself has said there's no room, which beats both. */
+  const FREE = 4, PLANS = "https://hevy.com/plans", real = () => D.routines.filter(r => !r.repeat);
+  let jammed = false;
+  const isPro = () => !jammed && (S.pro || real().length > FREE), isFull = () => !isPro() && (jammed || real().length >= FREE);
+  const upgrade = main => `<a class="big${main ? "" : " alt"}" href="${PLANS}" target="_blank" rel="noopener">Upgrade to Hevy Pro</a>`;
+  /* asked before a split grows past the free plan. then: what they were doing, to carry on with if they have Pro */
+  const proSheet = () => `<div class="shh"><h2 id="sht">More than ${FREE} needs Hevy Pro</h2>${CLOSE}</div><p class="small">Each workout needs its own routine in Hevy, and the free plan only allows up to ${FREE}.</p>
+      ${upgrade(true)}<button type="button" class="big alt" id="pro-yes">I already have Pro</button><button type="button" class="more2" data-x>Keep to ${FREE} workouts</button>`;
   const spare = () => { const l = editing(); return D.routines.filter(r => !r.repeat && !l.some(d => d.routines.includes(r.id))); };
   const lastUsed = r => { const w = E.newestFirst(D.workouts).find(w => w.routine_id === r.id || (!w.routine_id && w.title.trim().toLowerCase() === r.title.trim().toLowerCase())); return w ? w.start_time : null; };
-  /* The old routines ticked to go (S.go). Each stays in Hevy until a new one is saved in its place. */
-  const going = () => { const l = spare(), n = bare(editing()).length; return S.go.map(id => l.find(r => r.id === id)).filter(Boolean).slice(0, n); };
-  /* Whether the split fits a free account. Null when it does, or when they have more than that already, so must have Pro. */
-  function room() {
-    const have = D.routines.filter(r => !r.repeat).length, add = bare(editing()).length, over = have + add - FREE;
-    return add && have <= FREE && over > 0 ? { have, add, over } : null;
-  }
+  /* The old routines ticked to go (S.go), while there's no room. Hevy won't let an app delete a routine, so each stays until a new one is saved in its place. */
+  const going = () => { if (!isFull()) return []; const l = spare(), n = bare(editing()).length; return S.go.map(id => l.find(r => r.id === id)).filter(Boolean).slice(0, n); };
   const byUse = () => spare().map(r => [r, lastUsed(r)]).sort((a, b) => (a[1] ? +new Date(a[1]) : 0) - (b[1] ? +new Date(b[1]) : 0));
   const aboutOld = (r, t) => `${plural(r.exercises.length, "exercise")}, ${t ? "last done " + ago(t) : "not done yet"}`;
-  function roomTile() {
-    const q = room(), old = spare().length, n = going().length; if (!q) return "";
-    const said = q.have ? `You already have ${plural(q.have, "routine")} saved in Hevy, and` : "Your split needs " + plural(q.add, "routine") + " in Hevy, and";
-    return `<section class="glass" id="room"><h2>${n >= q.over ? "You've made room" : "Not enough room in Hevy"}</h2><p class="small">${n ? `${esc(E.join(going().map(r => r.title)))} will go as you save new ones below.${n >= q.over ? "" : ` That's ${q.over - n} short for the free plan.`}`
-      : `${said} the free plan only allows up to ${FREE}. ${q.have ? `Your split needs ${q.add} more. ` : ""}${old ? "Would you like to remove old routines, or upgrade to Hevy Pro for more?" : "Upgrade to Hevy Pro for more, or take a workout out of your split."}`}</p>
-      ${old ? `<button type="button" class="big alt" id="room-go" aria-haspopup="dialog">${n ? "Change which ones go" : "Remove old routines"}</button>` : ""}${n >= q.over ? "" : '<a class="big alt" href="https://hevy.com/plans" target="_blank" rel="noopener">Upgrade to Hevy Pro</a><p class="small">Already on Pro? Ignore this and carry on.</p>'}</section>`;
+  /* a new routine, once there's room for it */
+  function openMake(id, fresh) {
+    const next = making(id, fresh); madeFor = null;
+    openSheet(isFull() && !going().length ? { room: true, next } : next);
   }
   function roomSheet() {
-    const max = bare(editing()).length, l = byUse(), on = going().map(r => r.id);
-    return `<div class="shh"><h2 id="sht">Which ones can go?</h2>${CLOSE}</div><p class="small">These aren't in your split. Tick up to ${max}, one for each routine you still need.</p>
-      <ul class="pickl">${l.map(([r, t], i) => `<li><label><input type="checkbox" id="rg-${i}" data-goes="${esc(r.id)}"${on.includes(r.id) ? " checked" : on.length >= max ? " disabled" : ""}><span><b>${esc(r.title)}</b><small>${aboutOld(r, t)}</small></span></label></li>`).join("")}</ul>
-      <p class="small">Hevy doesn't let apps delete routines, so each one is replaced for good when you save a new one. Workouts you've already logged stay.</p><button type="button" class="big" data-x>Done</button>`;
+    const max = bare(editing()).length, l = byUse(), on = going().map(r => r.id), n = real().length;
+    return `<div class="shh"><h2 id="sht">Your Hevy is full</h2>${CLOSE}</div><p class="small">You already have ${plural(n, "routine")} saved in Hevy, and the free plan only allows up to ${FREE}. ${l.length ? "Choose which to remove, or upgrade to Hevy Pro for more." : "They're all in your split, so upgrade to Hevy Pro for more, or take a workout out."}</p>
+      ${l.length ? `<ul class="pickl">${l.map(([r, t], i) => `<li><label><input type="checkbox" id="rg-${i}" data-goes="${esc(r.id)}"${on.includes(r.id) ? " checked" : on.length >= max ? " disabled" : ""}><span><b>${esc(r.title)}</b><small>${aboutOld(r, t)}</small></span></label></li>`).join("")}</ul>
+      <p class="small">Each one goes for good when you save a new routine in its place. Workouts you've logged stay.</p>
+      <button type="button" class="big" id="room-ok"${on.length ? "" : " disabled"}>Carry on</button>` : ""}${upgrade(!l.length)}<button type="button" class="more2" id="pro-yes">I already have Pro</button>`;
   }
-  function outSheet() {
-    const o = sheet.out, l = byUse(), r = spare().find(q => q.id === o.id), name = esc(sheet.title.trim());
-    if (o.sure && r) return `<div class="shh"><h2 id="sht">Replace ${esc(r.title)}?</h2>${CLOSE}</div>
-      <p class="small">${esc(r.title)} and its ${plural(r.exercises.length, "exercise")} will be gone from Hevy for good, with ${name} in its place. Workouts you've already logged stay.</p>${fault()}
-      <button type="button" class="big" id="out-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : "Replace it"}</button><button type="button" class="more2" id="out-back"${sending ? " disabled" : ""}>Go back</button>`;
-    return `<div class="shh"><h2 id="sht">${o.full ? "Your Hevy account is full" : "Replace an old routine"}</h2>${CLOSE}</div>
-      ${o.full ? `<p class="small">Nothing was saved. Free Hevy accounts hold ${FREE} routines, so a split of ${FREE + 1} or more workouts needs Hevy Pro. ${PRO}${l.length ? ", or replace a routine you don't use." : ", or go back and take a workout out of your split."}</p>` : `<p class="small">Pick one that isn't in your split. ${name} takes its place in Hevy.</p>`}
-      ${l.map(([q, t], i) => `<button type="button" class="way" id="ot-${i}" data-out="${esc(q.id)}" ${pressed(o.id === q.id)}>${dot(o.id === q.id)}<span><b>${esc(q.title)}</b><small>${aboutOld(q, t)}</small></span></button>`).join("")}
-      ${l.length ? `<button type="button" class="big" id="out-ask"${r ? "" : " disabled"}>${r ? "Replace " + esc(r.title) : "Pick one to replace"}</button>` : ""}<button type="button" class="more2" id="out-stop">Back to ${name}</button>`;
+  /* A workout whose routine has gone from Hevy, or never had one. Asked when the app opens, one workout at a time. */
+  let askOff = false;
+  function askSheet() {
+    const d = days().find(q => q.id === sheet.ask), name = esc(d.name), o = offer(d) || {};
+    return `<div class="shh"><h2 id="sht">${name} has no routine</h2>${CLOSE}</div><p class="small">${o.lost ? esc(o.w.title) + " isn't in Hevy any more. " : ""}Each workout in your split needs a routine: the list of exercises you do, saved in Hevy.</p>
+      <button type="button" class="big" id="ask-make">${o.lost ? "Recreate it" : o.w ? "Save my recent workout" : "Make one for me"}</button>${spare().length ? '<button type="button" class="big alt" id="ask-link">Choose another routine</button>' : ""}${days().length > 1 ? `<button type="button" class="big alt" id="ask-out">Take ${name} out of my split</button>` : ""}<button type="button" class="more2" id="ask-no">Not now</button>`;
+  }
+  function askMissing() {
+    if (askOff || !who || !D || !D.synced || inSetup() || ed || sending || here() === "split" || document.hidden) return;
+    const [d] = bare(days()); if (!d) return;
+    if (typing() || document.querySelector(".intro, dialog[open]")) return void setTimeout(askMissing, 500);
+    openSheet({ ask: d.id });
+  }
+  /* keep a copy of a linked routine that has just gone from Hevy, so it can be made again. was: the routines before this check */
+  function noteLost(was) {
+    const l = bare(days()), out = {};
+    l.forEach(d => { const r = was.find(q => !q.repeat && d.routines.includes(q.id)); if (r) out[d.id] = { id: r.id, title: r.title, exercises: r.exercises }; else if (S.lost[d.id]) out[d.id] = S.lost[d.id]; });
+    S.lost = out;
   }
   function makeSheet() {
-    if (sheet.out) return outSheet();
     const d = editing().find(q => q.id === sheet.make), l = chosen(), name = esc(d.name), done = id => D.workouts.some(w => w.exercises.some(e => e.exercise_template_id === id)), gone = going()[0];
-    return `<div class="shh"><h2 id="sht">${sheet.w ? "Save as a routine" : `Suggested ${name} routine`}</h2>${CLOSE}</div>
-      <p class="small">${sheet.w ? `What you did on ${date(sheet.w.start_time)}.` : sheet.known ? "Uses exercises and weights you've logged where it can." : `Gradatim+ can't tell what ${name} trains, so this is a full body one. Swap anything that doesn't fit.`}</p>
+    return `<div class="shh"><h2 id="sht">${sheet.lost ? "Recreate this routine" : sheet.w ? "Save as a routine" : `Suggested ${name} routine`}</h2>${CLOSE}</div>
+      <p class="small">${sheet.lost ? "As it was before it went from Hevy, without its rest timers and notes." : sheet.w ? `What you did on ${date(sheet.w.start_time)}.` : !sheet.known ? `Gradatim+ can't tell what ${name} trains, so this is a full body one. Swap anything that doesn't fit.` : !l.some(e => done(e.id)) ? "A simple one to start with. Swap anything you don't like, and add your weights as you go." : "Uses exercises and weights you've logged where it can."}</p>
       ${l.length ? `<label class="f" style="margin-top:14px">Routine name<input id="mr-name" maxlength="60" autocomplete="off" value="${esc(sheet.title)}"></label>
       ${sheet.w ? "" : `<div class="stp"><span><b>Exercises</b></span><button type="button" id="mr-less" data-count="-1" aria-label="Fewer exercises"${sheet.n <= sheet.min ? " disabled" : ""}>&minus;</button><b class="stv" role="status">${sheet.n}</b><button type="button" id="mr-more" data-count="1" aria-label="More exercises"${sheet.n >= sheet.rows.length ? " disabled" : ""}>+</button></div>`}
-      <ul class="mkl">${l.map((e, i) => `<li>${pic(e.id)}<span><b>${esc(e.title)}</b><small>${setText(e.sets)}${sheet.w || done(e.id) ? "" : ". New to you"}</small></span>${!sheet.w && sheet.rows[i].ids.length > 1 ? `<button type="button" class="txt" id="nx-${i}" data-nextx="${i}">Swap<span class="sr"> ${esc(e.title)}</span></button>` : ""}</li>`).join("")}</ul>
-      ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}${gone ? `<p class="small">This takes the place of <b>${esc(gone.title)}</b>, which will be gone from Hevy for good.</p>` : ""}${fault()}
-      <div class="mkgo"><button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Saving to Hevy" : "Save to Hevy"}</button></div>` : '<p class="alert">Your Hevy exercise list hasn\'t loaded. Close this and try again in a moment.</p>'}
-      ${sheet.stand ? "" : sheet.w ? '<button type="button" class="more2" id="mr-new">Suggest a new one instead</button>' : sheet.old ? '<button type="button" class="more2" id="mr-old">Use my recent workout instead</button>' : ""}${gone ? `<button type="button" class="more2" id="mr-keep">Keep ${esc(gone.title)}</button>` : l.length && spare().length ? '<button type="button" class="more2" id="mr-out">Replace an old routine with this</button>' : ""}`;
+      <ul class="mkl">${l.map((e, i) => `<li>${pic(e.id)}<span><b>${esc(e.title)}</b><small>${setText(e.sets)}${sheet.w || done(e.id) || !l.some(x => done(x.id)) ? "" : ". New to you"}</small></span>${!sheet.w && sheet.rows[i].ids.length > 1 ? `<button type="button" class="txt" id="nx-${i}" data-nextx="${i}">Swap<span class="sr"> ${esc(e.title)}</span></button>` : ""}</li>`).join("")}</ul>
+      ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}${gone ? `<p class="small">This takes the place of <b>${esc(gone.title)}</b>, which goes from Hevy for good.</p>` : ""}${fault()}
+      <div class="mkgo"><button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Saving to Hevy" : gone ? "Save and remove " + esc(gone.title) : "Save to Hevy"}</button></div>` : '<p class="alert">Your Hevy exercise list hasn\'t loaded. Close this and try again in a moment.</p>'}
+      ${sheet.stand ? "" : sheet.w ? '<button type="button" class="more2" id="mr-new">Make a new one instead</button>' : sheet.old ? '<button type="button" class="more2" id="mr-old">Use my recent workout instead</button>' : ""}${gone ? '<button type="button" class="more2" id="mr-room">Change which one goes</button>' : ""}`;
   }
   async function saveRoutine(over = null) {
-    const { make, stand } = sheet, title = sheet.title.trim();
+    const { make, stand, lost, w } = sheet, old = stand || (lost ? w : null), title = sheet.title.trim();
     sheet.bad = !title ? "Give it a name first." : D.routines.some(r => !r.repeat && r !== over && r.title.trim().toLowerCase() === title.toLowerCase()) ? "You already have a routine with that name in Hevy. Change the name first." : "";
-    if (sheet.bad) { sheet.out = null; return drawSheet(); }
+    if (sheet.bad) return drawSheet();
     const list = chosen().map(({ id, sets }) => ({ id, sets }));
     sending = true; wrong = ""; drawSheet();
     while (running) await new Promise(r => setTimeout(r, 120));
@@ -945,26 +958,27 @@
     running = sending = false;
     if (wrong === "signed-out") { box.close(); await forget(); history.replaceState(null, "", "#connect-ended"); return draw(); }
     if (wrong === "changed") refresh(true);
-    if (wrong === "limit") { wrong = ""; sheet.out = { full: true }; }
+    if (wrong === "limit") { wrong = ""; jammed = true; S.pro = false; save(); sheet = { room: true, next: sheet }; }
     if (!made) return drawSheet();
     /* the old routine's top sets and its past workouts aren't the new one's */
     if (over) { S.reused = { ...S.reused, [made.id]: Date.now() }; [S.tops, S.draft && S.draft.tops].forEach(o => o && delete o[made.id]); }
-    /* a stand-in's top sets carry over, because the exercises are the same */
-    if (stand && topsAll()[stand.id]) topsAll()[made.id] = topsAll()[stand.id];
-    setEditing(editing().map(d => d.id === make ? { ...d, routines: [...d.routines.filter(id => !stand || id !== stand.id), made.id] } : d));
-    save(); standIn(); madeFor = make; picking = null; shutSheet(); draw(true);
+    /* top sets carry over from a stand-in, or a routine being made again, because the exercises are the same */
+    if (old && topsAll()[old.id]) topsAll()[made.id] = topsAll()[old.id];
+    setEditing(editing().map(d => d.id === make ? { ...d, routines: [...d.routines.filter(id => !old || id !== old.id), made.id] } : d));
+    if (over) jammed = false;
+    delete S.lost[make]; save(); standIn(); madeFor = make; picking = null; shutSheet(); draw(true); askMissing();
   }
   function cards() {
     const L = editing(), all = D.routines.map(r => ({ r, n: used(r), own: L.find(d => d.routines.includes(r.id)) }));
     const free = all.filter(x => !x.own).map(x => x.r.title);
-    return roomTile() + L.map((d, i) => {
+    return L.map((d, i) => {
       const mine = E.linked(d, D.routines), on = picking === d.id;
       const order = on ? [...all].sort((a, b) => (Split.guess(b.r, tpl) === d.id) - (Split.guess(a.r, tpl) === d.id) || b.n - a.n) : [];
-      const half = mine.length ? `<span class="lk">${mine.map(r => `<span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span>`).join("")}</span>` : `<span class="lk"><span><b>${D.routines.length ? "Link a routine" : "No routines yet"}</b><small>Not linked yet</small></span></span>`;
+      const half = mine.length ? `<span class="lk">${mine.map(r => `<span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span>`).join("")}</span>` : `<span class="lk"><span><b>No routine yet</b></span></span>`;
       return `<section class="glass wo" id="w-${i}" style="--c:${d.color}"><div class="pair${mine.length ? " on" : ""}">
         <div class="day">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="pen" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">${PEN}</button></div>
         <span class="chain">${CHAIN}</span>
-        ${D.routines.length ? `<button type="button" class="rtn" id="p-${i}" data-pick="${i}" aria-expanded="${on}"><span class="sr">Hevy routine for ${esc(d.name)}: </span>${half}<span class="rtm">${on ? "Done" : mine.length ? "Change" : "Choose"}</span></button>` : `<div class="rtn">${half}</div>`}</div>
+        ${D.routines.length ? `<button type="button" class="rtn" id="p-${i}" data-pick="${i}" aria-expanded="${on}"><span class="sr">Hevy routine for ${esc(d.name)}: </span>${half}<span class="rtm">${on ? "Done" : mine.length ? "Change" : "Choose one"}</span></button>` : `<div class="rtn">${half}</div>`}</div>
       ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}${offerRow(d, i)}${!S.draft && mine.length ? topRow(d, i) : ""}</section>`;
     }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
   }
@@ -989,7 +1003,7 @@
         return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3></div></div><div class="tsets" role="group" aria-label="Sets of ${esc(e.title)}">${E.lifting(e).map(([s], j) => { const top = at === j, back = at != null && E.lifting(e)[at] && j > at;
           return `<button type="button" class="tset${top ? " is" : ""}" id="ts-${a}-${i}-${j}" data-top="${a}|${i}|${j}" ${pressed(top)}>${top ? `<span class="top1">${TOP}</span>` : back ? `<span class="back1">${OFF}</span>` : ""}<small class="${top ? "top1" : back ? "back1" : ""}">${top ? "Top set" : back ? "Back-off" : "Set " + (j + 1)}</small>${s.weight_kg > 0 ? `<b>${wt(s.weight_kg)}</b>` : ""}${s.reps ? `<span>× ${s.reps}</span>` : ""}</button>`; }).join("")}</div></section>`; }).join("")}</div>`).join("")}`;
   }
-  const TOPWHY = "Tap the heavy set you do first. The sets after it become back-off sets. Skip any exercise that doesn't have one.";
+  const TOPWHY = "Some people start an exercise with one heavy set, called a top set, then do lighter ones. If you do, tap the heavy one. If not, just carry on.";
   function topSets() {
     const L = topDays(), d = L[tp.i], next = tp.walk && L[tp.i + 1];
     return page(tp.walk ? "Pick your top sets" : esc(d.name) + " top sets", TOPWHY, `${tp.walk ? walked(tp.i, L.length, "") : ""}${setPicker(d)}
@@ -998,18 +1012,20 @@
   const walked = (i, n, step) => `<p class="step">${step}Day ${i + 1} of ${n}</p><div class="walk" aria-hidden="true">${Array.from({ length: n }, (_, j) => `<i${j <= i ? ' class="on"' : ""}></i>`).join("")}</div>`;
 
   /* ---------- setup: 1. pick workouts, 2. link routines, 3. pick top sets ---------- */
+  /* what each ready-made workout trains, for someone new to the names */
+  const ABOUT = { push: "Chest, shoulders, triceps", pull: "Back and biceps", legs: "All of your legs", quads: "Front of your thighs", hams: "Back of your thighs", upper: "Chest, back and arms", lower: "Legs and glutes", full: "A bit of everything", arms: "Biceps and triceps", core: "Abs", cardio: "Running, cycling" };
   function setup() {
     if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false, day: 0, tops: {} };
     const q = S.draft, n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
     if (q.step === 1) {
       const own = [...q.days, ...q.off].filter(d => !Split.READY_MADE.some(p => p.id === d.id)).sort((a, b) => a.id < b.id ? -1 : 1);
       const tiles = [...Split.READY_MADE.map(p => q.days.find(d => d.id === p.id) || q.off.find(d => d.id === p.id) || p), ...own];
-      return page("What's in your split?", `Pick the workouts you rotate through.${n && !q.again ? " The ones that match your Hevy routines are already ticked." : ""}`, `<p class="step">Step 1 of 3</p>
-        <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}</span></button>`; }).join("")}
+      return page("Which workouts do you do?", `Your split is the set of workouts you rotate through. Tap each one you do.${n && !q.again && D.routines.length ? " We've ticked the ones you already have in Hevy." : ""}`, `<p class="step">Step 1 of 3</p>
+        ${n ? "" : '<button type="button" class="big alt" style="margin-top:0" id="starter">Not sure? Start with Push, Pull and Legs</button>'}
+        <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}${ABOUT[d.id] ? `<small>${ABOUT[d.id]}</small>` : ""}</span></button>`; }).join("")}
         <button type="button" class="pk new" id="new"${n >= Split.MAX ? " disabled" : ""}><span class="ti" style="--c:#fff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Make your own</span></button></div>
         <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
-        ${n > FREE && D.routines.filter(r => !r.repeat).length <= FREE ? `<p class="foot" id="pro">Each workout needs its own routine in Hevy, and free Hevy accounts hold ${FREE}. For ${FREE + 1} or more, ${PRO.replace("Upgrade", "upgrade")}.</p>` : ""}
-        ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
+        ${n ? '<button type="button" class="big" id="next">Next: choose routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
     }
     const L = topDays(), lack = bare(q.days), ready = L.length > 0 && !lack.length;
     if (q.step === 3 && ready) {
@@ -1018,8 +1034,8 @@
       return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
         <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
     }
-    return page("Link your routines", `Every workout needs a routine saved in Hevy. ${D.repeats ? "You don't have any yet, so save one for each here." : "Check each match, and save any that are missing."}`, `<p class="step">Step 2 of 3</p>${cards()}
-      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : `<p class="foot" role="status">${lack.length ? needs(lack) + " Save or link one to carry on, or go back and take it out of your split." : ""}</p>`}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
+    return page("Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Check they look right."}`, `<p class="step">Step 2 of 3</p>${cards()}
+      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : `<p class="foot" role="status">${lack.length ? needs(lack) + " Make or choose one to carry on." : ""}</p>`}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
   function editor() {
@@ -1303,8 +1319,7 @@
     if (d.mark) return openSheet({ mark: d.mark, v: marksOf(d.mark).map(num) });
     if (b.id === "mk-reset") return openSheet({ wipe: true });
     if (b.id === "save-w") return openSheet({ save: true });
-    if (b.id === "room-go") return openSheet({ room: true });
-    if (d.make) { madeFor = null; return openSheet(making(editing()[+d.make].id)); }
+    if (d.make) return openMake(editing()[+d.make].id);
     if (d.swap) return openSheet({ m: M[+d.swap], q: "", x: null, mode: "manual", also: [] });
     if (d.putback) return void putBack(d.putback);
     if (d.unswap) { const id = b.id.replace("un-", "sw-"); put("swaps", swapsNow(), d.unswap, null); save(); draw(true); const to = document.getElementById(id); if (to) to.focus({ preventScroll: true }); return; }
@@ -1334,10 +1349,18 @@
     else if (b.id === "bk-undo") { S = JSON.parse(undoTo.S); wear(undoTo.bg, undoTo.hinted); undoTo = null; bkSay = "Import undone."; save(); return draw(true); }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);
     else if (b.id === "leave") return void leave();
-    else if (d.toggle) toggle(d.toggle);
+    else if (d.toggle) {
+      const go = () => { toggle(d.toggle); save(); draw(true); }, q = S.draft.days;
+      if (q.length >= FREE && !isPro() && !q.some(x => x.id === d.toggle)) return openSheet({ pro: true, then: go });
+      return go();
+    }
     else if (d.pick) { const id = editing()[+d.pick].id; picking = picking === id ? null : id; }
     else if (d.edit) { ed = { ...editing()[+d.edit], i: +d.edit }; return turn(); }
-    else if (b.id === "new") { ed = { i: null, name: "", icon: "db", color: "#7cc4ff" }; return turn(); }
+    else if (b.id === "starter") ["push", "pull", "legs"].forEach(toggle);
+    else if (b.id === "new") {
+      const go = () => { ed = { i: null, name: "", icon: "db", color: "#7cc4ff" }; turn(); };
+      return S.draft.days.length >= FREE && !isPro() ? openSheet({ pro: true, then: go }) : go();
+    }
     else if (d.icon) ed.icon = d.icon;
     else if (d.color) ed.color = d.color;
     else if (b.id === "ed-stop") { ed = null; return turn(); }
@@ -1345,6 +1368,7 @@
     else if (b.id === "ed-del") { const l = [...editing()], [gone] = l.splice(ed.i, 1); if (S.draft) S.draft.off.push(gone); setEditing(l); ed = null; return turn(); }
     else if (b.id === "next" || b.id === "prev") {
       const q = S.draft, by = b.id === "next" ? 1 : -1;
+      if (q.step === 1 && q.days.length > FREE && !isPro()) return openSheet({ pro: true, then: () => { q.step = 2; q.day = 0; save(); turn(); } });
       if (q.step === 3) { settle(topDays()[q.day]); if (q.day + by < 0) q.step = 2; else q.day += by; }
       else { q.step += by; q.day = 0; }
       save(); return turn();
@@ -1448,7 +1472,7 @@
       who.name = me.name; /* not known yet if the page was opened offline */
       const old = await Hevy.load(), first = !old || old.user !== who.user;
       const d = await Hevy.sync(who.user, old, say);
-      busy = ""; use(d, mine()); save(); first ? draw() : redraw(); Recaps.update();
+      const was = D.routines; busy = ""; jammed = false; use(d, mine()); noteLost(was); save(); first ? draw() : redraw(); Recaps.update(); setTimeout(askMissing, 60);
     } catch (e) {
       busy = "";
       if (e.code === "signed-out") { await forget(); history.replaceState(null, "", "#connect-ended"); draw(); }

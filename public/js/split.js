@@ -145,7 +145,7 @@ const Split = (() => {
     return [1, 2, 3].map(() => set({ reps: i < 2 ? 8 : 12 }));
   }
   /* a past workout's exercises, as a routine has them */
-  const fromWorkout = w => w.exercises.filter(e => e.sets.length).map(e => ({ id: e.exercise_template_id, title: e.title, sets: e.sets.map(s => ({ type: ["warmup", "dropset", "failure"].includes(s.type) ? s.type : "normal", weight_kg: s.weight_kg > 0 ? s.weight_kg : null, reps: s.reps > 0 ? Math.round(s.reps) : null })) }));
+  const fromWorkout = w => w.exercises.filter(e => e.sets.length).map(e => ({ id: e.exercise_template_id, title: e.title, sets: e.sets.map(s => ({ type: ["warmup", "dropset", "failure"].includes(s.type) ? s.type : "normal", weight_kg: s.weight_kg > 0 ? s.weight_kg : null, reps: s.reps > 0 ? Math.round(s.reps) : null, ...(s.range ? { rep_range: { start: s.range[0], end: s.range[1] } } : {}) })) }));
   return { PLANS, COUNT, named, recent, suggest, setsFor, fromWorkout, MAX, ICONS, COLORS, READY_MADE, make, guess, start, link, clean };
 })();
 if (typeof module !== "undefined") module.exports = Split;
