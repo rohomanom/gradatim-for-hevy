@@ -6,7 +6,7 @@
   "workers_dev": true,
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/oauth/*", "/videos/*"], "not_found_handling": "none" },
   // The client ID is public. The secret, HEVY_CLIENT_SECRET, is set in Cloudflare and never goes in this repository.
-  "vars": { "HEVY_CLIENT_ID": "5099db3a569211c9ad8530cf13c7dd10" },
+  "vars": { "HEVY_CLIENT_ID": "821fd6cfc93198701ea1d37c74a3b19c" },
   // Off, because request logs would hold sign-in codes.
   "observability": { "enabled": false },
   // The test copy, a separate Worker called gradatim-beta with its own Hevy app, so its own client ID and secret. Deploying it with --env test never touches the live app.
