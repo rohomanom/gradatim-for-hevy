@@ -53,7 +53,7 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", about: "About Gradatim+" };
+  const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", about: "About Gradatim+" };
   const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
   /* A speech bubble points at the "?" on each page with a video, until that page's "?" or the bubble is tapped. Settings brings them all back.
      The key doesn't start with BASE, so signing out doesn't bring them back. */
@@ -62,7 +62,8 @@
   try { const l = JSON.parse(localStorage.getItem(HINTS)); if (Array.isArray(l)) hinted = l; } catch (e) {}
   const setHinted = l => { hinted = l; try { localStorage.setItem(HINTS, JSON.stringify(l)); } catch (e) {} };
   function hint(k) {
-    if (k === "about" || hinted.includes(k)) return "";
+    /* no video for these yet */
+    if (["about", "recovery"].includes(k) || hinted.includes(k)) return "";
     /* it fades in once per visit, not each time the page is redrawn */
     const fresh = hintAt !== k; hintAt = k;
     return `<span class="bub${fresh ? " new" : ""}" id="hint"><button type="button" class="hgo" data-help="${k}">First time? Start here</button><button type="button" id="hint-x" aria-label="Dismiss this suggestion">${ICO("M7 7l10 10M17 7L7 17", 2)}</button></span>`;
@@ -551,7 +552,7 @@
     const old = HEAT.filter(([m]) => hrs(m) >= 168), never = HEAT.filter(([m]) => hrs(m) == null), cap = t => t[0].toUpperCase() + t.slice(1);
     return `<section class="glass"><h2 class="label">Muscle recovery</h2><div class="heat2">${HEAT.map(([m, art]) => { const p = rec[m].pct, h = hrs(m), c = p >= E.READY ? "#7ee0b0" : p >= 45 ? "#ffb86b" : "#ff8a94";
         return `<div class="hr">${Art.muscle(art || m, c)}<div><b>${m}</b><small>${p}% recovered</small><div class="pips" aria-hidden="true">${[...Array(10)].map((_, i) => `<i${i < Math.round(p / 10) ? ` style="background:${c}"` : ""}></i>`).join("")}</div><small>${h == null ? "Not trained yet" : h < 24 ? Math.max(1, Math.round(h)) + "h ago" : Math.floor(h / 24) + "d ago"}</small></div></div>`; }).join("")}</div>
-      <p class="nudge">${old.length ? cap(low(old)) + (old.length > 1 || /s$/.test(old[0][0]) ? " haven't" : " hasn't") + " been trained in the last week." : never.length ? cap(low(never)) + (never.length > 1 || /s$/.test(never[0][0]) ? " aren't" : " isn't") + " in your Hevy history yet." : "Every muscle here has been trained in the last week."}</p><p class="small">Estimated from the hours since you last trained each muscle and how many sets you did and your check-ins. <a href="#settings-recovery">Change recovery time</a></p></section>`;
+      <p class="nudge">${old.length ? cap(low(old)) + (old.length > 1 || /s$/.test(old[0][0]) ? " haven't" : " hasn't") + " been trained in the last week." : never.length ? cap(low(never)) + (never.length > 1 || /s$/.test(never[0][0]) ? " aren't" : " isn't") + " in your Hevy history yet." : "Every muscle here has been trained in the last week."}</p><p class="small">Estimated from the hours since you last trained each muscle and how many sets you did and your check-ins. <a href="#recovery-workouts">Change recovery time</a></p></section>`;
   }
   const AXES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes"], REACH = [[7, "Week", "last 7 days"], [30, "Month", "last 30 days"], [91, "3 months", "last 3 months"], [365, "Year", "last year"]];
   let reach = 1;
@@ -762,12 +763,27 @@
     const H = E.HOURS, was = k === "all" ? S.hours.all : E.hoursFor(k, S.hours), v = Math.max(H.min, Math.min(H.max, was + by * H.step));
     if (k === "all") S.hours.all = v; else if (v === S.hours.all) delete S.hours.by[k]; else S.hours.by[k] = v;
   }
-  function hoursTile() {
-    const { all, by } = S.hours, own = Object.keys(by).length;
-    return `<section class="glass" id="recovery"><h2>Recovery time</h2><p class="small">How long until a muscle is ready to train again, after about 10 sets. More sets take longer and fewer take less.</p>
+  /* what the check-ins have taught it about one muscle, in a line */
+  function lesson(x) {
+    const L = E.LEARN;
+    if (x.idle != null && x.idle >= L.gone) return `Not trained for ${x.idle} days, so it's back to your default`;
+    if (x.n < L.need) return `${x.n} of ${L.need} check-ins so far. Using your default`;
+    if (x.idle >= L.idle && x.hours !== x.base) return `Not trained for ${x.idle} days, so it's moving back to ${x.base}h`;
+    return x.hours === x.base ? "Your check-ins match your default" : `${Math.abs(x.hours - x.base)}h ${x.hours < x.base ? "shorter" : "longer"} than your default`;
+  }
+  function recovery() {
+    const { all, by, learn } = S.hours, own = Object.keys(by).length, L = E.LEARN, got = learn ? E.learned(D.workouts, tpl, S.sore, Date.now(), S.hours) : null;
+    return page("Recovery time", "How long until a muscle is ready to train again, after about 10 sets. More sets take longer and fewer take less.", `<section class="glass" id="rt-default"><h2>Your default</h2>
         ${stepper("all", "All muscles", all, dayText(all))}
         <details class="hrs"${openHours ? " open" : ""}><summary>Set each muscle${own ? ` (${own} changed)` : ""}</summary>${E.MUSCLES.map(m => stepper(m, m, E.hoursFor(m, S.hours), by[m] ? "Your own time" : "Same as all muscles")).join("")}</details>
-        ${own || all !== E.HOURS.usual ? `<button type="button" class="big alt" id="h-reset">Back to ${E.HOURS.usual} hours for all</button>` : ""}</section>`;
+        ${own || all !== E.HOURS.usual ? `<button type="button" class="big alt" id="h-reset">Back to ${E.HOURS.usual} hours for all</button>` : ""}</section>
+      <section class="glass" id="rt-learn"><div class="swr"><h2 id="learn-t">Learn from my check-ins</h2><button type="button" class="switch" id="learn" role="switch" aria-checked="${learn}" aria-labelledby="learn-t"></button></div>
+        <p class="small">${learn ? "On. Each muscle's time adjusts to how sore you say it gets." : "Off. Every muscle uses your default. A check-in still moves the time for that session."}</p>
+        <ul class="reads"><li><b>It needs ${L.need} check-ins</b><small>A muscle needs at least ${L.need} answers in the last ${L.days} days. Until then, it uses your default.</small></li>
+        <li><b>Your answers move the time</b><small>No soreness makes it shorter. Being sore for longer makes it longer.</small></li>
+        <li><b>It resets after a break</b><small>If you don't train a muscle for ${L.idle} days, its time starts moving back to your default. It's fully back after ${L.gone} days.</small></li></ul></section>
+      ${got ? `<section class="glass" id="rt-now"><h2>Your times now</h2><p class="small">Used from your next session.</p>${E.MUSCLES.map(m => `<div class="rm"><span>${m}<small>${lesson(got[m])}</small></span><b>${got[m].hours}h</b></div>`).join("")}</section>` : ""}`,
+      location.hash === "#recovery-workouts" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#settings">Settings</a>');
   }
   function settings() {
     const L = days();
@@ -776,7 +792,7 @@
       <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>For strength levels, until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
-      ${hoursTile()}
+      <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
       <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a lift moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
@@ -786,7 +802,7 @@
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
       <a class="glass go2" href="#about"><h2>About Gradatim+</h2><small>What it's for and what the name means</small></a>
-      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-recovery" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#home">Home</a>');
+      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   const about = () => page("About Gradatim+", "Lift a little more, step by step.", `<section class="glass"><h2>What it's for</h2>
@@ -850,7 +866,7 @@
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { home, today, workouts, workout, progress, split, settings, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
+  const VIEWS = { home, today, workouts, workout, progress, split, settings, recovery, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -863,7 +879,7 @@
     if (who && !adding && !S.set) greet();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
-    nav.classList.toggle("off", ["settings", "split", "about"].includes(here()));
+    nav.classList.toggle("off", ["settings", "split", "recovery", "about"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
     loop(); deck(); if (D && here() === "checkin") startCheck(); else ci = null;
@@ -883,7 +899,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = ""; ed = picking = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } const part = who && { "#settings-phase": "#phase", "#settings-recovery": "#recovery" }[location.hash]; if (part && $(part)) $(part).scrollIntoView({ block: "center" }); });
+    msg = ""; ed = picking = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -928,7 +944,8 @@
     else if (d.tape) tape = d.tape;
     else if (d.unit) S.unit = d.unit;
     else if (d.hours) setHours(d.hours, +d.by);
-    else if (b.id === "h-reset") S.hours = E.cleanHours();
+    else if (b.id === "h-reset") S.hours = E.cleanHours({ learn: S.hours.learn });
+    else if (b.id === "learn") S.hours.learn = !S.hours.learn;
     else if (b.id === "hints") { setHinted([]); msg = "Done. You'll see them again on each page."; }
     else if (d.bg) { paint(d.bg); try { localStorage.setItem(BG, bg); } catch (x) {} }
     else if (b.id === "sync" || b.id === "retry" || b.id === "resync") return void refresh(true);

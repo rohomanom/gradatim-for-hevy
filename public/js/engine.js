@@ -45,14 +45,15 @@ const Engine = (() => {
      The least recovered recent session decides, so a light day doesn't hide a heavy one.
      feel[muscle] = [{d: date, v: 1 to 5, t: time}], the soreness check-ins, oldest first, one a day.
      hours = {all, by: {muscle: hours}}: the person's own default, as hours until a muscle counts as ready after about 10 sets.
-     It scales the estimate, so bigger and smaller sessions still differ. Check-ins then move the time from there. */
+     It scales the estimate, so bigger and smaller sessions still differ. Check-ins then move the time from there.
+     hours.learn = true lets past check-ins adjust that default for later sessions: see learnAt(). */
   const HOURS = { usual: 56, min: 24, max: 120, step: 4 };
   const hoursFor = (m, hours) => ((hours || {}).by || {})[m] || (hours || {}).all || HOURS.usual;
   /* saved hours, with anything unusable dropped */
   function cleanHours(o) {
     const ok = v => Number.isFinite(v) && v >= HOURS.min && v <= HOURS.max, by = {};
     MUSCLES.forEach(m => { const v = ((o || {}).by || {})[m]; if (ok(v)) by[m] = v; });
-    return { all: ok((o || {}).all) ? o.all : HOURS.usual, by };
+    return { all: ok((o || {}).all) ? o.all : HOURS.usual, by, learn: (o || {}).learn !== false };
   }
   const needed = (sets, f = 1) => Math.min(96, 24 + sets * 5) * f;
   /* What a check-in does to the time left: 1 halves it, 2 leaves it, 3 to 5 add hours. A push never leaves more than PUSH_MAX hours. */
@@ -62,11 +63,11 @@ const Engine = (() => {
     if (v === 1) return left ? t + left / 2 * HOUR : ready;
     return PUSH[v] ? t + Math.max(left, Math.min(left + PUSH[v], PUSH_MAX)) * HOUR : ready;
   }
-  /* saved check-ins, with anything unusable or older than a fortnight dropped */
+  /* saved check-ins, with anything unusable or too old to learn from dropped */
   function cleanFeel(o, now = Date.now()) {
     const out = {};
     MUSCLES.forEach(m => {
-      const a = (Array.isArray((o || {})[m]) ? o[m] : []).filter(x => x && [1, 2, 3, 4, 5].includes(x.v) && Number.isFinite(x.t) && /^\d{4}-\d\d-\d\d$/.test(x.d) && now - x.t < 14 * 864e5).map(({ d, v, t }) => ({ d, v, t })).sort((x, y) => x.t - y.t);
+      const a = (Array.isArray((o || {})[m]) ? o[m] : []).filter(x => x && [1, 2, 3, 4, 5].includes(x.v) && Number.isFinite(x.t) && /^\d{4}-\d\d-\d\d$/.test(x.d) && now - x.t < KEEP_DAYS * 864e5).map(({ d, v, t }) => ({ d, v, t })).sort((x, y) => x.t - y.t);
       if (a.length) out[m] = a;
     });
     return out;
@@ -77,15 +78,56 @@ const Engine = (() => {
     if (!out[m].length) delete out[m];
     return out;
   }
+  /* ---------- learning from check-ins ---------- */
+  /* A muscle needs LEARN.need answers in LEARN.days days. After LEARN.idle days without training, what was learned fades, and is gone by LEARN.gone.
+     lo and hi limit how far it can move from the default. KEEP_DAYS covers the oldest answer a session still on the recovery scale can use. */
+  const LEARN = { need: 4, days: 30, idle: 14, gone: 28, lo: 0.6, hi: 1.6 }, KEEP_DAYS = 75, DAY = 864e5;
+  const fade = gap => Math.max(0, Math.min(1, (LEARN.gone - gap / DAY) / (LEARN.gone - LEARN.idle)));
+  /* each muscle's sessions, oldest first. main: one the check-in would ask about */
+  function sessionsOf(workouts, tpl) {
+    const out = {};
+    MUSCLES.forEach(m => out[m] = []);
+    workouts.forEach(w => { const vec = load(w.exercises, tpl), main = mainMuscles(vec); for (const m in vec) out[m].push({ t: +new Date(w.end_time), sets: vec[m], main: main.includes(m) }); });
+    MUSCLES.forEach(m => out[m].sort((a, b) => a.t - b.t));
+    return out;
+  }
+  /* What one muscle's time is for a session at time t, going only by what came before it. A session's own answers move that session, then teach the next.
+     Each answered session is replayed from the default: how much longer or shorter its check-ins made it is what it teaches, and the average is used.
+     Measuring from the default, not from the learned time, stops the learning feeding on itself. */
+  function learnAt(list, feel, base, t) {
+    const past = list.filter(s => s.t < t), last = past[past.length - 1], none = { base, hours: base, n: 0, idle: null };
+    if (!last) return none;
+    const at = Math.min(t, last.t + LEARN.idle * DAY), said = feel.filter(a => a.t <= t), n = said.filter(a => a.t <= at && a.t > at - LEARN.days * DAY).length, idle = Math.floor((t - last.t) / DAY);
+    if (n < LEARN.need) return { ...none, n, idle };
+    const moves = [];
+    let keep = 1, next = t, until = t;
+    for (let i = past.length - 1; i >= 0 && past[i].t > at - (LEARN.days + ASK_DAYS) * DAY; i--) {
+      const s = past[i];
+      keep = Math.min(keep, fade(next - s.t)); next = s.t;
+      if (!s.main) continue;
+      const own = said.filter(a => a.t > s.t && a.t <= until); until = s.t;
+      if (!own.some(a => a.t > at - LEARN.days * DAY)) continue;
+      const plan = needed(s.sets, base / HOURS.usual) * READY / 100 * HOUR, to = own.reduce((r, a) => moved(r, a.v, a.t), s.t + plan);
+      moves.push((Math.max(LEARN.lo, Math.min(LEARN.hi, (to - s.t) / plan)) - 1) * keep);
+    }
+    const by = moves.length ? moves.reduce((a, b) => a + b, 0) / moves.length : 0;
+    return { base, hours: Math.max(HOURS.min, Math.min(HOURS.max, Math.round(base * (1 + by)))), n, idle };
+  }
+  /* for the Recovery time page: {muscle: {base, hours, n, idle}}, where hours is what the next session gets, n the answers counted and idle the days since training */
+  function learned(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
+    const list = sessionsOf(workouts, tpl);
+    return Object.fromEntries(MUSCLES.map(m => [m, learnAt(list[m], feel[m] || [], hoursFor(m, hours), now)]));
+  }
   function recovery(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
-    const out = {}, steps = {};
+    const out = {}, steps = {}, list = hours && hours.learn ? sessionsOf(workouts, tpl) : null;
+    const time = (m, t) => list && (feel[m] || []).length >= LEARN.need ? learnAt(list[m], feel[m], hoursFor(m, hours), t).hours : hoursFor(m, hours);
     MUSCLES.forEach(m => { out[m] = { pct: 100, last: null, sets7: 0, sets28: 0, ready: null }; steps[m] = []; });
     newestFirst(workouts).forEach(w => {
       const end = +new Date(w.end_time), h = (now - end) / HOUR;
       if (h < 0) return;
       const vec = load(w.exercises, tpl);
       for (const m in vec) {
-        const o = out[m], need = needed(vec[m], hoursFor(m, hours) / HOURS.usual);
+        const o = out[m], need = needed(vec[m], (h < 672 ? time(m, end) : hoursFor(m, hours)) / HOURS.usual);
         if (!o.last) o.last = w.start_time;
         if (h < 168) o.sets7 += vec[m];
         if (h < 672) o.sets28 += vec[m];
@@ -408,6 +450,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { find, planned, HOURS, hoursFor, cleanHours, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
+  return { find, planned, HOURS, LEARN, hoursFor, cleanHours, learned, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

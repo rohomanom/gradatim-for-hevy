@@ -13,8 +13,8 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 ## Layout
 - `src/worker.js`: Hevy sign-in, the Hevy proxy, routine writes (`POST /api/routine`), and `/videos/*` in ranges for iPhones. No database; the token sits in an encrypted cookie.
 - `public/js/app.js`: every screen. `VIEWS` maps `#route` to a function; `HELP` lists the help videos, and a new screen needs an entry. `greet()` plays `videos/onboarding.mp4` once before setup.
-- `hint()` in app.js draws the "First time? Start here" bubble at each "?" (class `.bub`). Pages already dismissed are in localStorage `gradatim-hints-seen`.
-- `public/js/engine.js`: suggestions, recovery, target weights, levels, swaps. `trends.js`: Progress maths. `split.js`: ready-made workouts. `hevy.js`: fetching and tidying Hevy data. `body.js`: muscle figure. `art.js`: badges. `league.js`: level-up screens. `intro.js`: opening animation and the app's name.
+- `hint()` in app.js draws the "First time? Start here" bubble at each "?" (class `.bub`). It leaves out pages with no video yet (`about`, `recovery`). Pages already dismissed are in localStorage `gradatim-hints-seen`.
+- `public/js/engine.js`: suggestions, recovery, target weights, levels, swaps. `learnAt()` there works out recovery times from check-ins. `trends.js`: Progress maths. `split.js`: ready-made workouts. `hevy.js`: fetching and tidying Hevy data. `body.js`: muscle figure. `art.js`: badges. `league.js`: level-up screens. `intro.js`: opening animation and the app's name.
 - `public/css/app.css`: all styling except `league.css`. `.glass` is a tile, `.dock` the fade behind the tabs, `.lid` the top edge.
 - Hevy data is in IndexedDB; choices are in localStorage (`primed-v1:<user>`).
 

@@ -39,7 +39,7 @@ test("training a muscle again starts its check-ins again", () => {
   const next = { ...D.workouts.find(w => w.routine_id === "r-push"), id: "new", start_time: new Date(now + 48 * H).toISOString(), end_time: new Date(now + 49 * H).toISOString() };
   const c = E.checks([next, ...D.workouts], tpl, say("Chest", 1), now + 73 * H).find(x => x.m === "Chest"); assert.equal(c.prev, null); assert.equal(c.ago, 1);
 });
-test("bad saved check-ins are dropped", () => assert.deepEqual(E.cleanFeel({ Chest: [{ d: "2026-12-22", v: 9, t: now }, { d: "2026-12-22", v: 3, t: now }, null], Back: "x", Quads: [{ d: "2026-11-01", v: 2, t: now - 40 * 864e5 }] }, now), { Chest: [{ d: "2026-12-22", v: 3, t: now }] }));
+test("bad saved check-ins are dropped", () => assert.deepEqual(E.cleanFeel({ Chest: [{ d: "2026-12-22", v: 9, t: now }, { d: "2026-12-22", v: 3, t: now }, null], Back: "x", Quads: [{ d: "2026-10-03", v: 2, t: now - 80 * 864e5 }] }, now), { Chest: [{ d: "2026-12-22", v: 3, t: now }] }));
 test("your pick wins, and says what isn't ready", () => { const { s } = go({}, "r-push"); assert.equal(s.kind, "pick"); assert.match(s.why, /Still recovering/); });
 test("trimming fits the time and keeps main lifts", () => {
   const p = E.pace(D.workouts);
@@ -101,7 +101,35 @@ test("the hours shown are when a 10-set muscle turns ready", () => {
   const T = { x: { id: "x", primary_muscle_group: "chest" } }, w = h => [{ start_time: new Date(now - h * 36e5 - 36e5).toISOString(), end_time: new Date(now - h * 36e5).toISOString(), exercises: [{ exercise_template_id: "x", sets: Array(10).fill({ type: "normal", reps: 8 }) }] }];
   for (const all of [24, 56, 96]) { assert.ok(E.recovery(w(all + 1), T, {}, now, { all, by: {} }).Chest.pct >= E.READY); assert.ok(E.recovery(w(all - 2), T, {}, now, { all, by: {} }).Chest.pct < E.READY); }
 });
-test("bad saved hours are dropped", () => assert.deepEqual(E.cleanHours({ all: "x", by: { Chest: 9999, Back: 72, Nope: 48 } }), { all: 56, by: { Back: 72 } }));
+test("bad saved hours are dropped", () => assert.deepEqual(E.cleanHours({ all: "x", by: { Chest: 9999, Back: 72, Nope: 48 } }), { all: 56, by: { Back: 72 }, learn: true }));
+{
+  const T = { x: { id: "x", primary_muscle_group: "chest" } }, day = 864e5, hours = { all: 56, by: {}, learn: true }, off = { ...hours, learn: false };
+  const w = d => ({ start_time: new Date(now - d * day - H).toISOString(), end_time: new Date(now - d * day).toISOString(), exercises: [{ exercise_template_id: "x", sets: Array(10).fill({ type: "normal", reps: 8 }) }] });
+  /* a session on each of these days ago, answered v a day later */
+  const run = (ds, v) => [ds.map(w), { Chest: ds.map(d => ({ d: E.ymd(now - (d - 1) * day), v, t: now - (d - 1) * day })).filter(a => a.t < now) }];
+  const chest = (ds, v, h = hours, at = now) => E.learned(...(([a, f]) => [a, T, f])(run(ds, v)), at, h).Chest;
+  test("learning needs 4 answers in 30 days", () => {
+    assert.equal(chest([12, 9, 6], 1).hours, 56); assert.equal(chest([12, 9, 6], 1).n, 3);
+    assert.ok(chest([12, 9, 6, 3], 1).hours < 56); assert.equal(chest([40, 9, 6, 3], 1).hours, 56, "one is too old");
+  });
+  test("no soreness shortens, 2 leaves it, soreness lengthens, all within limits", () => {
+    const ds = [12, 9, 6, 3], [a, b, c, d] = [1, 2, 3, 5].map(v => chest(ds, v).hours);
+    assert.ok(a < b && b === 56 && c > b && d > c); assert.ok(a >= 24 && d <= Math.round(56 * E.LEARN.hi));
+    assert.equal(chest(ds, 5, { ...hours, by: { Chest: 120 } }).hours, 120); assert.equal(chest(ds, 2, { ...hours, by: { Chest: 80 } }).hours, 80);
+  });
+  test("a break moves it back to the default between day 14 and day 28", () => {
+    const ds = [12, 9, 6, 3], at = d => chest(ds, 5, hours, now + (d - 3) * day).hours, full = at(3);
+    assert.equal(at(13), full); assert.ok(at(18) < full && at(18) > at(24) && at(24) > 56); assert.equal(at(28), 56); assert.equal(at(40), 56);
+    /* coming back after the break doesn't bring the old time straight back */
+    const [ws, f] = run([29, 26, 24, 22], 5), after = E.learned([...ws, w(1)], T, f, now, hours).Chest.hours; assert.ok(after < full && after >= 56);
+  });
+  test("recovery uses the learned time only when it's on, and a session's own answers don't change its starting point", () => {
+    const [ws, f] = run([13, 10, 7, 4, 1], 5), ready = (feel, h) => E.recovery(ws, T, feel, now, h).Chest.ready;
+    assert.ok(ready(f, hours) > ready(f, off)); assert.equal(ready({ Chest: f.Chest.slice(0, 3) }, hours), ready({ Chest: f.Chest.slice(0, 3) }, off));
+    const today = E.answer(f, "Chest", 2, now); assert.equal(ready(today, hours), ready(f, hours));
+  });
+  test("answers are kept long enough to learn from", () => { const f = E.cleanFeel({ Chest: [40, 80].map(d => ({ d: E.ymd(now - d * day), v: 1, t: now - d * day })) }, now); assert.equal(f.Chest.length, 1); });
+}
 test("search finds any exercise by its words, done ones first, and never mixes timed with counted", () => {
   const ex = { exercise_template_id: "bench" }, ids = (q, skip) => E.find(ex, q, D.workouts, tpl, skip).map(x => x.id);
   assert.deepEqual(ids("press machine").sort(), ["benchm", "legpress"]); assert.equal(ids("press machine")[0], "legpress");
