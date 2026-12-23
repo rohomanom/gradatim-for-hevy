@@ -1,23 +1,26 @@
-/* Plays when a muscle group changes level: the tile zooms in, the wheel of muscles spins and lands on it, the step on the logo climbs or drops, then it zooms back out.
+/* Plays when a muscle group changes level: the tile zooms in, the wheel of muscles spins and lands on it, the logo appears and its step climbs or drops,
+   the bar and words follow, then it zooms back out.
    play([{id, name, from, to, note, part}], wheel, seek) shows them one at a time. wheel: { items: [{ name, i, fig(colour) }], at: the muscle it starts on }.
    seek() scrolls to the tile and returns its logo, or null when it isn't on screen; seek(id) also turns the tile's own wheel to that muscle.
    Moves on by itself; a tap, Enter or Escape is quicker. With Reduce Motion it's a still screen that waits for a tap. */
 const League = (() => {
   const LN = Engine.LEVELS, esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const R = (a, b) => a + Math.random() * (b - a), OUT = "cubic-bezier(.15,.8,.3,1)", IO = "cubic-bezier(.65,0,.3,1)";
-  /* zoom in, start and length of the spin, land on the new level, start zooming out: seconds */
-  const ZOOM = .75, IN = .35, SPIN = .6, TURN = 2.2, LAND = 3.6, HOLD = 6.4;
+  /* zoom in, start and length of the spin, the logo appears, land on the new level, start zooming out: seconds */
+  const ZOOM = .75, IN = .35, SPIN = .6, TURN = 2.2, LOGO = 2.75, LAND = 4.1, HOLD = 7.4;
   let wheel = null, turned = 0, q = [], el = null, back = null, seek = null, from = null, timer = 0, leaving = false;
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const A = (e, frames, at, len, easing = "linear") => e.animate(frames, { delay: at * 1e3, duration: len * 1e3, easing, fill: "both" });
 
-  /* the badge and the list tile between their places in the page and the zoomed-in view */
+  /* The tile grows as the screen covers it. The logo only shows once the wheel has stopped, and on the way out it flies back to its place in the tile. */
   function zoom(out) {
     const at = out ? 0 : IN, way = f => out ? f.reverse() : f, ic = el.querySelector(".lgi>div"), on = from && from.isConnected;
     A(el.querySelector(".fld"), out ? [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1, offset: .65 }, { opacity: 1 }], at, ZOOM);
-    if (!on) { A(ic, way([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }]), at, ZOOM, IO); return; }
+    if (!out) A(ic, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.06)", offset: .7 }, { opacity: 1, transform: "none" }], LOGO, .45, OUT);
+    else if (!on) A(ic, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.5)" }], 0, ZOOM, IO);
+    if (!on) return;
     const a = from.getBoundingClientRect(), b = el.querySelector(".lgi").getBoundingClientRect(), x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top + a.height / 2 - b.top - b.height / 2;
-    A(ic, way([{ transform: `translate(${x}px,${y}px) scale(${a.width / b.width})` }, { transform: "none" }]), at, ZOOM, IO);
+    if (out) A(ic, way([{ transform: `translate(${x}px,${y}px) scale(${a.width / b.width})` }, { transform: "none" }]), at, ZOOM, IO);
     const tile = from.closest(".glass"), t = tile.getBoundingClientRect();
     tile.style.transformOrigin = `${a.left + a.width / 2 - t.left}px ${a.top + a.height / 2 - t.top}px`;
     const z = A(tile, way([{ transform: "none" }, { transform: `translate(${-x}px,${-y}px) scale(2.4)` }]), at, ZOOM, IO);
@@ -57,32 +60,32 @@ const League = (() => {
   function show(it) {
     const up = it.to > it.from, still = calm(), end = it.to > 3 ? 1 : it.part;
     from = seek && it.id ? seek() : null; leaving = false;
-    const S0 = wheel.items[index(wheel.at)].i, W = strip(it, still);
+    const W = strip(it, still);
     el = document.createElement("div"); el.className = "lg" + (still ? " still" : ""); el.tabIndex = -1; el.style.setProperty("--k", Art.RUNGS.colors[it.to]);
     el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", `${it.name}: ${up ? "promoted" : "demoted"} to ${LN[it.to]}`);
     el.innerHTML = `<i class="fld"></i><div class="lgw" aria-hidden="true">${W.html}</div><h2>${esc(it.name)}</h2><div class="lgi">${still ? "" : `<i class="lgg"></i>${up ? '<i class="lgr"></i><i class="lgr"></i>' + '<i class="lgd"></i>'.repeat(18) : ""}`}<div>${Art.badge(still ? it.to : it.from, 150)}</div></div><div class="lgb"><i style="transform:scaleX(${end})"></i></div>
-      <div class="lgt">${still ? "" : `<p class="was" style="color:${Art.RUNGS.colors[it.from]}" aria-hidden="true">${LN[it.from]}</p>`}<div class="now"><p>${LN[it.to]}</p><small>${up ? "Promoted" : "Demoted"} from ${LN[it.from]}</small><small>${esc(it.note)}</small></div></div>
+      <div class="lgt"><div class="now"><p>${LN[it.to]}</p><small>${up ? "Promoted" : "Demoted"} from ${LN[it.from]}</small><small>${esc(it.note)}</small></div></div>
       <button type="button" class="lgh">Tap to continue${q.length ? `, ${q.length} more` : ""}</button>${q.length ? '<button class="lgx" type="button">Skip all</button>' : ""}`;
     el.addEventListener("click", e => { if (e.target.closest(".lgx")) q = []; leave(); });
     document.body.append(el); el.focus({ preventScroll: true }); spin(W.end, still); wheel.at = it.name;
     if (still) return void (from && seek(it.id));
     /* the tile's own wheel turns while it's covered, so zooming out lands on this muscle */
-    turned = from ? setTimeout(() => seek(it.id), (IN + ZOOM) * 1e3) : 0;
-    if (from) from.style.visibility = "hidden";
+    turned = from ? setTimeout(cover, (IN + ZOOM) * 1e3) : 0;
     zoom(); step(it, up);
-    const $ = s => el.querySelector(s), rise = (e, at) => A(e, [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], at, .35, OUT), S = v => `scaleX(${v})`, full = up ? 1 : 0;
-    A($(".lgw"), [{ opacity: 0, transform: "translateY(-60%)" }, { opacity: 1, transform: "none" }], IN + .1, .6, OUT); rise($("h2"), SPIN + TURN - .5); rise($(".lgb"), SPIN + TURN - .4); rise($(".was"), SPIN + TURN - .4); A($(".lgw i"), { opacity: [0, 1] }, LAND - .1, .4);
-    /* the step starts where the tile's logo had it, and moves to this muscle's old level as the wheel turns */
-    if (S0 != null) $(".sp path").animate([{ transform: `translate(0,${Art.RUNGS.y[S0]}px)`, fill: tint(S0) }, { transform: `translate(0,${Art.RUNGS.y[it.from]}px)`, fill: tint(it.from) }], { delay: SPIN * 1e3, duration: TURN * 1e3, easing: OUT, fill: "backwards" }); $(".was").animate({ opacity: [1, 0] }, { delay: LAND * 1e3 - 50, duration: 250, fill: "forwards" });
-    rise($(".now"), LAND + .25); rise($(".lgh"), LAND + .7);
-    A($(".lgb i"), [{ transform: S(up ? .85 : .15) }, { transform: S(full), offset: .4 }, { transform: S(full), offset: .6 }, { transform: S(end) }], LAND - .7, 1.6, IO);
+    const $ = s => el.querySelector(s), rise = (e, at) => A(e, [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], at, .35, OUT), S = v => `scaleX(${v})`, full = up ? 0 : 1;
+    A($(".lgw"), [{ opacity: 0, transform: "translateY(-60%)" }, { opacity: 1, transform: "none" }], IN + .1, .6, OUT); rise($("h2"), LOGO); A($(".lgw i"), { opacity: [0, 1] }, LAND - .1, .4);
+    /* the rest, once the step has landed */
+    rise($(".now"), LAND + .35); rise($(".lgb"), LAND + .55); A($(".lgb i"), [{ transform: S(full) }, { transform: S(end) }], LAND + .75, .9, IO);
+    rise($(".lgh"), LAND + 1.3);
     timer = setTimeout(leave, HOLD * 1e3);
   }
+  /* once the tile is out of sight: its wheel turns to this muscle, and its logo hides until the big one is back in its place */
+  function cover() { if (from) { seek(wheel.at); from.style.visibility = "hidden"; } }
   function leave() {
     if (!el) return;
     clearTimeout(timer); clearTimeout(turned);
     if (leaving || calm()) return done();
-    leaving = true; if (from) seek(wheel.at);
+    leaving = true; cover();
     /* a tap part way through jumps to the end before zooming out */
     el.getAnimations({ subtree: true }).forEach(a => a.finish());
     const tile = from && from.closest(".glass"); if (tile && tile.lgz) { tile.lgz.cancel(); tile.lgz = null; }
