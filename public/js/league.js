@@ -77,6 +77,7 @@ const League = (() => {
     /* the rest, once the step has landed */
     rise($(".now"), LAND + .35); rise($(".lgb"), LAND + .55); A($(".lgb i"), [{ transform: S(full) }, { transform: S(end) }], LAND + .75, .9, IO);
     rise($(".lgh"), LAND + 1.3);
+    if ($(".lgx")) A($(".lgx"), { opacity: [0, 1] }, IN + ZOOM, .3);
     timer = setTimeout(leave, HOLD * 1e3);
   }
   /* once the tile is out of sight: its wheel turns to this muscle, and its logo hides until the big one is back in its place */
