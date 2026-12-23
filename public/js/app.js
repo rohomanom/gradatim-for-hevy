@@ -30,7 +30,12 @@
   /* a half-finished setup, kept so closing the page doesn't lose it */
   const cleanDraft = q => q && Array.isArray(q.days) ? { step: [2, 3].includes(q.step) ? q.step : 1, day: q.day > 0 ? Math.floor(q.day) : 0, tops: E.cleanTops(q.tops), days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
   let S, unsaved = false;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); unsaved = false; } catch (e) { unsaved = true; } };
+  /* When the phase or goal changed, so a recap is judged by what applied then. The first entry covers everything before it, and a second change in a day replaces the first. */
+  function notePhase() {
+    const l = S.phases, z = l[l.length - 1], d = E.ymd(Date.now()), now = { p: S.phase, g: S.goal }; if (z ? z.p === now.p && z.g === now.g : !now.p) return;
+    S.phases = z ? [...l.filter(q => q.d < d), { d, ...now }] : [{ d: "0000-00-00", ...now }];
+  }
+  const save = () => { notePhase(); try { localStorage.setItem(KEY, JSON.stringify(S)); unsaved = false; } catch (e) { unsaved = true; } };
   /* switch to a set of workouts, with the choices saved for that person */
   function use(data, key) {
     /* in a browser that won't save anything, the choices made since opening the page are the only copy */
@@ -39,9 +44,9 @@
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
     if (held) return;
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, phases: [], recaps: [] };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops);
+    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); notePhase();
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
   }
 
@@ -180,7 +185,7 @@
         <ul>${X.slice(0, 3).map(e => `<li>${esc(e.title.replace(/\s*\([^)]*\)$/, ""))}</li>`).join("")}${X.length > 3 ? `<li class="many">and ${X.length - 3} more</li>` : ""}${X.length > 1 ? `<li class="few">and ${X.length - 1} more</li>` : ""}</ul>
         <a href="#today" draggable="false">See workout, ${Math.round(sets * per)} min</a></div><i class="shade"></i><span class="peek l" aria-hidden="true">${mark(x.day)}</span><span class="peek r" aria-hidden="true">${mark(x.day)}</span><button type="button" class="side" data-card="${i}" aria-label="Choose ${esc(x.day.name)}"></button></article>`;
     };
-    return `<div class="in home">${top()}<h1 tabindex="-1">${on.has(td) ? PRAISE[on.size % PRAISE.length] : hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
+    return `<div class="in home">${Recaps.tab()}${top()}<h1 tabindex="-1">${on.has(td) ? PRAISE[on.size % PRAISE.length] : hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
       ${c.list.length ? `<section class="deck" aria-label="Today's workout">${c.list.map(card).join("")}</section><p class="under" id="under" role="status">${underCards(c)}</p>`
         : `<section class="deck none"><div class="glass"><h2>Nothing to go on yet</h2><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine in Hevy, or log the same workout twice."}</p>${D.routines.length ? '<a class="big" href="#split">Go to my split</a>' : ""}</div></section>`}
       <a class="fires" href="#workouts" aria-label="${plural(n, "week")} in a row. ${did.length ? "Trained this week on " + E.join(did.map(x => x.name)) : "Not trained yet this week"}."><span class="wks">${n ? flame(n) : fire(false)}<span><b>${n}</b>${n === 1 ? "week" : "weeks"}</span></span><span class="dys">${week.map(x => `<span${x.k === td ? ' class="now"' : ""}>${fire(on.has(x.k))}${x.name[0]}</span>`).join("")}</span></a>
@@ -816,6 +821,7 @@
       ${W.length && F.length ? madeOf() : ""}
       ${k ? fold("Tape measurements", `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div><div class="val">${length(latest(M).v)}${on(M)}</div>${track("t", M, { say: length, label: PARTS[k][0], color: "#ffb86b" })}`) : ""}
       ${recoveryTrends()}${strengthTile()}${consistencyTile()}
+      ${fold("Past recaps", Recaps.past())}
       <p class="foot">Tap or slide along a chart to read a value. These are training estimates, not medical advice.</p>`);
   }
 
@@ -1078,7 +1084,7 @@
     nav.classList.toggle("off", ["settings", "split", "recovery", "values", "about"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
-    loop(); deck(); slides(); startWheel(); if (D && here() === "checkin") startCheck(); else ci = null;
+    loop(); Recaps.room(); deck(); slides(); startWheel(); if (D && here() === "checkin") startCheck(); else ci = null;
     const strip = $("#wkd"), picked = $(".wad [aria-pressed=true]");
     if (!keep) {
       scrollTo(0, 0);
@@ -1237,12 +1243,23 @@
   }
   ["pointerdown", "pointermove"].forEach(t => document.addEventListener(t, point)); addEventListener("scroll", unlit, { passive: true });
 
+  /* ---------- recaps ---------- */
+  /* recaps.js decides which are out and plays them; this hands it what it needs */
+  let trained = [], trainedFor = null;
+  Recaps.start({
+    dates: () => { if (!who || !D) return []; if (trainedFor !== D) { trainedFor = D; trained = D.workouts.map(w => E.ymd(w.start_time)); } return trained; },
+    data: () => ({ workouts: D.workouts, tpl, body: D.body, lifts, bests, kind, splitAt: d => E.splitAt(S.split, d), phases: S.phases, goal: S.goal, lb: S.unit === "lb", name: callMe(),
+      source: D, sig: JSON.stringify([S.split, S.phases, S.goal, S.unit, callMe()]) }),
+    gone: () => S.recaps, remove: id => { S.recaps = Backup.recaps([...S.recaps, id]); save(); draw(true); const h = $("h1"); if (h) h.focus({ preventScroll: true }); },
+    sync: () => refresh(), quiet: () => !running && !sheet && !film.open && !tour.open, draw: () => draw(true), say: t => { trouble = t; draw(true); }
+  });
+
   /* ---------- live data ---------- */
   const TROUBLE = { offline: "You're offline.", busy: "Hevy is busy. Wait a few minutes.", hevy: "Couldn't reach Hevy." };
   const mine = () => BASE + ":" + who.user;
   /* back to the sign-in page, leaving nothing of theirs behind */
   function forget() {
-    who = null; D = null; undoTo = null; bkSay = ""; ed = picking = null; calm(); M = []; busy = trouble = ""; gate = "ready";
+    who = null; D = null; undoTo = null; bkSay = ""; ed = picking = null; calm(); M = []; busy = trouble = ""; gate = "ready"; Recaps.forget();
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     paint();
     return Hevy.wipe();
@@ -1266,7 +1283,7 @@
       who.name = me.name; /* not known yet if the page was opened offline */
       const old = await Hevy.load(), first = !old || old.user !== who.user;
       const d = await Hevy.sync(who.user, old, say);
-      busy = ""; use(d, mine()); save(); first ? draw() : redraw();
+      busy = ""; use(d, mine()); save(); first ? draw() : redraw(); Recaps.update();
     } catch (e) {
       busy = "";
       if (e.code === "signed-out") { await forget(); history.replaceState(null, "", "#connect-ended"); draw(); }

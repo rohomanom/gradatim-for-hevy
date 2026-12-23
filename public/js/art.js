@@ -31,4 +31,4 @@ const rung=(y,a)=>`<path ${a} transform="translate(0 ${y})" d="M57 0h32.5a4.5 4.
 const badge=(i,s=36)=>`<svg width="${s}" height="${s}" viewBox="0 0 100 100" role="img" aria-label="${LN[i]}"><g fill="#fff" fill-opacity=".2">${RUNGS.y.map(y=>rung(y,"")).join("")}</g><g class="tr"></g><g class="sp" fill="${RUNGS.colors[i]}">${rung(RUNGS.y[i],"")}</g><path fill="#fff" d="M43 39H12a6 6 0 0 0-6 6v10a6 6 0 0 0 6 6h31z"/><rect x="39" y="8" width="22" height="84" rx="6" fill="#fff"/></svg>`;
 /* gradients and clips the muscle figures use, added to the page once */
 const defs=()=>{if(!document.getElementById("mcl"))document.body.insertAdjacentHTML("beforeend",`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="mcl"><circle cx="22" cy="22" r="21.5"/></clipPath><linearGradient id="mgl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>`);};
-return{muscle,badge,RUNGS,medal,defs}})();
+return{muscle,badge,RUNGS,medal,defs,laurel,star5}})();

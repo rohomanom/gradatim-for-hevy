@@ -1,0 +1,15 @@
+/* The recap tab hanging from the top of Home and the Past recaps list on Progress, from Ben's health hub. The slides' own styles are in js/recap-slides.js. */
+.rc-w{--a:#7cc4ff;--b:#8ff0d0;--g:rgba(90,175,255,.5)}.rc-m{--a:#c79bff;--b:#ff9fc8;--g:rgba(185,130,255,.5)}.rc-y{--a:#ffc65c;--b:#ff8f6b;--g:rgba(255,198,92,.42)}
+.rct{position:absolute;z-index:6;top:0;left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}.rct.new{animation:rcdrop .5s cubic-bezier(.2,.9,.3,1.1) .25s both}
+@keyframes rcdrop{from{transform:translateY(-110%)}}
+.rcb{pointer-events:auto;max-width:596px;border:1px solid rgba(255,255,255,.28);border-top:0;border-radius:0 0 20px 20px;background:linear-gradient(110deg,var(--g),rgba(60,70,130,.55) 65%),color-mix(in srgb,var(--night) 55%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.35);padding-top:env(safe-area-inset-top,0px);overflow:hidden}
+body:has(.home) .rcb,body:has(.home) .rcb *{touch-action:none}
+.rcb.op{width:100%;border-radius:0 0 26px 26px}
+.rch{display:grid;justify-items:center;align-content:end;gap:6px;width:100%;min-height:44px;padding:9px 18px 7px;border:0;background:none;font:600 13px var(--display);white-space:nowrap}.rch i{display:block;width:34px;height:4px;border-radius:9px;background:rgba(255,255,255,.55)}
+.rcb.op .rch{min-height:28px;padding:8px 0}.rcb.op .rch span{display:none}
+.rcr{display:none;align-items:center;gap:12px;padding:16px 8px 0 14px}.rcb.op .rcr{display:flex}
+.rci{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--a),var(--b));color:#08101f;font:600 15px var(--display)}
+.rcx{flex:1;text-align:left}.rcx b{display:block;font:600 16px/1.25 var(--display)}.rcx small{display:block;margin-top:3px;font-size:13px}
+.rcgo{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.92);color:#0b1530;font-weight:600;font-size:14px}.rccl{flex:none;width:40px;height:44px;border:0;background:none;font-size:22px;line-height:1}
+.rcl{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:7px 0;border:0;background:none}.rcl+.rcl{border-top:1px solid var(--hair)}.rcl .rci{width:38px;height:38px;border-radius:12px;font-size:12px}.rcl .rcx b{font-size:15px}.rcl>i{color:var(--mute);font-style:normal;font-size:20px}.rcall{justify-content:center;font-weight:600;font-size:14px}
+#recap{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#05080f;overflow:hidden}#recap::backdrop{background:#05080f}
