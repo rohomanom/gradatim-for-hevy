@@ -3,7 +3,10 @@
 .lg:focus{outline:none}
 .lg>*{position:relative;flex:none}.lg .fld{position:absolute;inset:0}
 .lg h2{font:600 28px/1.15 var(--display);max-width:340px;text-wrap:balance}
-.lgi{width:150px;height:150px;margin:34px 0 58px}.lgi svg{display:block;overflow:visible}
+/* the wheel of muscles at the top: its figures are laid over each other and league.js moves them */
+.lgw{width:min(320px,100%);height:clamp(150px,29vh,250px);-webkit-mask:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask:linear-gradient(transparent,#000 24%,#000 76%,transparent);overflow:hidden}
+.lgw span{position:absolute;inset:0;margin:auto;width:clamp(84px,16vh,136px);height:clamp(84px,16vh,136px);will-change:transform}.lgw svg{display:block;width:100%;height:100%}.lgw span i{position:absolute;inset:0}
+.lgi{width:150px;height:150px;margin:clamp(12px,2.6vh,26px) 0 clamp(16px,4vh,40px)}.lgi svg{display:block;overflow:visible}
 .lgg,.lgr,.lgd{position:absolute;inset:-300px;margin:auto}
 .lgg{width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,var(--k),transparent 68%);opacity:0;pointer-events:none}
 .lgr{width:170px;height:170px;border-radius:50%;border:2px solid var(--k);opacity:0}.lgd{width:9px;height:9px;border-radius:50%;background:var(--k);opacity:0}

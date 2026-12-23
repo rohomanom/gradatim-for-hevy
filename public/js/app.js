@@ -595,7 +595,7 @@
     const box = $("#leagues"); if (!box) return;
     const bw = bodyweight(), title = g => g.i != null ? E.LEVELS[g.i] : g.open && bw ? "Not placed" : "No level";
     const text = g => g.i != null ? g.i > 3 ? "The highest level" : `${Math.round(g.part * 100)}% of the way to ${E.LEVELS[g.i + 1]}` : !g.open ? "There's no fair standard for this one" : bw ? `Log ${/^[aeiou]/.test(g.missing[0]) ? "an" : "a"} ${g.missing[0]} to place it` : 'Needs your bodyweight. <a href="#settings">Add it in Settings</a>';
-    Wheel.mount(box, leagues.map(g => ({ name: g.name, html: Art.muscle(g.name === "Back" ? "Lats" : g.muscles[0], g.i == null ? "#8f97ad" : Art.RUNGS.colors[g.i]), i: g.i, part: g.part, by: g.i == null ? "" : trend(g.by, x => Math.round(x), 1, 0.5), title: title(g), text: text(g) })), onMuscle, name => {
+    Wheel.mount(box, leagues.map(g => ({ name: g.name, html: muscleArt(g, g.i == null ? "#8f97ad" : Art.RUNGS.colors[g.i]), i: g.i, part: g.part, by: g.i == null ? "" : trend(g.by, x => Math.round(x), 1, 0.5), title: title(g), text: text(g) })), onMuscle, name => {
       onMuscle = name; $("#mname").textContent = name + " lifts"; $("#mlist").innerHTML = muscleLifts(leagues.find(g => g.name === name));
     });
   }
@@ -672,12 +672,16 @@
       ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
       ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${esc(e.title)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
   }
-  /* turns the wheel to a muscle and returns the logo, for the zoom */
+  /* brings the tile into view and returns its logo, for the zoom; with a name, turns the wheel to that muscle */
   function seekLeague(name) {
     const tile = here() === "workouts" && $("#leagues"); if (!tile) return null;
+    if (name) return Wheel.go(name);
     tile.scrollIntoView({ block: "center", behavior: "instant" });
-    return Wheel.go(name);
+    return $("#wlogo svg");
   }
+  const muscleArt = (g, c) => Art.muscle(g.name === "Back" ? "Lats" : g.muscles[0], c);
+  /* the wheel for the level change screens */
+  const zoomWheel = L => ({ items: L.filter(g => g.open || g.rest.length).map(g => ({ name: g.name, i: g.i, fig: c => muscleArt(g, c) })), at: onMuscle || "Chest" });
   /* what to aim for: the next level up, or the one just lost */
   const nextUp = (i, part, up) => i > 3 ? "That's the highest level there is" : up ? `${Math.round(part * 100)}% of the way to ${E.LEVELS[i + 1]}` : `${Math.max(1, Math.round((1 - part) * 100))}% to go to win ${E.LEVELS[i + 1]} back`;
   /* Level changes since Workouts was last opened, for the promotion screens. The first look only remembers where things stand.
@@ -687,12 +691,13 @@
     if (document.querySelector(".intro, dialog[open]")) return void setTimeout(levelUps, 500);
     const old = S.std === STD && S.levels || {}, mix = S.mix || {}, list = [];
     S.levels = { ...old }; S.mix = { ...mix };
-    muscleLeagues().filter(g => g.i != null).forEach(g => {
+    const now = muscleLeagues();
+    now.filter(g => g.i != null).forEach(g => {
       const was = old[g.name], ids = g.counted.map(x => x.L.id).sort().join();
       if (was != null && was !== g.i && (g.i > was || mix[g.name] === ids)) list.push({ id: g.name, name: g.name, from: was, to: g.i, part: g.part, note: nextUp(g.i, g.part, g.i > was) });
       S.levels[g.name] = g.i; S.mix[g.name] = ids;
     });
-    S.std = STD; save(); League.play(list, seekLeague);
+    S.std = STD; save(); League.play(list, zoomWheel(now), seekLeague);
   }
 
   /* ---------- progress ---------- */
@@ -1030,7 +1035,7 @@
     if (d.week) { const s = $("#wkd"); return s.scrollBy({ left: +d.week * s.scrollWidth / WEEKS, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
     else if (b.id === "mrs") moreMonth = !moreMonth;
     else if (d.month) { month = d.month; moreMonth = false; }
-    else if (b.id === "levels") { return League.play([{ name: "Chest", from: 1, to: 2, part: .05, note: nextUp(2, .05, true) }, { name: "Quads", from: 2, to: 1, part: .95, note: nextUp(1, .95, false) }]); }
+    else if (b.id === "levels") { return League.play([{ name: "Chest", from: 1, to: 2, part: .05, note: nextUp(2, .05, true) }, { name: "Quads", from: 2, to: 1, part: .95, note: nextUp(1, .95, false) }], { ...zoomWheel(muscleLeagues()), at: "Biceps" }); }
     else if (d.phase) S.phase = S.phase === d.phase ? null : d.phase;
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;

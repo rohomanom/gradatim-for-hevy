@@ -15,14 +15,18 @@ const Wheel = (() => {
     $("#wname").textContent = g.title; $("#wby").innerHTML = g.by; $("#wtext").innerHTML = g.text;
     el.setAttribute("aria-valuenow", k + 1); el.setAttribute("aria-valuetext", `${g.name}, ${g.title}`);
   }
+  /* where a figure d places from the middle sits, for a wheel with p pixels between figures. league.js uses it too. */
+  function place(d, p) {
+    const R = p * 1.31, q = Math.abs(d), a = d * .62;
+    return { opacity: Math.max(0, 1 - q * .36), transform: `translate(${-R * (1 - Math.cos(a))}px,${R * Math.sin(a) - d * p}px) rotate(${a * 22}deg) scale(${1 - Math.min(q, 1.6) * .3})` };
+  }
   function paint() {
     const p = pitch(); if (!p) return;
-    const pos = el.scrollTop / p, R = p * 1.31, lo = Math.floor(pos), t = pos - lo, n = G.length;
+    const pos = el.scrollTop / p, lo = Math.floor(pos), t = pos - lo, n = G.length;
     figs.forEach((e, i) => {
-      const d = i - pos, q = Math.abs(d), a = d * .62;
+      const d = i - pos, q = Math.abs(d);
       if (q > 2.2) { e.style.visibility = "hidden"; return; }
-      e.style.visibility = ""; e.style.opacity = Math.max(0, 1 - q * .36);
-      e.style.transform = `translate(${-R * (1 - Math.cos(a))}px,${R * Math.sin(a) - d * p}px) rotate(${a * 22}deg) scale(${1 - Math.min(q, 1.6) * .3})`;
+      e.style.visibility = ""; Object.assign(e.style, place(d, p));
       e.lastElementChild.style.opacity = Math.max(0, 1 - q * 2.4);
     });
     /* the logo and bar follow the finger, easing so each level holds for a moment */
@@ -62,5 +66,5 @@ const Wheel = (() => {
     rested = (G.find(g => g.name === start) || G[0]).name; go(rested);
   }
   addEventListener("resize", () => { if (el && el.isConnected) go(rested); });
-  return { mount, go };
+  return { mount, go, place };
 })();
