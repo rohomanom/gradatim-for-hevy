@@ -1,7 +1,7 @@
 /* What each level takes, by sex, bodyweight and age. Squat, bench press and deadlift are fitted to OpenPowerlifting contest results
    (public domain, https://www.openpowerlifting.org). Every other lift is an estimated share of one of those three, not a measurement.
-   The shares for pulldown, seated press, preacher curl and leg press come from two studies of students' 10-rep maxes, 1,095 men (doi 10.47206/ijsc.v1i1.40) and
-   371 women (doi 10.47206/ijsc.v2i1.138), both CC BY 4.0. Don't tune these to Strength Level's tables: its terms don't allow that without a licence. README.md says how the cut-offs were picked. */
+   The shares for pulldown, seated press, preacher curl and leg press come from two studies of students' 10-rep maxes, 1,095 men (https://journal.iusca.org/index.php/Journal/article/view/40) and
+   371 women (https://doaj.org/article/56ef004b5f844864afbd4531896a62ba), both CC BY 4.0. Don't tune these to Strength Level's tables: its terms don't allow that without a licence. README.md says how the cut-offs were picked. */
 const Standards = (() => {
   /* one-rep max at the start of Intermediate, Advanced and Elite, as [kg at 80 kg bodyweight, b, c]: kg * exp(b x + c x²), x = ln(bodyweight / 80) */
   const FIT = {
