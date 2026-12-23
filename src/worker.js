@@ -1,4 +1,4 @@
-/* Primed's backend. It signs people in with Hevy and passes read-only requests on. It has no database:
+/* Gradatim+'s backend. It signs people in with Hevy and passes read-only requests on. It has no database:
    Hevy's tokens live in an encrypted cookie that only this Worker can open, and workouts pass straight through to the browser. */
 const COOKIE = "__Host-primed", STATE = "__Host-primed-state", DAYS = 90;
 const enc = new TextEncoder(), dec = new TextDecoder();

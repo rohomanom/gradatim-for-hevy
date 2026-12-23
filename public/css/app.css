@@ -18,6 +18,7 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .in{max-width:760px;margin:0 auto;padding-inline:max(18px,env(safe-area-inset-left,0px))}
 .field{background:var(--field);color:#fff;padding-block:calc(16px + env(safe-area-inset-top,0px)) 22px}
 .field small{color:#ffe3dc}
+.wm{white-space:nowrap}.wm svg{width:.74em;height:.74em;margin:0 0 .18em .1em;vertical-align:baseline}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-weight:750;font-stretch:118%}
 .top span:last-child{font:600 13px var(--text);background:var(--deep);border-radius:99px;padding:5px 12px}
 .why{margin-top:10px;font-size:17px;line-height:1.42;max-width:44ch}

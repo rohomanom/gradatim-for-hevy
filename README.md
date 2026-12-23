@@ -1,10 +1,10 @@
-# Primed for Hevy
+# Gradatim+ for Hevy
 
 **Open it, see what to train, how long it'll take and what to lift.**
 
-Primed is a companion for [Hevy](https://hevy.com). It reads your workouts and routines, estimates which muscles have recovered, and picks the session in your split that's due and ready.
+Gradatim+ is a companion for [Hevy](https://hevy.com). It reads your workouts and routines, estimates which muscles have recovered, and picks the session in your split that's due and ready.
 
-Live app: https://primed.primed-app.workers.dev
+Live app: https://gradatim.gradatim-app.workers.dev
 
 > Independent project. Not made or endorsed by Hevy.
 

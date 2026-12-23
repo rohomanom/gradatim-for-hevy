@@ -33,7 +33,7 @@
     const now = Date.now(), rec = E.recovery(D.workouts, tpl, S.feel, now), pick = S.pick && S.pick.d === E.ymd(now) ? S.pick.id : null;
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick, now }) };
   }
-  const top = () => `<div class="top"><span>Primed</span>${who ? `<span>${esc(busy || who.name || "Connected")}</span>` : "<span>Sample data</span>"}</div>${trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : ""}`;
+  const top = () => `<div class="top"><span class="wm" role="img" aria-label="Gradatim+">Gradatim<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#7ee0b0" d="M57 31h31a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H57z"/><path fill="#fff" d="M43 47H12a6 6 0 0 0-6 6v10a6 6 0 0 0 6 6h31z"/><path fill="#fff" d="M45 8h10a6 6 0 0 1 6 6v72a6 6 0 0 1-6 6H45a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z"/></svg></span>${who ? `<span>${esc(busy || who.name || "Connected")}</span>` : "<span>Sample data</span>"}</div>${trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : ""}`;
   const field = h => `<div class="field"><div class="in">${top()}${h}</div></div>`;
   const invite = () => !who && server ? '<a class="big pop" href="#connect">Use my Hevy workouts</a>' : "";
   const pressed = b => `aria-pressed="${!!b}"`;
@@ -44,7 +44,7 @@
     const s = state();
     if (s.kind === "none") return D.routines.length
       ? field(`<h1>Set up your split</h1><p class="why">Add at least one day with a routine and your first suggestion appears here.</p>`) + '<div class="in"><a class="big" href="#split">Go to my split</a></div>'
-      : field(`<h1>Nothing to go on yet</h1><p class="why">Save a routine in Hevy, or log the same workout twice, then come back. Primed reads those to suggest what to train.</p>`) + '<div class="in"><button type="button" class="big" id="sync">Check again</button></div>';
+      : field(`<h1>Nothing to go on yet</h1><p class="why">Save a routine in Hevy, or log the same workout twice, then come back. Gradatim+ reads those to suggest what to train.</p>`) + '<div class="in"><button type="button" class="big" id="sync">Check again</button></div>';
     const { at, rec } = s, routine = D.routines.find(r => r.id === at.day.routine), perSet = E.pace(D.workouts), f = E.fit(routine, S.minutes, perSet);
     const title = s.kind === "rest" ? "Rest or go light" : at.day.name;
     const rows = f.keep.map(q => {
@@ -106,7 +106,7 @@
   let msg = "";
   function split() {
     const L = days();
-    return field(`<h1>My split</h1><p class="why">The days you rotate through. Link each one to a Hevy routine and Primed works out which is due.</p>`) +
+    return field(`<h1>My split</h1><p class="why">The days you rotate through. Link each one to a Hevy routine and Gradatim+ works out which is due.</p>`) +
       `<div class="in"><section class="part"><h2>${plural(L.length, "day")}</h2><small>Call them anything. Changes save as you go, and past weeks keep the split they had.</small>
       ${L.map((d, i) => `<div class="day"><label class="f">Name<input id="n-${esc(d.id)}" data-name="${i}" maxlength="30" value="${esc(d.name)}"></label><label class="f">Routine<select id="s-${esc(d.id)}" data-routine="${i}"><option value="">Choose one</option>${D.routines.map(r => `<option value="${esc(r.id)}"${r.id === d.routine ? " selected" : ""}>${esc(r.title)}</option>`).join("")}</select></label><button type="button" data-del="${i}" aria-label="Remove ${esc(d.name)}">×</button></div>`).join("")}
       ${L.length < 8 ? '<button type="button" class="big alt" id="add">Add a day</button>' : ""}<button type="button" class="big alt" id="reset">Suggest a split from my routines</button></section>
@@ -114,19 +114,19 @@
       <label class="f" style="margin-top:12px">Split backup<textarea id="backup" rows="3" spellcheck="false">${esc(JSON.stringify(S.split))}</textarea></label>
       <div class="row"><button type="button" class="big alt" id="copy">Copy</button><button type="button" class="big alt" id="restore">Restore</button></div><p class="note" role="status">${esc(msg)}</p></section>
       <section class="part"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
-      <section class="part"><h2>${who ? "Your Hevy account" : "About Primed"}</h2>${who ? `<p class="note" style="margin-top:6px">Connected as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + new Date(D.synced).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}. They're kept in this browser only.</p>
+      <section class="part"><h2>${who ? "Your Hevy account" : "About Gradatim+"}</h2>${who ? `<p class="note" style="margin-top:6px">Connected as ${esc(who.name || "you")}, with ${plural(D.workouts.length, "workout")} read${D.synced ? ", last checked at " + new Date(D.synced).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}. They're kept in this browser only.</p>
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Disconnect and delete my data</button>
-        <p class="note">This removes your workouts and choices from this browser. To withdraw Primed's permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p>` : '<p class="note" style="margin-top:6px">You\'re looking at invented workouts.</p>' + (server ? '<a class="big" href="#connect">Use my Hevy workouts</a>' : "")}
-      <p class="note">Primed is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p></section></div>`;
+        <p class="note">This removes your workouts and choices from this browser. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p>` : '<p class="note" style="margin-top:6px">You\'re looking at invented workouts.</p>' + (server ? '<a class="big" href="#connect">Use my Hevy workouts</a>' : "")}
+      <p class="note">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p></section></div>`;
   }
 
   /* ---------- connect ---------- */
   const WHY = { declined: "You chose not to connect, so nothing was shared.", expired: "That sign-in took too long or started in another tab. Please try again.", failed: "Hevy didn't finish the sign-in. Please try again in a minute.", ended: "Your Hevy connection has ended, so your workouts were deleted from this browser." };
   function connect() {
     const why = WHY[location.hash.split("-")[1]];
-    return field(`<h1>Use my Hevy workouts</h1><p class="why">Primed reads your training to suggest what to do next. It can't change anything in Hevy.</p>${why ? `<p class="alert" role="status">${why}</p>` : ""}`) +
+    return field(`<h1>Use my Hevy workouts</h1><p class="why">Gradatim+ reads your training to suggest what to do next. It can't change anything in Hevy.</p>${why ? `<p class="alert" role="status">${why}</p>` : ""}`) +
       `<div class="in"><section class="part"><h2>What it reads</h2><ul class="reads"><li><b>Workouts</b><small>For recovery, target weights and personal bests</small></li><li><b>Routines</b><small>To pick your next session and trim it to your time</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Username</b><small>To show whose account is connected. Hevy also sends a profile picture, which isn't used or kept.</small></li></ul></section>
-      <section class="part"><h2>Where it goes</h2><p class="note" style="margin-top:6px">Your workouts pass through Primed's server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can disconnect and delete everything from My split. <a href="privacy.html">Read the privacy notice</a>.</p>
+      <section class="part"><h2>Where it goes</h2><p class="note" style="margin-top:6px">Your workouts pass through Gradatim+'s server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can disconnect and delete everything from My split. <a href="privacy.html">Read the privacy notice</a>.</p>
       ${server ? '<a class="big" href="/oauth/login">Continue to Hevy</a>' : '<p class="note">Sign-in isn\'t available here yet.</p>'}<a class="big alt" href="#today">Stay with sample data</a></section></div>`;
   }
 

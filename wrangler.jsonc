@@ -1,6 +1,6 @@
 {
   // The name must match the Worker's name in Cloudflare: it is part of the sign-in address registered with Hevy.
-  "name": "primed",
+  "name": "gradatim",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
