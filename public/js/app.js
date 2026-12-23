@@ -29,13 +29,16 @@
   const cleanLog = Backup.log;
   /* a half-finished setup, kept so closing the page doesn't lose it */
   const cleanDraft = q => q && Array.isArray(q.days) ? { step: q.step === 2 ? 2 : 1, days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
-  let S;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  let S, unsaved = false;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); unsaved = false; } catch (e) { unsaved = true; } };
   /* switch to a set of workouts, with the choices saved for that person */
   function use(data, key) {
+    /* in a browser that won't save anything, the choices made since opening the page are the only copy */
+    const held = unsaved && KEY === key && S;
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
+    if (held) return;
     S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
@@ -343,7 +346,7 @@
       ${m.can && tuning === k ? `<div class="tune"><button type="button" id="tl-${n}" data-nudge="${esc(k)}" data-by="-1">− ${wt(m.step)}</button><button type="button" id="tm-${n}" data-nudge="${esc(k)}" data-by="1">+ ${wt(m.step)}</button><button type="button" id="td-${n}" data-tune="${esc(k)}">Done</button></div>` : ""}</div>`;
   }
   const allBtn = () => { const n = due().length; return n > 1 ? `<button type="button" class="txt" id="all">Accept ${n === 2 ? "both" : "all " + n}</button>` : ""; };
-  const bar = () => { const n = waitingOn().length; return n ? `<div class="svb"><span role="status">${plural(n, "unsaved weight change")}</span><button type="button" id="save-w">Save</button></div>` : said ? `<div class="svb ok"><span role="status">${esc(said)}</span></div>` : ""; };
+  const bar = () => { const n = waitingOn().length; return n ? `<div class="svb"><span role="status">${said ? esc(said.replace(/\.?$/, ". ")) : ""}${plural(n, "unsaved weight change")}</span><button type="button" id="save-w">Save</button></div>` : said ? `<div class="svb ok"><span role="status">${esc(said)}</span></div>` : ""; };
   /* redraw only the parts that move, so the pictures don't blink */
   function patch() {
     if (here() !== "today" || !$("#svb")) return;
@@ -359,7 +362,7 @@
     put("pend", pendNow(), m.k, wt(to) === wt(m.base) ? null : { kg: to, sug: !!sug });
     rolling = wt(from) === wt(to) ? null : { k: m.k, a: from, b: to };
   }
-  function tell(t) { said = t; clearTimeout(saidT); saidT = setTimeout(() => { said = ""; if ($("#svb")) $("#svb").innerHTML = bar(); }, 5000); }
+  function tell(t) { said = t; clearTimeout(saidT); saidT = setTimeout(() => { said = ""; if ($("#svb")) $("#svb").innerHTML = bar(); }, t.length > 60 ? 12000 : 5000); }
   function today() {
     const s = state();
     if (s.kind === "none") return D.routines.length
@@ -419,6 +422,8 @@
       <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : manual ? "OK, I'll swap it in Hevy" : "Replace exercise"}</button>`;
   }
   function drawSheet() {
+    /* it can be closed while Hevy is being updated, so say what went wrong on the page instead */
+    if (!sheet) { if (wrong && !sending) { tell(WRONG[wrong] || WRONG.hevy); draw(true); } return; }
     const id = (document.activeElement || {}).id; box.className = sheet.save || sheet.how || sheet.mark || sheet.wipe ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
     if (!box.open) box.showModal();
     const el = id && box.querySelector("#" + CSS.escape(id)); if (el) el.focus();
@@ -426,7 +431,8 @@
   function openSheet(o) { wrong = ""; sheet = o; armed = closing = null; drawSheet(); }
   function shutSheet() { if (sending) return; sheet = null; if (box.open) box.close(); }
   box.addEventListener("cancel", e => { if (sending) e.preventDefault(); });
-  box.addEventListener("close", () => { sheet = null; });
+  /* this arrives a moment after closing, by when another may have opened */
+  box.addEventListener("close", () => { if (!box.open) sheet = null; });
   /* One change at a time, and never while Hevy is being read, or the older copy would land on top. jobs: [{r: routine, changes}].
      Stops at the first that fails and reports it; the ones before it did go through. */
   async function send(jobs) {
@@ -448,6 +454,7 @@
   }
   async function saveWeights() {
     const W = waitingOn(), r = M[0].r, P = pendNow();
+    if (!W.length) { shutSheet(); return draw(true); } /* changes last for the day, and it's now tomorrow */
     const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(P[m.k].sug && m.t.reps ? { reps: m.t.reps } : {}) })) }]);
     if (!done) return;
     if (!done.length) return drawSheet();
@@ -899,6 +906,7 @@
     if (!o) { bkSay = "That isn't a Gradatim+ settings file. Nothing has changed."; return draw(true); }
     undoTo = { S: JSON.stringify(S), bg, hinted };
     /* levels start afresh, so new values don't look like a promotion */
+    if (!o.settings.split.some(q => q.days.length)) delete o.settings.split; /* exported before choosing one, so keep what's here */
     S = { ...S, ...o.settings, levels: null, mix: null }; if (days().length) { S.set = true; S.draft = null; }
     wear(o.bg || bg, o.hints); save();
     const L = days(), lost = L.length && !L.some(d => E.linked(d, D.routines).length);
@@ -993,7 +1001,7 @@
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { home, today, workouts, workout, progress, split, settings, recovery, values, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
+  const VIEWS = { home, today, workouts, workout, progress, split, settings, recovery, values, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return Object.hasOwn(VIEWS, h) ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -1100,7 +1108,7 @@
       S.set = true; S.draft = null; save(); history.replaceState(null, "", again ? "#split" : "#home"); return turn();
     }
     else if (b.id === "copy") { const done = t => { msg = t; draw(true); }; navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(S.split)).then(() => done("Copied."), () => done("Couldn't copy. Select the text and copy it yourself.")) : done("Couldn't copy. Select the text and copy it yourself."); return; }
-    else if (b.id === "restore") { let l = []; try { l = cleanLog(JSON.parse($("#backup").value)); } catch (x) {} if (l.length) { S.split = l; msg = "Split restored."; } else msg = "That isn't a split backup. Paste the whole text you copied."; }
+    else if (b.id === "restore") { let l = []; try { l = cleanLog(JSON.parse($("#backup").value)); } catch (x) {} if (l.some(q => q.days.length)) { S.split = l; msg = "Split restored."; } else msg = "That isn't a split backup. Paste the whole text you copied."; }
     else return;
     save(); draw(true);
   });
@@ -1176,6 +1184,7 @@
       const me = await Hevy.session();
       if (!me.connected) throw Object.assign(new Error(), { code: "signed-out" });
       if (me.user !== who.user) return location.reload();
+      who.name = me.name; /* not known yet if the page was opened offline */
       const old = await Hevy.load(), first = !old || old.user !== who.user;
       const d = await Hevy.sync(who.user, old, say);
       busy = ""; use(d, mine()); save(); first ? draw() : redraw();
@@ -1203,7 +1212,7 @@
       return void (gate = "ready", draw(true));
     }
     if (!me.connected) { await forget(); if (me.setup) gate = "closed"; if (me.ended) history.replaceState(null, "", "#connect-ended"); return draw(true); }
-    who = { user: me.user, name: me.name }; old = await Hevy.load();
+    old = await Hevy.load(); who = { user: me.user, name: me.name }; /* together with use(), so a tap in between has something to draw */
     use(old && old.user === who.user ? old : { workouts: [], routines: [], exercise_templates: [] }, mine());
     if (location.hash.startsWith("#connect")) history.replaceState(null, "", "#home");
     if (!D.synced) busy = "Reading your workouts";

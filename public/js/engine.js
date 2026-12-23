@@ -17,7 +17,29 @@ const Engine = (() => {
   const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
   const join = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "";
   const work = e => (e.sets || []).filter(s => s.type !== "warmup" && s.reps > 0);
-  const newestFirst = ws => [...ws].sort((a, b) => new Date(b.start_time) - new Date(a.start_time));
+  /* Sorting years of workouts and adding up their sets is most of the work here, and every screen asks for the same few answers. So each is worked out once per
+     list and kept for as long as that list is. A new read from Hevy makes new lists, so nothing goes stale; a list that grew is done again. */
+  const sorted = new WeakMap(), loads = new WeakMap(), logs = new WeakMap();
+  function newestFirst(ws) {
+    let l = sorted.get(ws);
+    if (!l || l.length !== ws.length) sorted.set(ws, l = ws.map(w => [+new Date(w.start_time), w]).sort((a, b) => b[0] - a[0]).map(x => x[1]));
+    return [...l];
+  }
+  /* every time an exercise was done, newest first: [{w: workout, sets: working sets}] */
+  function logOf(ws, id) {
+    let o = logs.get(ws);
+    if (!o || o.n !== ws.length) {
+      logs.set(ws, o = { n: ws.length, by: new Map() });
+      newestFirst(ws).forEach(w => w.exercises.forEach(e => {
+        const s = work(e), k = e.exercise_template_id; if (!s.length) return;
+        if (!o.by.has(k)) o.by.set(k, []);
+        const l = o.by.get(k), last = l[l.length - 1];
+        if (last && last.w === w) last.sets.push(...s); else l.push({ w, sets: [...s] });
+      }));
+    }
+    return o.by.get(id) || [];
+  }
+  const lastDone = (ws, id) => { const l = logOf(ws, id)[0]; return l ? l.w.start_time : null; };
 
   /* muscles an exercise trains: 1 for the main one, 0.5 for helpers */
   function musclesOf(id, tpl) {
@@ -29,11 +51,13 @@ const Engine = (() => {
   }
   /* sets per muscle across a list of exercises */
   function load(exercises, tpl) {
+    const had = loads.get(exercises); if (had && had.tpl === tpl) return had.o;
     const o = {};
     exercises.forEach(e => {
       const m = musclesOf(e.exercise_template_id, tpl), n = work(e).length || (e.sets || []).length;
       for (const k in m) o[k] = (o[k] || 0) + m[k] * n;
     });
+    loads.set(exercises, { tpl, o });
     return o;
   }
   /* the muscles a session is really about: at least 40% of the sets of its busiest muscle */
@@ -136,19 +160,22 @@ const Engine = (() => {
     const out = {}, steps = {}, list = hours && hours.learn ? sessionsOf(workouts, tpl) : null;
     const time = (m, t) => list && (feel[m] || []).length >= LEARN.need ? learnAt(list[m], feel[m], hoursFor(m, hours), t).hours : hoursFor(m, hours);
     MUSCLES.forEach(m => { out[m] = { pct: 100, last: null, sets7: 0, sets28: 0, ready: null }; steps[m] = []; });
-    newestFirst(workouts).forEach(w => {
+    let unseen = MUSCLES.length;
+    for (const w of newestFirst(workouts)) {
       const end = +new Date(w.end_time), h = (now - end) / HOUR;
-      if (h < 0) return;
+      if (h < 0) continue;
+      /* anything older than four weeks only says when a muscle was last trained */
+      if (!unseen && h >= 672) break;
       const vec = load(w.exercises, tpl);
       for (const m in vec) {
         const o = out[m], need = needed(vec[m], (h < 672 ? time(m, end) : hoursFor(m, hours)) / HOURS.usual);
-        if (!o.last) o.last = w.start_time;
+        if (!o.last) { o.last = w.start_time; unseen--; }
         if (h < 168) o.sets7 += vec[m];
         if (h < 672) o.sets28 += vec[m];
         o.pct = Math.min(o.pct, Math.round(h / need * 100));
         if (h < 672) steps[m].push({ t: end, ready: end + need * READY / 100 * HOUR });
       }
-    });
+    }
     MUSCLES.forEach(m => {
       const o = out[m], said = (feel[m] || []).filter(a => a.t <= now);
       let ready = null, end = null, changed = false;
@@ -242,7 +269,9 @@ const Engine = (() => {
     const since = x => x.ago == null ? "You haven't logged this one yet" : x.ago === 0 ? "You did this today" : "Last done " + (x.ago === 1 ? "yesterday" : x.ago + " days ago");
     if (chosen && (!auto || chosen !== auto)) return { kind: "pick", at: chosen, auto, list, done, why: "Your pick. " + (chosen.low.length ? "Still recovering: " + low(chosen.low) + "." : since(chosen) + ", and everything it needs is ready.") };
     if (!auto) {
-      const next = [...list].sort((a, b) => b.score - a.score)[0];
+      /* today's workout can't be what's next, unless it's the whole split */
+      const next = list.filter(x => x.low.length && x.ago !== 0).sort((a, b) => b.score - a.score)[0];
+      if (!next) return { kind: done ? "done" : "go", at: list[0], auto: null, list, done, why: "That's everything in your split for today." };
       return { kind: "rest", at: next, auto: null, list, done, why: "Nothing in your split is fully ready. " + next.day.name + " is closest, held back by your " + low(next.low) + "." };
     }
     const skipped = list.slice(0, list.indexOf(auto)).find(x => x.low.length);
@@ -281,7 +310,7 @@ const Engine = (() => {
   /* the smallest believable jump this person has used on the exercise */
   function step(id, title, workouts, lb) {
     const def = lb ? 2.268 : /dumbbell/i.test(title) ? 2 : 2.5;
-    const u = [...new Set(workouts.flatMap(w => w.exercises.filter(e => e.exercise_template_id === id).flatMap(e => work(e).map(s => s.weight_kg || 0))))].filter(x => x > 0).sort((a, b) => a - b);
+    const u = [...new Set(logOf(workouts, id).flatMap(x => x.sets.map(s => s.weight_kg || 0)))].filter(x => x > 0).sort((a, b) => a - b);
     let d = Infinity;
     for (let i = 1; i < u.length; i++) { const g = u[i] - u[i - 1]; if (g >= 0.9 && g < d) d = g; }
     return d <= def * 2 ? Math.round(d * 100) / 100 : def;
@@ -290,13 +319,12 @@ const Engine = (() => {
   function target(ex, workouts, tpl, rec, lb) {
     const id = ex.exercise_template_id, type = (tpl[id] || {}).type;
     if (TIMED.includes(type)) return { go: 0, timed: true, why: "Match last time, then add a little" };
-    const ws = newestFirst(workouts).filter(w => w.exercises.some(e => e.exercise_template_id === id && work(e).length));
-    const setsOf = w => w.exercises.filter(e => e.exercise_template_id === id).flatMap(work);
+    const ws = logOf(workouts, id);
     if (!ws.length) return { go: 0, first: true, weight: null, reps: null, why: "New to you. Start light and note how hard it felt." };
-    const s = setsOf(ws[0]), help = type === "bodyweight_assisted_reps" || /assist/i.test(ex.title), kg = s.map(q => q.weight_kg || 0), top = help ? Math.min(...kg) : Math.max(...kg);
+    const s = ws[0].sets, help = type === "bodyweight_assisted_reps" || /assist/i.test(ex.title), kg = s.map(q => q.weight_kg || 0), top = help ? Math.min(...kg) : Math.max(...kg);
     const at = s.filter(q => (q.weight_kg || 0) === top), reps = at.map(q => q.reps), min = Math.min(...reps), avg = reps.reduce((a, b) => a + b, 0) / reps.length;
     const rp = at.map(q => q.rpe).filter(v => v != null), rpe = rp.length ? Math.max(...rp) : null;
-    const pr = ws[1] ? setsOf(ws[1]).filter(q => (q.weight_kg || 0) === top).map(q => q.reps) : [], pa = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
+    const pr = ws[1] ? ws[1].sets.filter(q => (q.weight_kg || 0) === top).map(q => q.reps) : [], pa = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
     /* a rep range set on the routine in Hevy decides when the weight goes up; without one, 6 reps is the floor */
     const R = (ex.sets || []).map(q => q.range).find(Boolean), lo = R ? R[0] : 6, hi = R ? R[1] : null;
     let go = 0, why, match = false;
@@ -322,7 +350,7 @@ const Engine = (() => {
     const st = step(id, ex.title, workouts, lb), weight = top ? Math.max(0, Math.round((top + (help ? -go : go) * st) * 100) / 100) : 0;
     const more = match ? Math.max(min, Math.round(avg)) : hi ? Math.max(min, Math.min(hi, min + 1)) : min + 1;
     const aim = top ? (go > 0 ? (R ? lo : Math.max(5, min - 1)) : go < 0 ? min : more) : go < 0 ? Math.max(1, min - 1) : go > 0 ? min + 1 : more;
-    return { go, weight, reps: aim, help, why, last: { weight: top, reps, rpe, all: at.length === s.length, date: ws[0].start_time } };
+    return { go, weight, reps: aim, help, why, last: { weight: top, reps, rpe, all: at.length === s.length, date: ws[0].w.start_time } };
   }
 
   /* true when most logged weights are whole pounds and not whole or half kilos */
@@ -453,23 +481,21 @@ const Engine = (() => {
      since whatever was planned is busy. skip: exercise ids already in the session,
      including ones swapped out of it. A copy with the same name under another id is skipped too. */
   function swaps(ex, workouts, tpl, skip = []) {
-    const id = ex.exercise_template_id, t = tpl[id], main = t && GROUP[t.primary_muscle_group], done = {};
+    const id = ex.exercise_template_id, t = tpl[id], main = t && GROUP[t.primary_muscle_group];
     if (!main) return [];
-    newestFirst(workouts).forEach(w => w.exercises.forEach(e => { if (work(e).length && !done[e.exercise_template_id]) done[e.exercise_template_id] = w.start_time; }));
     const move = moveOf(t.title), gear = gearOf(t.title), timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x), names = new Set([id, ...skip].map(x => tpl[x] && plain(tpl[x].title))), side = new Set((t.secondary_muscle_groups || []).map(g => GROUP[g]));
     return Object.values(tpl).filter(x => x.id !== id && !skip.includes(x.id) && !names.has(plain(x.title)) && GROUP[x.primary_muscle_group] === main && timed(x.type) === timed(t.type)).map(x => {
-      const m = moveOf(x.title), same = !!move && m === move;
-      return { id: x.id, title: x.title, last: done[x.id] || null, same,
-        score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (done[x.id] ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };
+      const m = moveOf(x.title), same = !!move && m === move, last = lastDone(workouts, x.id);
+      return { id: x.id, title: x.title, last, same,
+        score: (same ? 6 : move && NEAR[move] === m ? 3 : 0) + (x.primary_muscle_group === t.primary_muscle_group ? 2 : 0) + (last ? 3 : 0) + (gearOf(x.title) === gear ? -1 : 2) + new Set((x.secondary_muscle_groups || []).map(g => GROUP[g]).filter(g => side.has(g))).size / 2 };
     }).sort((a, b) => b.score - a.score || (a.title < b.title ? -1 : 1));
   }
   /* any exercise whose name has all the words, ones this person has done first. Timed and counted exercises aren't mixed, because the sets carry over. */
   function find(ex, q, workouts, tpl, skip = []) {
-    const words = plain(q).split(" ").filter(Boolean), t = tpl[ex.exercise_template_id], timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x), done = {};
+    const words = plain(q).split(" ").filter(Boolean), t = tpl[ex.exercise_template_id], timed = x => TIMED.includes(x) || !/reps|bodyweight/.test(x);
     if (!words.length) return [];
-    newestFirst(workouts).forEach(w => w.exercises.forEach(e => { if (work(e).length && !done[e.exercise_template_id]) done[e.exercise_template_id] = w.start_time; }));
     return Object.values(tpl).filter(x => x.id !== ex.exercise_template_id && !skip.includes(x.id) && (!t || timed(x.type) === timed(t.type)) && words.every(w => plain(x.title).includes(w)))
-      .map(x => ({ id: x.id, title: x.title, last: done[x.id] || null })).sort((a, b) => !!b.last - !!a.last || a.title.length - b.title.length || (a.title < b.title ? -1 : 1));
+      .map(x => ({ id: x.id, title: x.title, last: lastDone(workouts, x.id) })).sort((a, b) => !!b.last - !!a.last || a.title.length - b.title.length || (a.title < b.title ? -1 : 1));
   }
   /* what the routine has now for an exercise: the top working weight (the least help when it's assisted), and the sets at that weight */
   function planned(ex, help) {

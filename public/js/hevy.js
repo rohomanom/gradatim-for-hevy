@@ -11,16 +11,23 @@ const Hevy = (() => {
 
   /* one at a time, across tabs too: a refresh token can only be used once */
   let asking = null;
-  function session() {
-    const ask = async () => { const r = await fetch("/api/session", { method: "POST" }); if (!/json/.test(r.headers.get("content-type") || "")) throw new Fail("no-server"); if (r.headers.get("x-test-copy")) document.documentElement.dataset.test = ""; const o = await r.json(); if (!r.ok) throw new Fail(o.error || "hevy"); return o; };
+  /* a connection that has stalled counts as dropped, or everything after it would wait for ever */
+  const limit = s => AbortSignal.timeout ? { signal: AbortSignal.timeout(s * 1000) } : {};
+  /* fresh: Hevy refused a key that should still work, so get a new one */
+  function session(fresh) {
+    const ask = async () => { const r = await fetch("/api/session" + (fresh ? "?fresh=1" : ""), { method: "POST", ...limit(30) }); if (!/json/.test(r.headers.get("content-type") || "")) throw new Fail("no-server"); if (r.headers.get("x-test-copy")) document.documentElement.dataset.test = ""; const o = await r.json(); if (!r.ok) throw new Fail(o.error || "hevy"); return o; };
     return asking || (asking = (navigator.locks ? navigator.locks.request("primed-session", ask) : ask()).finally(() => asking = null));
   }
-  async function get(path, again = true) {
-    const r = await fetch("/api/" + path).catch(() => { throw new Fail("offline"); });
-    if (r.ok) return r.json();
+  /* A first read is dozens of pages, so a page Hevy stumbles on is tried twice more before giving up on all of them.
+     Only session() may say someone is signed out, because that deletes what's saved here. */
+  const WAITS = [700, 2500];
+  async function get(path, again = true, tries = 0) {
+    const lost = () => { throw new Fail("offline"); }, r = await fetch("/api/" + path, limit(30)).catch(lost);
+    if (r.ok) return r.json().catch(lost);
     if (r.status === 404) return null; /* a page past the end */
-    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return get(path, false); }
-    throw new Fail(r.status === 429 ? "busy" : r.status === 401 ? "signed-out" : r.status === 403 ? "scope" : "hevy");
+    if (r.status === 401 && again) { if (!(await session(!path.startsWith("measurements"))).connected) throw new Fail("signed-out"); return get(path, false, tries); }
+    if ((r.status === 429 || r.status >= 500) && tries < WAITS.length) { await new Promise(ok => setTimeout(ok, WAITS[tries])); return get(path, again, tries + 1); }
+    throw new Fail(r.status === 429 ? "busy" : r.status === 401 ? "refused" : r.status === 403 ? "scope" : "hevy");
   }
   /* every page, three at a time */
   async function all(path, field, max = 50, tick = () => {}) {
@@ -31,9 +38,9 @@ const Hevy = (() => {
   }
   const sets = e => (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps, rpe: s.rpe }));
   /* only what the maths needs: no notes, photos or descriptions */
-  const slimW = w => ({ id: w.id, title: w.title || "Workout", routine_id: w.routine_id || null, start_time: w.start_time, end_time: w.end_time, exercises: (w.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: sets(e) })) });
-  const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title, exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null, ...(s.rep_range && s.rep_range.start && s.rep_range.end > s.rep_range.start ? { range: [s.rep_range.start, s.rep_range.end] } : {}) })) })) });
-  const slimT = t => ({ id: t.id, title: t.title, type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [], ...(String(t.thumbnail_url || "").startsWith(PICS) ? { pic: t.thumbnail_url } : {}) });
+  const slimW = w => ({ id: w.id, title: w.title || "Workout", routine_id: w.routine_id || null, start_time: w.start_time, end_time: w.end_time, exercises: (w.exercises || []).map(e => ({ title: e.title || "Exercise", exercise_template_id: e.exercise_template_id, sets: sets(e) })) });
+  const slimR = r => ({ id: r.id, title: r.title || "Routine", exercises: (r.exercises || []).map(e => ({ title: e.title || "Exercise", exercise_template_id: e.exercise_template_id, sets: (e.sets || []).map(s => ({ type: s.type, weight_kg: s.weight_kg, reps: s.reps || (s.rep_range && s.rep_range.start) || null, ...(s.rep_range && s.rep_range.start && s.rep_range.end > s.rep_range.start ? { range: [s.rep_range.start, s.rep_range.end] } : {}) })) })) });
+  const slimT = t => ({ id: t.id, title: t.title || "Exercise", type: t.type, primary_muscle_group: t.primary_muscle_group, secondary_muscle_groups: t.secondary_muscle_groups || [], ...(String(t.thumbnail_url || "").startsWith(PICS) ? { pic: t.thumbnail_url } : {}) });
 
   /* body measurements, newest first, up to 400. They need their own permission, so being refused here never signs anyone out. */
   const PARTS = ["weight_kg", "fat_percent", "lean_mass_kg", "neck_cm", "shoulder_cm", "chest_cm", "left_bicep_cm", "right_bicep_cm", "left_forearm_cm", "right_forearm_cm", "abdomen", "waist", "hips", "left_thigh", "right_thigh", "left_calf", "right_calf"];
@@ -45,7 +52,7 @@ const Hevy = (() => {
       /* a quick check reads the newest ten, which replace everything saved from those dates on */
       return { body: full ? rows : rows.length ? [...rows, ...old.filter(b => b.date < rows[rows.length - 1].date)] : [], bodyAt: full ? start : had.bodyAt, bodyV: 2, bodyOff: false };
     } catch (e) {
-      if (e.code === "scope" || e.code === "signed-out") return { body: [], bodyAt: 0, bodyOff: true };
+      if (["scope", "refused", "signed-out"].includes(e.code)) return { body: [], bodyAt: 0, bodyOff: true };
       return { body: old, bodyAt: had && had.bodyAt || 0, bodyV: had && had.bodyV, bodyOff: !!(had && had.bodyOff) };
     }
   }
@@ -56,7 +63,7 @@ const Hevy = (() => {
       say("Checking for new workouts");
       const m = new Map(had.workouts.map(w => [w.id, w])), seen = new Set();
       /* newest event first, so the first one seen for a workout is the one that counts; ten minutes of overlap for slow clocks */
-      (await all("events?since=" + encodeURIComponent(new Date(had.synced - 6e5).toISOString()), "events", 100)).forEach(e => { const id = e.type === "deleted" ? e.id : e.workout.id; if (seen.has(id)) return; seen.add(id); e.type === "deleted" ? m.delete(id) : m.set(id, slimW(e.workout)); });
+      (await all("events?since=" + encodeURIComponent(new Date(had.synced - 6e5).toISOString()), "events", 100)).forEach(e => { const id = e.type === "deleted" ? e.id : (e.workout || {}).id; if (!id || seen.has(id)) return; seen.add(id); e.type === "deleted" ? m.delete(id) : m.set(id, slimW(e.workout)); });
       d.workouts = [...m.values()];
     } else {
       d.workouts = (await all("workouts", "workouts", MAX_PAGES, (i, n) => say(`Reading your workouts, ${i} of ${n}`))).map(slimW);
@@ -73,7 +80,7 @@ const Hevy = (() => {
   }
   /* Change one routine in Hevy. Gives back the routine as Hevy now has it, and each changed exercise as it was. */
   async function edit(id, changes, again = true) {
-    const r = await fetch("/api/routine?id=" + encodeURIComponent(id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) }).catch(() => { throw new Fail("offline"); });
+    const r = await fetch("/api/routine?id=" + encodeURIComponent(id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }), ...limit(45) }).catch(() => { throw new Fail("offline"); });
     if (r.ok) return r.json();
     if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return edit(id, changes, false); }
     /* signed in, and still refused: the permission to edit routines is missing */

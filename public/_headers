@@ -5,6 +5,10 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 
+# The fonts never change, so a phone needs to fetch them once
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Keep the test copy out of search engines
 https://gradatim-beta.gradatim-app.workers.dev/*
   X-Robots-Tag: noindex

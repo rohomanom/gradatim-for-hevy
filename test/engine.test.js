@@ -177,3 +177,17 @@ test("planned reads the top working sets of a routine", () => {
   assert.equal(E.planned({ sets: [{ type: "normal", weight_kg: 40 }, { type: "normal", weight_kg: 30 }] }, true).top, 30);
   assert.deepEqual(E.planned({ sets: [{ type: "normal", weight_kg: null, reps: 8 }] }), { top: null, sets: 1, range: null, reps: [8, 8] });
 });
+test("training everything in the split today isn't called unrecovered", () => {
+  const now = Date.now(), at = h => new Date(now - h * 36e5).toISOString(), run = { id: "run", title: "Running", type: "distance_duration", primary_muscle_group: "cardio", secondary_muscle_groups: [] };
+  const routines = [{ id: "c", title: "Cardio", exercises: [{ title: "Running", exercise_template_id: "run", sets: [{ type: "normal" }] }] }], workouts = [{ id: "w", title: "Cardio", routine_id: "c", start_time: at(0.002), end_time: at(0.001), exercises: routines[0].exercises }], tpl = { run }, days = [{ id: "cardio", name: "Cardio", routines: ["c"] }];
+  const s = E.suggest({ workouts, routines, tpl, days, rec: E.recovery(workouts, tpl, {}, now), now });
+  assert.equal(s.kind, "done"); assert.equal(s.at.day.id, "cardio"); assert.equal(s.why, "That's everything in your split for today.");
+});
+test("answers are worked out again for a new list, a longer one or other exercises", () => {
+  const now = Date.now(), w = (id, d) => ({ id, title: id, start_time: new Date(now - d * 864e5).toISOString(), end_time: new Date(now - d * 864e5 + 36e5).toISOString(), exercises: [{ title: "Bench", exercise_template_id: "b", sets: [{ type: "normal", weight_kg: 50, reps: 8 }] }] });
+  const list = [w("old", 9)], first = E.newestFirst(list); first.reverse(); first.pop();
+  assert.equal(E.newestFirst(list).length, 1); list.push(w("new", 2)); assert.deepEqual(E.newestFirst(list).map(x => x.id), ["new", "old"]);
+  const ex = list[0].exercises, as = g => ({ b: { id: "b", primary_muscle_group: g, secondary_muscle_groups: [] } });
+  assert.deepEqual(E.load(ex, as("chest")), { Chest: 1 }); assert.deepEqual(E.load(ex, as("calves")), { Calves: 1 });
+  assert.equal(E.target(ex[0], list, as("chest")).last.date, list[1].start_time);
+});

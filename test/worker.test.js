@@ -113,3 +113,13 @@ test("videos can be sent in pieces, which iPhones need", async () => {
   }
   assert.equal((await ask("bytes=10-")).status, 416); assert.equal((await ask()).status, 200); assert.equal((await ask("bytes=0-1", "today")).status, 404);
 });
+
+test("a key Hevy stops accepting early can be renewed on request", async () => {
+  const { run, seal, open } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "old", r: "r1", x: Date.now() + 36e5, u: "u", n: "jo" }) }; let asked = 0;
+  global.fetch = async () => { asked++; return Response.json({ access_token: "new", refresh_token: "r2", expires_in: 3600 }); };
+  await run("/api/session", { method: "POST", headers: ck }); assert.equal(asked, 0);
+  const r = await run("/api/session?fresh=1", { method: "POST", headers: ck }), c = /__Host-primed=([^;]+)/.exec(r.headers.get("set-cookie"))[1];
+  assert.equal(asked, 1); assert.equal((await open(env, c)).a, "new");
+  global.fetch = async () => Response.json({}); const bad = await run("/api/session?fresh=1", { method: "POST", headers: ck });
+  assert.equal(bad.status, 503); assert.equal(bad.headers.get("set-cookie"), null);
+});

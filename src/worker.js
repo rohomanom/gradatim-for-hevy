@@ -69,15 +69,16 @@ async function manifest(url, env) {
 }
 /* Says who is signed in, and is the only place tokens are refreshed, because each refresh token works once.
    The page calls it on its own before reading anything, never at the same time as another copy of itself. */
-async function session(env, ck) {
+async function session(env, ck, fresh) {
   const s = ck[COOKIE] && await open(env, ck[COOKIE]);
   if (!s) return json({ connected: false }, 200, ck[COOKIE] ? [set(COOKIE, "", 0)] : []);
   const me = { connected: true, user: s.u, name: s.n };
-  if (s.x - Date.now() > 6e5) return json(me);
+  if (!fresh && s.x - Date.now() > 6e5) return json(me);
   const r = await token(env, { grant_type: "refresh_token", refresh_token: s.r });
   if (r.status === 400 || r.status === 401 || r.status === 403) return json({ connected: false, ended: true }, 200, [set(COOKIE, "", 0)]);
   if (!r.ok) return json({ error: "hevy" }, 503);
   const t = await r.json();
+  if (!t.access_token) return json({ error: "hevy" }, 503);
   return json(me, 200, [set(COOKIE, await seal(env, { ...s, a: t.access_token, r: t.refresh_token || s.r, x: expiry(t) }), DAYS * 86400)]);
 }
 async function read(url, env, ck) {
@@ -175,7 +176,7 @@ export default {
       if (p.startsWith("/api/") && from && from !== "same-origin") return json({ error: "origin" }, 403);
       if (p === "/api/logout" && request.method === "POST") return json({ ok: true }, 200, [set(COOKIE, "", 0)]);
       if (p === "/api/session" && request.method === "POST") {
-        const r = await session(env, ck);
+        const r = await session(env, ck, url.searchParams.has("fresh"));
         if (env.TEST_COPY) r.headers.set("x-test-copy", "1"); /* lets the page label itself, so it's never mistaken for the live app */
         return r;
       }
