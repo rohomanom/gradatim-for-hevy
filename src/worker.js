@@ -161,7 +161,7 @@ async function page(request, env) {
   const r = await env.ASSETS.fetch(new Request(request.url, { method: request.method, headers: ask, redirect: "manual" }));
   if (r.status !== 200) return r;
   const h = new Headers(r.headers); ["etag", "last-modified", "content-length"].forEach(k => h.delete(k)); h.set("cache-control", "no-cache");
-  return new Response(request.method === "HEAD" ? null : beta(await r.text()), { headers: h });
+  return new Response(request.method === "HEAD" ? null : beta(await r.text()).replace("<html ", `<html data-version="${env.BETA_VERSION || ""}" data-updated="${env.DEPLOYED?.timestamp || ""}" `), { headers: h });
 }
 
 export default {

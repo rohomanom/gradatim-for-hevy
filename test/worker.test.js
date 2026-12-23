@@ -51,10 +51,10 @@ test("says so when the secret is missing", async () => { const { run } = await s
 test("only the test copy labels itself", async () => { const { run } = await setup(), ask = e => run("/api/session", { method: "POST" }, e); assert.equal((await ask(env)).headers.get("x-test-copy"), null); assert.equal((await ask({ ...env, TEST_COPY: "yes" })).headers.get("x-test-copy"), "1"); });
 test("only the test copy wears the beta icon and name", async () => {
   const { run } = await setup(), fs = require("node:fs"), file = { "/": "index.html", "/manifest.webmanifest": "manifest.webmanifest" }, seen = [];
-  const e = { ...env, ASSETS: { fetch: r => { seen.push(r.headers.get("if-none-match")); return new Response(fs.readFileSync("public/" + file[new URL(r.url).pathname], "utf8"), { headers: { etag: "x", "x-kept": "1" } }); } } }, t = { ...e, TEST_COPY: "yes" };
+  const e = { ...env, ASSETS: { fetch: r => { seen.push(r.headers.get("if-none-match")); return new Response(fs.readFileSync("public/" + file[new URL(r.url).pathname], "utf8"), { headers: { etag: "x", "x-kept": "1" } }); } } }, t = { ...e, TEST_COPY: "yes", BETA_VERSION: "0.60", DEPLOYED: { timestamp: "2026-12-23T03:00:00.000Z" } };
   assert.doesNotMatch(await (await run("/", {}, e)).text() + JSON.stringify(await (await run("/api/manifest", {}, e)).json()), /beta/i);
   seen.length = 0; const r = await run("/", { headers: { "if-none-match": "x" } }, t), html = await r.text();
-  assert.match(html, /<title>Gradatim\+ for Hevy - Beta<\/title>/); assert.match(html, /href="icon-beta\.svg"/); assert.match(html, /href="icon-beta-180\.png"/);
+  assert.match(html, /<title>Gradatim\+ for Hevy - Beta<\/title>/); assert.match(html, /<html data-version="0\.60" data-updated="2026-12-23T03:00:00\.000Z" lang="en">/); assert.match(html, /href="icon-beta\.svg"/); assert.match(html, /href="icon-beta-180\.png"/);
   assert.deepEqual([seen[0], r.headers.get("etag"), r.headers.get("x-kept")], [null, null, "1"]);
   for (const p of ["/manifest.webmanifest", "/api/manifest"]) { const m = await (await run(p, {}, t)).json(); assert.deepEqual([m.name, m.short_name], ["Gradatim+ for Hevy - Beta", "Gradatim+ - Beta"]); m.icons.forEach(i => assert.ok(fs.existsSync("public/" + i.src.replace(/^\//, "")) && /beta/.test(i.src))); }
 });

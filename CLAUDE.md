@@ -7,7 +7,8 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 - Never push `main` (the live app) unless Ben says to go live.
 - Watch the `gradatim-beta` check on the commit, then allow about 20 seconds. A failed `gradatim` check on a `test` push is harmless.
 - The cloud container can't reach the beta address. Confirm served files in the built-in browser, if connected (`fetch` with `cache: "no-store"`).
-- Phones can show an old copy, so give links a fresh number, such as `/?v=40#today`.
+- With every push to `test`, raise `BETA_VERSION` in `wrangler.jsonc` by 0.01. Settings shows it on the beta, with the deploy date, which is automatic.
+- Phones can show an old copy, so give links the new version's number: version 0.60 is `/?v=60#today`.
 - Change Hevy client IDs in `wrangler.jsonc`, not the Cloudflare dashboard: deploys overwrite the dashboard. `HEVY_CLIENT_SECRET` lives only in Cloudflare.
 
 - The beta's orange-tagged icons (`icon-beta*`) and "- Beta" name are put in by `beta()` in `src/worker.js`, only when `TEST_COPY` is set. Don't write them into `index.html` or the manifest, or they'd go live. A new path the Worker must handle goes in both `run_worker_first` lists in `wrangler.jsonc`.

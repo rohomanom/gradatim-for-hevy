@@ -877,6 +877,8 @@
       ${got ? `<section class="glass" id="rt-now"><h2>Your times now</h2><p class="small">Used from your next session.</p>${E.MUSCLES.map(m => `<div class="rm"><span>${m}<small>${lesson(got[m])}</small></span><b>${got[m].hours}h</b></div>`).join("")}</section>` : ""}`,
       location.hash === "#recovery-workouts" ? '<a class="back" href="#workouts">Workouts</a>' : location.hash === "#recovery-progress" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#settings">Settings</a>');
   }
+  /* which copy this is. The Worker writes both into the page, on the beta only. */
+  const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return v ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : ""; };
   function settings() {
     const L = days();
     return page("Settings", "", `<section class="glass"><label class="f">What should Gradatim+ call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
@@ -898,7 +900,7 @@
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
       <a class="glass go2" href="#about"><h2>About Gradatim+</h2><small>What it's for and what the name means</small></a>
-      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
+      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>${version()}`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   const about = () => page("About Gradatim+", "Lift a little more, step by step.", `<section class="glass"><h2>What it's for</h2>
