@@ -77,7 +77,7 @@ test("history handles bodyweight, assisted and repeated exercises", () => {
   const f = E.form(H.bench, now); assert.equal(f.cur, 93.3); assert.ok(Math.abs(f.by - 26.6) < 0.1);
 });
 test("levels follow bodyweight, and only main lifts count to the score", () => {
-  const m = { sex: "m" }, b = E.level("Bench Press (Barbell)", 107, 80, m); assert.equal(b.name, "Intermediate"); assert.equal(b.pct, 51); assert.ok(b.measured); assert.ok(b.main); assert.equal(E.level("Bench Press (Barbell)", 200, 80, m).i, 4);
+  const m = { sex: "m" }, b = E.level("Bench Press (Barbell)", 107, 80, m); assert.equal(b.name, "Intermediate"); assert.equal(b.pct, 66); assert.ok(b.measured); assert.ok(b.main); assert.equal(E.level("Bench Press (Barbell)", 200, 80, m).i, 4);
   assert.equal(E.level("Bicep Curl (Dumbbell)", 16, 80).main, false); assert.equal(E.level("Bench Press (Barbell)", 100, null), null); assert.equal(E.level("Pull Up (Assisted)", 20, 80), null);
 });
 test("levels differ by sex and age, and rise more slowly than bodyweight", () => {

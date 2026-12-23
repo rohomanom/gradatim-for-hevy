@@ -1,17 +1,16 @@
-/* What each level takes, by sex, bodyweight and age. Squat, bench press and deadlift are fitted to OpenPowerlifting contest results
-   (public domain, https://www.openpowerlifting.org). Every other lift is an estimated share of one of those three, not a measurement.
-   The shares for pulldown, seated press, preacher curl and leg press come from two studies of students' 10-rep maxes, 1,095 men (https://journal.iusca.org/index.php/Journal/article/view/40) and
-   371 women (https://doaj.org/article/56ef004b5f844864afbd4531896a62ba), both CC BY 4.0. Don't tune these to Strength Level's tables: its terms don't allow that without a licence. README.md says how the cut-offs were picked. */
+/* What each level takes, by sex, bodyweight and age. Ben's rule: Novice is stronger than 20% of students in weight training classes, Intermediate 50%, Advanced 80%, Elite 95%.
+   The students are from two studies of 10-rep maxes, 1,095 men (https://journal.iusca.org/index.php/Journal/article/view/40) and 371 women
+   (https://doaj.org/article/56ef004b5f844864afbd4531896a62ba), both CC BY 4.0. Squat and deadlift weren't in them, so they use OpenPowerlifting contest results
+   (public domain, https://www.openpowerlifting.org) at the points where the same students' bench press falls. Every other lift is an estimated share of one of those three.
+   Don't tune these to Strength Level's tables: its terms don't allow that without a licence. README.md has the detail. */
 const Standards = (() => {
-  /* one-rep max at the start of Intermediate, Advanced and Elite, as [kg at 80 kg bodyweight, b, c]: kg * exp(b x + c x²), x = ln(bodyweight / 80) */
+  /* one-rep max at the start of Novice, Intermediate, Advanced and Elite, as [kg at 80 kg bodyweight, b, c]: kg * exp(b x + c x²), x = ln(bodyweight / 80) */
   const FIT = {
-    m: { squat: [[159.55, 0.798, -0.621], [199.71, 0.725, -0.301], [244.97, 0.741, -0.31]], bench: [[106.16, 0.765, -0.553], [133.13, 0.755, -0.291], [163.46, 0.765, -0.251]], deadlift: [[193.3, 0.595, -0.513], [235.24, 0.571, -0.395], [281.26, 0.552, -0.344]] },
-    f: { squat: [[88.59, 0.267, -0.588], [133.42, 0.384, -0.444], [173.3, 0.43, -0.403]], bench: [[48.25, 0.319, -0.441], [71.69, 0.306, -0.507], [97.54, 0.331, -0.514]], deadlift: [[112.48, 0.262, -0.474], [155.27, 0.244, -0.392], [193.74, 0.235, -0.424]] }
+    m: { squat: [[115.61, 0.964, -1.195], [144.64, 0.845, -0.757], [168.19, 0.78, -0.52], [203.52, 0.728, -0.312]], bench: [[81.92, 0.596, -0.858], [96.85, 0.734, -0.873], [112.44, 0.717, -0.725], [131.64, 0.734, -0.863]], deadlift: [[147.3, 0.772, -0.938], [178.01, 0.666, -0.704], [201.9, 0.597, -0.506], [238.33, 0.564, -0.36]] },
+    f: { squat: [[68.2, 0.119, -0.773], [78.98, 0.207, -0.703], [92.92, 0.27, -0.692], [115.36, 0.318, -0.548]], bench: [[40.21, 0.29, -0.67], [44.31, 0.308, -0.439], [50.4, 0.248, -0.576], [61.85, 0.25, -0.644]], deadlift: [[95.18, 0.278, -0.686], [104.64, 0.271, -0.592], [116.6, 0.252, -0.521], [138.71, 0.234, -0.49]] }
   };
-  /* the bodyweights with enough lifters to fit; anyone outside uses the nearest */
-  const SPAN = { m: [55, 140], f: [45, 105] };
-  /* Novice as a share of Intermediate */
-  const NOVICE = { m: 0.71, f: 0.8 };
+  /* the bodyweights the curves hold for; anyone outside uses the nearest */
+  const SPAN = { m: [55, 110], f: [45, 85] };
   /* strength at each age against ages 24 to 34, the middle of the three lifts */
   const AGE = [[14, 0.74], [17, 0.85], [19, 0.93], [22, 0.98], [24, 1], [34, 1], [37, 0.97], [42, 0.94], [47, 0.91], [52, 0.87], [57, 0.84], [62, 0.78], [67, 0.73], [75, 0.63]];
   /* no level: help or resistance that isn't a plain weight, and moves judged by reps, time or distance */
@@ -67,7 +66,7 @@ const Standards = (() => {
     const i = AGE.findIndex(p => p[0] >= a); if (i < 0) return AGE[AGE.length - 1][1];
     const [x0, y0] = AGE[i - 1], [x1, y1] = AGE[i]; return y0 + (y1 - y0) * (a - x0) / (x1 - x0);
   };
-  const curve = (s, lift, bw) => { const x = Math.log(Math.min(SPAN[s][1], Math.max(SPAN[s][0], bw)) / 80), t = FIT[s][lift].map(([k, b, c]) => k * Math.exp(b * x + c * x * x)); return [t[0] * NOVICE[s], ...t]; };
+  const curve = (s, lift, bw) => { const x = Math.log(Math.min(SPAN[s][1], Math.max(SPAN[s][0], bw)) / 80); return FIT[s][lift].map(([k, b, c]) => k * Math.exp(b * x + c * x * x)); };
   /* One-rep max in kg at the start of Novice, Intermediate, Advanced and Elite, or null for an exercise with no fair estimate.
      plus: the amounts include bodyweight. measured: set from published results rather than estimated. With no sex given it's halfway between the two. */
   function levels(title, bw, { sex, age } = {}) {
