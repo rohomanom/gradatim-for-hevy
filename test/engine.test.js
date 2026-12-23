@@ -191,3 +191,31 @@ test("answers are worked out again for a new list, a longer one or other exercis
   assert.deepEqual(E.load(ex, as("chest")), { Chest: 1 }); assert.deepEqual(E.load(ex, as("calves")), { Calves: 1 });
   assert.equal(E.target(ex[0], list, as("chest")).last.date, list[1].start_time);
 });
+
+/* ---------- top and back-off sets ---------- */
+const plain3 = (...a) => a.map(([weight_kg, reps, rpe = null, type = "normal"]) => ({ type, weight_kg, reps, rpe }));
+const TR = { id: "r1", title: "Upper", exercises: [{ title: "Bench Press (Barbell)", exercise_template_id: "bench", sets: plain3([40, 10, null, "warmup"], [100, 4], [90, 6], [90, 6]) }] };
+const logged = (sets, ago = 7, routine_id = "r1") => ({ id: "x" + ago + routine_id, title: "Upper", routine_id, start_time: new Date(now - ago * 864e5).toISOString(), end_time: new Date(now - ago * 864e5 + 36e5).toISOString(), exercises: [{ title: "Bench Press (Barbell)", exercise_template_id: "bench", sets: plain3(...sets) }] });
+const both = (logs, r = TR, n = 0) => E.parts(r, 0, { bench: n }, tpl).map(p => E.target(p.ex, logs, tpl, null, false, p.role));
+test("a first set heavier than the second is guessed as the top set", () => {
+  assert.deepEqual(E.guessTops(TR, tpl), { bench: 0 });
+  assert.deepEqual(E.guessTops({ exercises: [{ ...TR.exercises[0], sets: plain3([80, 8], [80, 8]) }] }, tpl), {});
+});
+test("parts keep their place in the routine, warm-ups included", () => {
+  const p = E.parts(TR, 0, { bench: 0 }, tpl); assert.deepEqual(p.map(x => [x.part, x.at]), [["top", [1]], ["back", [2, 3]]]);
+  assert.equal(E.parts(TR, 0, {}, tpl), null); assert.equal(E.parts(TR, 0, { bench: 7 }, tpl), null); assert.equal(E.parts(TR, 0, { bench: 2 }, tpl).length, 1);
+});
+test("4 reps on a top set never drops it, 3 hard ones do, and 6 easy ones raise it", () => {
+  const go = (reps, rpe) => both([logged([[100, reps, rpe], [90, 6, 9]])])[0];
+  [[4, 10], [5, 10], [4, null], [6, 9.5], [5, 8], [3, 7]].forEach(q => assert.equal(go(...q).go, 0, q.join(" at ")));
+  assert.equal(go(3, 10).go, -1); assert.equal(go(3, null).go, -1); assert.equal(go(3, 10).reps, 4); assert.equal(go(6, 8).go, 1);
+  assert.equal(go(4, 10).weight, 100);
+});
+test("a tired muscle still lowers a top set", () => { const p = E.parts(TR, 0, { bench: 0 }, tpl)[0]; assert.equal(E.target(p.ex, [logged([[100, 4, 10]])], tpl, { Chest: { pct: 40 } }, false, p.role).go, -1); });
+test("back-off sets are judged by themselves", () => {
+  const [a, b] = both([logged([[60, 5], [100, 4, 10], [90, 8, 8], [90, 7, 8]])]);
+  assert.deepEqual([a.last.weight, a.last.reps, b.last.weight, b.last.reps, b.go], [100, [4], 90, [8, 7], 1]);
+});
+test("this routine's own sessions come before a newer one from another routine", () => assert.equal(both([logged([[70, 10]], 2, "other"), logged([[100, 5, 9], [90, 6]])])[0].last.weight, 100));
+test("no back-off sets logged yet keeps the routine's", () => { const b = both([logged([[100, 4]])])[1]; assert.equal(b.weight, null); assert.match(b.why, /None logged yet/); });
+test("saved top sets are checked", () => assert.deepEqual(E.cleanTops({ r1: { bench: 0, bad: -1, worse: "1" }, r2: [], r3: null, r4: {} }), { r1: { bench: 0 }, r4: {} }));

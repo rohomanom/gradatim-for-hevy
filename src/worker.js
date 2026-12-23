@@ -103,16 +103,18 @@ const tidy = e => ({ exercise_template_id: e.exercise_template_id, superset_id: 
 const ID = /^[\w-]{1,64}$/, whole = (v, max) => v == null || (Number.isInteger(v) && v > 0 && v <= max), load = v => v == null || (Number.isFinite(v) && v >= 0 && v <= 1000);
 /* i and id say which exercise, and must still match. Then one of:
    kg (and reps): the new working weight. Only the sets at the top weight move, so warm-ups and lighter sets stay. help: assisted, so the top is the lightest.
+     sets: look at only these sets, by position, for a top set or its back-off sets.
    to (and kg): another exercise in the same place, with the same sets, reps and rest.
    restore: an exercise as it was before a swap. */
-const valid = c => c && Number.isInteger(c.i) && c.i >= 0 && ID.test(c.id) && (c.restore ? ID.test(c.restore.exercise_template_id) && Array.isArray(c.restore.sets) && c.restore.sets.length <= 60 : c.to != null ? ID.test(c.to) && load(c.kg) : c.kg != null && load(c.kg) && whole(c.reps, 200));
+const valid = c => c && Number.isInteger(c.i) && c.i >= 0 && ID.test(c.id) && (c.restore ? ID.test(c.restore.exercise_template_id) && Array.isArray(c.restore.sets) && c.restore.sets.length <= 60 : c.to != null ? ID.test(c.to) && load(c.kg) : c.kg != null && load(c.kg) && whole(c.reps, 200) && (c.sets == null || (Array.isArray(c.sets) && c.sets.length > 0 && c.sets.length <= 60 && c.sets.every(n => Number.isInteger(n) && n >= 0))));
 export function edit(routine, changes) {
   const exercises = (routine.exercises || []).map(tidy), before = [];
   for (const c of changes) {
     const e = exercises[c.i];
     if (!e || e.exercise_template_id !== c.id) return null;
     before.push(structuredClone(e));
-    const work = e.sets.filter(s => s.type !== "warmup");
+    if (c.sets && !c.sets.every(n => e.sets[n] && e.sets[n].type !== "warmup")) return null;
+    const work = e.sets.filter((s, n) => s.type !== "warmup" && (!c.sets || c.sets.includes(n)));
     if (c.restore) exercises[c.i] = tidy(c.restore);
     else if (c.to != null) { e.exercise_template_id = c.to; e.sets.forEach(s => s.weight_kg = s.type === "warmup" ? null : value(c.kg)); }
     else {

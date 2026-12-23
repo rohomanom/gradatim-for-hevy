@@ -316,19 +316,67 @@ const Engine = (() => {
     return d <= def * 2 ? Math.round(d * 100) / 100 : def;
   }
   const TIMED = ["duration", "weight_duration", "distance_duration", "short_distance_weight"];
-  function target(ex, workouts, tpl, rec, lb) {
+  const assisted = (ex, tpl) => (tpl[ex.exercise_template_id] || {}).type === "bodyweight_assisted_reps" || /assist/i.test(ex.title);
+
+  /* ---------- top and back-off sets ---------- */
+  /* tops = {routine id: {exercise: which working set is the top one, from 0}}. A routine that's in there has been gone through, even with none picked.
+     The sets after the top one are its back-off sets. An exercise that's in a routine twice gets "~1" on its second key. */
+  const topKey = (list, i) => { const id = list[i].exercise_template_id, n = list.slice(0, i).filter(e => e.exercise_template_id === id).length; return n ? id + "~" + n : id; };
+  const lifting = ex => (ex.sets || []).map((s, i) => [s, i]).filter(q => q[0].type !== "warmup");
+  /* the first of the heaviest sets, or of the lightest when the weight is help */
+  const heaviest = (sets, help) => { const kg = sets.map(s => s.weight_kg || 0); return kg.indexOf(Math[help ? "min" : "max"](...kg)); };
+  /* where to start: the first set, if it's heavier than the second */
+  function guessTops(r, tpl) {
+    const out = {};
+    r.exercises.forEach((e, i) => { const [a, b] = lifting(e).map(q => q[0].weight_kg || 0); if (a > 0 && b > 0 && (assisted(e, tpl) ? a < b : a > b)) out[topKey(r.exercises, i)] = 0; });
+    return out;
+  }
+  /* The exercise split in two: [{part, ex: with only those sets, at: their positions in the routine, role: for target()}]. Null if no set is picked, or it's gone. */
+  function parts(r, i, picked, tpl) {
+    const ex = r.exercises[i], n = (picked || {})[topKey(r.exercises, i)], w = lifting(ex);
+    if (n == null || !w[n]) return null;
+    const heavy = heaviest(w.map(q => q[0]), assisted(ex, tpl)) === n;
+    return [["top", [w[n]]], ["back", w.slice(n + 1)]].filter(q => q[1].length).map(([part, l]) => ({ part, ex: { ...ex, sets: l.map(q => q[0]) }, at: l.map(q => q[1]), role: { part, n, heavy, routine: r.id } }));
+  }
+  /* The same split for logged sets. If the routine's top set is its heaviest, so is the logged one, which allows for extra warm-up sets. */
+  function partOf(sets, role, help) {
+    const n = role.heavy ? heaviest(sets, help) : role.n;
+    return role.part === "top" ? sets.slice(n, n + 1) : sets.slice(n + 1);
+  }
+  function cleanTops(o) {
+    const text = k => k.length > 0 && k.length <= 160, obj = v => v && typeof v === "object" && !Array.isArray(v);
+    return Object.fromEntries(Object.entries(obj(o) ? o : {}).filter(([k, v]) => text(k) && obj(v)).slice(0, 200).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).filter(([q, n]) => text(q) && Number.isInteger(n) && n >= 0 && n < 60).slice(0, 100))]));
+  }
+  /* Fewer reps than this on a top set means it's too heavy. */
+  const TOP_MIN = 4;
+  /* role, from parts(), looks at only the top set or only the back-off sets */
+  function target(ex, workouts, tpl, rec, lb, role) {
     const id = ex.exercise_template_id, type = (tpl[id] || {}).type;
     if (TIMED.includes(type)) return { go: 0, timed: true, why: "Match last time, then add a little" };
-    const ws = logOf(workouts, id);
+    const help = assisted(ex, tpl);
+    let ws = logOf(workouts, id);
+    if (role) {
+      /* another routine may do the same lift differently, so this one's own sessions come first */
+      const own = ws.filter(x => x.w.routine_id === role.routine), l = (own.length ? own : ws).map(x => ({ w: x.w, sets: partOf(x.sets, role, help) })).filter(x => x.sets.length);
+      if (ws.length && !l.length) return { go: 0, first: true, help, weight: null, reps: null, why: "None logged yet, so start with what's in your routine" };
+      ws = l;
+    }
     if (!ws.length) return { go: 0, first: true, weight: null, reps: null, why: "New to you. Start light and note how hard it felt." };
-    const s = ws[0].sets, help = type === "bodyweight_assisted_reps" || /assist/i.test(ex.title), kg = s.map(q => q.weight_kg || 0), top = help ? Math.min(...kg) : Math.max(...kg);
+    const s = ws[0].sets, kg = s.map(q => q.weight_kg || 0), top = help ? Math.min(...kg) : Math.max(...kg);
     const at = s.filter(q => (q.weight_kg || 0) === top), reps = at.map(q => q.reps), min = Math.min(...reps), avg = reps.reduce((a, b) => a + b, 0) / reps.length;
     const rp = at.map(q => q.rpe).filter(v => v != null), rpe = rp.length ? Math.max(...rp) : null;
     const pr = ws[1] ? ws[1].sets.filter(q => (q.weight_kg || 0) === top).map(q => q.reps) : [], pa = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
     /* a rep range set on the routine in Hevy decides when the weight goes up; without one, 6 reps is the floor */
     const R = (ex.sets || []).map(q => q.range).find(Boolean), lo = R ? R[0] : 6, hi = R ? R[1] : null;
     let go = 0, why, match = false;
-    if (rpe != null) {
+    const isTop = !!role && role.part === "top", floor = Math.min(TOP_MIN, lo), goal = hi || 6, n = min + (min === 1 ? " rep" : " reps");
+    if (isTop) {
+      if (min < floor && !(rpe <= 8 && rpe != null)) { go = -1; why = n + " is under " + floor + ", so drop a little"; }
+      else if (min >= goal && (rpe != null ? rpe <= 8 : pr.length && Math.min(...pr) >= goal)) { go = 1; why = n + (rpe != null ? " at RPE " + rpe + ", so you had more in the tank" : " or more, two sessions running"); }
+      else if (rpe >= 9 && min >= floor) { match = true; why = min >= goal ? "RPE " + rpe + " was hard, so match it first" : n + " is enough to keep this weight"; }
+      else why = min >= goal ? n + ", so do that once more before adding weight" : n + (min < floor ? " with some left" : " is enough to keep this weight") + ", so build towards " + goal;
+    }
+    else if (rpe != null) {
       if (rpe >= 9.5 && min < lo) { go = -1; why = "RPE " + rpe + " and down to " + min + " reps"; }
       else if (rpe >= 9) { match = true; why = "RPE " + rpe + " was hard, so match it first"; }
       else if (rpe > 8) why = "RPE " + rpe + " was about right, so build your reps";
@@ -349,7 +397,7 @@ const Engine = (() => {
     else if (p < READY && go > 0) { go = 0; match = true; why = m[0] + " " + p + "% recovered, so hold for now"; }
     const st = step(id, ex.title, workouts, lb), weight = top ? Math.max(0, Math.round((top + (help ? -go : go) * st) * 100) / 100) : 0;
     const more = match ? Math.max(min, Math.round(avg)) : hi ? Math.max(min, Math.min(hi, min + 1)) : min + 1;
-    const aim = top ? (go > 0 ? (R ? lo : Math.max(5, min - 1)) : go < 0 ? min : more) : go < 0 ? Math.max(1, min - 1) : go > 0 ? min + 1 : more;
+    const aim = top ? (go > 0 ? (R ? lo : Math.max(5, min - 1)) : go < 0 ? (isTop ? Math.max(floor, min) : min) : more) : go < 0 ? Math.max(1, min - 1) : go > 0 ? min + 1 : more;
     return { go, weight, reps: aim, help, why, last: { weight: top, reps, rpe, all: at.length === s.length, date: ws[0].w.start_time } };
   }
 
@@ -503,6 +551,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { find, planned, HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
+  return { find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

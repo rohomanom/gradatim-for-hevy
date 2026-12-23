@@ -123,3 +123,10 @@ test("a key Hevy stops accepting early can be renewed on request", async () => {
   global.fetch = async () => Response.json({}); const bad = await run("/api/session?fresh=1", { method: "POST", headers: ck });
   assert.equal(bad.status, 503); assert.equal(bad.headers.get("set-cookie"), null);
 });
+
+test("a weight can go on only the top set, or only the back-off sets", async () => {
+  const { edit } = await setup(), kg = c => { const r = edit(PLAN(), c); return r && r.body.routine.exercises[0].sets.map(s => s.weight_kg); }, was = PLAN().exercises[0].sets.map(s => s.weight_kg);
+  assert.deepEqual(kg([{ i: 0, id: "bench", kg: 70, sets: [1] }]), was.map((v, i) => i === 1 ? 70 : v));
+  assert.deepEqual(kg([{ i: 0, id: "bench", kg: 70, sets: [1] }, { i: 0, id: "bench", kg: 80, sets: [2, 3] }]).slice(0, 3), [75, 70, 80]);
+  assert.equal(kg([{ i: 0, id: "bench", kg: 70, sets: [0] }]), null); assert.equal(kg([{ i: 0, id: "bench", kg: 70, sets: [40] }]), null);
+});

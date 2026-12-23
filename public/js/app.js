@@ -28,7 +28,7 @@
   /* ---------- saved choices ---------- */
   const cleanLog = Backup.log;
   /* a half-finished setup, kept so closing the page doesn't lose it */
-  const cleanDraft = q => q && Array.isArray(q.days) ? { step: q.step === 2 ? 2 : 1, days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
+  const cleanDraft = q => q && Array.isArray(q.days) ? { step: [2, 3].includes(q.step) ? q.step : 1, day: q.day > 0 ? Math.floor(q.day) : 0, tops: E.cleanTops(q.tops), days: Split.clean(q.days), off: Split.clean(q.off), again: !!q.again } : null;
   let S, unsaved = false;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); unsaved = false; } catch (e) { unsaved = true; } };
   /* switch to a set of workouts, with the choices saved for that person */
@@ -39,9 +39,9 @@
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
     if (held) return;
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
+    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
   }
 
@@ -56,8 +56,8 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+" };
-  const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
+  const HELP = { pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+" };
+  const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step > 1 ? S.draft.step === 3 ? "tops" : "link" : "pick" : tp && here() === "split" ? "tops" : here();
   /* A speech bubble points at the "?" on each page with a video, until that page's "?" or the bubble is tapped. Settings brings them all back.
      The key doesn't start with BASE, so signing out doesn't bring them back. */
   const HINTS = "gradatim-hints-seen";
@@ -65,7 +65,7 @@
   try { const l = JSON.parse(localStorage.getItem(HINTS)); if (Array.isArray(l)) hinted = l; } catch (e) {}
   const setHinted = l => { hinted = l; try { localStorage.setItem(HINTS, JSON.stringify(l)); } catch (e) {} };
   function hint(k) {
-    if (k === "about" || hinted.includes(k)) return "";
+    if (k === "about" || k === "tops" || hinted.includes(k)) return "";
     /* it fades in once per visit, not each time the page is redrawn */
     const fresh = hintAt !== k; hintAt = k;
     return `<span class="bub${fresh ? " new" : ""}" id="hint"><button type="button" class="hgo" data-help="${k}">First time? Start here</button><button type="button" id="hint-x" aria-label="Dismiss this suggestion">${ICO("M7 7l10 10M17 7L7 17", 2)}</button></span>`;
@@ -316,10 +316,32 @@
   /* Everything a tile needs. plan: what the routine has now. base: the weight to start from. offer: the suggestion differs from the routine.
      can: the weight can be saved, so there is a real routine and a weight in it. */
   function model(x, rec) {
-    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb"), plan = E.planned(x.was, t.help), can = !D.repeats && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
+    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb", x.role), plan = E.planned(x.was, t.help), can = !D.repeats && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
     const base = can ? plan.top != null ? plan.top : t.last.weight : t.weight || null, offer = can && t.weight > 0 && wt(base) !== wt(t.weight);
     return { ...x, t, plan, can, base, offer, step: can ? E.step(x.e.exercise_template_id, x.e.title, D.workouts, S.unit === "lb") : 0 };
   }
+  /* an exercise's tiles: one, or its top set and its back-off sets, each with a weight of its own. slot stays the exercise's key. */
+  const PART = { top: "Top set", back: "Back-off sets" };
+  function models(x, rec) {
+    const l = x.swapped || E.timed(tpl[x.e.exercise_template_id]) ? null : E.parts(x.r, x.i, S.tops[x.r.id], tpl);
+    if (!l) return [{ ...model(x, rec), slot: x.k }];
+    const [a, b] = l.map(q => ({ ...model({ ...x, k: x.k + "|" + q.part, was: q.ex, e: q.ex, role: q.role }, rec), slot: x.k, part: q.part, at: q.at }));
+    /* back-off sets never pass the top set */
+    if (b && !a.t.help && b.t.go > 0 && a.base > 0 && b.t.weight > Math.max(a.base, a.t.weight || 0)) { b.t = { ...b.t, go: 0, weight: b.base, reps: Math.max(...b.t.last.reps), why: "Already as heavy as your top set, so raise that first" }; b.offer = false; }
+    return b ? [a, b] : [a];
+  }
+  const named = m => m.e.title + (m.part ? ", " + PART[m.part].toLowerCase() : "");
+  const unpend = slot => ["", "|top", "|back"].forEach(q => put("pend", pendNow(), slot + q, null));
+  const GLYPH = a => `<svg class="gl" viewBox="0 0 20 20" aria-hidden="true">${[[1, 2], [7.7, 8], [14.4, 8]].map(([x, y], i) => `<rect x="${x}" y="${y}" width="4.6" height="${18 - y}" rx="1.4" opacity="${a === !i ? 1 : .3}"/>`).join("")}</svg>`, TOP = GLYPH(true), OFF = GLYPH(false);
+  /* the two tabs. A small lightbulb marks a side with a suggestion waiting. side: which one each tile was left on */
+  const side = {};
+  const tabs = g => { const at = side[g[0].slot] || 0; return `<div class="tabs" role="group" aria-label="Sets of ${esc(g[0].e.title)}" data-tabs="${g[0].n}">${g.map((m, j) => { const w = m.offer && !pendNow()[m.k], up = m.t.weight > m.base; return `<button type="button" id="tb-${m.n}" data-side="${j}" ${pressed(at === j)}><span class="${m.part}1">${j ? OFF : TOP}</span>${j ? "Back-off" : "Top set"}${w ? `<span class="${up === !m.t.help ? "u" : "d"}">${BULB}</span><span class="sr">, has a suggestion</span>` : ""}</button>`; }).join("")}</div>`; };
+  function slid(el) {
+    const m = M[+el.dataset.sides], at = el.scrollLeft > el.scrollWidth / 4 ? 1 : 0; if (!m || (side[m.slot] || 0) === at) return;
+    side[m.slot] = at; el.previousElementSibling.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-pressed", j === at));
+  }
+  const slideTo = (el, j, soft) => el.scrollTo({ left: j * el.scrollWidth, behavior: soft && !still() ? "smooth" : "instant" });
+  const slides = () => view.querySelectorAll("[data-sides]").forEach(el => { const m = M[+el.dataset.sides]; if (m && side[m.slot]) slideTo(el, 1); });
   const due = () => M.filter(m => m.offer && !pendNow()[m.k]);
   const waitingOn = () => M.filter(m => m.can && pendNow()[m.k]);
   /* pounds go to Hevy as exact pounds, or it would show 24.9 for 25 */
@@ -327,7 +349,7 @@
   const nb = t => t.replace(/ /g, "\u00a0");
   const span = r => r[0] === r[1] ? plural(r[0], "rep") : r[0] + "–" + r[1] + " reps";
   function lift(m) {
-    const { t, plan, k, base } = m, p = m.can ? pendNow()[k] : null, kg = p ? p.kg : base, open = armed === k, n = m.i;
+    const { t, plan, k, base } = m, p = m.can ? pendNow()[k] : null, kg = p ? p.kg : base, open = armed === k, n = m.n;
     const own = plan.reps ? span(plan.reps) : t.reps ? plural(t.reps, "rep") : "", aim = t.reps ? plural(t.reps, "rep") : "";
     const count = !m.can || (p ? p.sug && !plan.range : !m.offer && !t.go) ? aim : own;
     const sets = m.can ? plan.sets : Math.max(1, m.e.sets.filter(q => q.type !== "warmup").length);
@@ -335,14 +357,14 @@
     let reel = "";
     if (roll) { const a = Array.from({ length: 6 }, (_, j) => wt(roll.a + (roll.b - roll.a) * j / 5).split(" ")[0]); a[5] = v; if (roll.b < roll.a) a.reverse(); reel = `<i class="reel ${roll.b < roll.a ? "dn" : "up"}" aria-hidden="true">${a.map(q => `<i>${q}</i>`).join("")}</i>`; }
     const head = kg > 0 ? `<span class="nm${roll ? " on" : ""}"><span>${v}</span>${reel}</span><small>${u}${t.help ? " help" : ""}</small>` : t.timed ? "Match last time" : t.first ? "Start light" : "Bodyweight";
-    const big = m.can ? `<button type="button" class="hw" id="w-${n}" data-tune="${esc(k)}" aria-expanded="${tuning === k}" aria-label="${v} ${u}${t.help ? " help" : ""}. Set your own weight">${head}</button>` : `<div class="hw${kg > 0 ? "" : " wd"}">${head}</div>`;
+    const big = m.can ? `<button type="button" class="hw" id="w-${n}" data-tune="${esc(k)}" aria-expanded="${tuning === k}" aria-label="${v} ${u}${t.help ? " help" : ""}${m.part ? " for your " + PART[m.part].toLowerCase() : ""}. Set your own weight">${head}</button>` : `<div class="hw${kg > 0 ? "" : " wd"}">${head}</div>`;
     const up = t.weight > base, better = t.help ? !up : up, btn = (c, d, label, inner) => `<button type="button" class="${c}" id="r-${n}" ${d}="${esc(k)}" aria-label="${esc(label)}">${inner}</button>`;
-    const side = m.swapped ? '<span class="amber">Swap<br>in Hevy</span>'
+    const act = m.swapped ? '<span class="amber">Swap<br>in Hevy</span>'
       : p ? p.sug ? btn("yes", "data-back", `Accepted ${wt(kg)}. Undo`, BULB + "<span>Undo</span>") : btn("own", "data-back", `Changed to ${wt(kg)}. Undo`, UNDO + "<span>Undo</span>")
-      : m.offer ? open ? btn("ask " + (better ? "u" : "d"), "data-accept", `Accept recommendation ${wt(t.weight)} for ${m.e.title}?`, `<span>Accept recommendation ${wt(t.weight)}?</span>`) : btn("tip " + (better ? "u" : "d"), "data-arm", `Recommendation for ${m.e.title}: go ${up ? "up" : "down"} to ${wt(t.weight)}`, BULB + (up ? UP : DOWN))
+      : m.offer ? open ? btn("ask " + (better ? "u" : "d"), "data-accept", `Accept recommendation ${wt(t.weight)} for ${named(m)}?`, `<span>Accept recommendation ${wt(t.weight)}?</span>`) : btn("tip " + (better ? "u" : "d"), "data-arm", `Recommendation for ${named(m)}: go ${up ? "up" : "down"} to ${wt(t.weight)}`, BULB + (up ? UP : DOWN))
       : m.can ? t.go ? `<span class="in">${TICK}In Hevy</span>` : "<span>Same<br>weight</span>"
       : t.first ? "<span>New<br>to you</span>" : t.timed ? "" : t.go ? `<span class="${t.go > 0 ? "good" : "amber"}">Go ${t.go > 0 ? "up" : "down"}</span>` : "<span>Stay</span>";
-    return `<div class="lift${open ? " open" : closing === k ? " shut" : ""}" data-lift="${n}"><div class="lp"><div class="ln">${big}<span class="rx">${nb(plural(sets, "set"))}${count && !t.timed && !t.first ? " " + nb("× " + count) : ""}</span></div>${side ? `<div class="sg">${side}</div>` : ""}</div>
+    return `<div class="lift${open ? " open" : closing === k ? " shut" : ""}" data-lift="${n}"><div class="lp"><div class="ln">${big}<span class="rx">${nb(plural(sets, "set"))}${count && !t.timed && !t.first ? " " + nb("× " + count) : ""}</span></div>${act ? `<div class="sg">${act}</div>` : ""}</div>
       ${m.can && tuning === k ? `<div class="tune"><button type="button" id="tl-${n}" data-nudge="${esc(k)}" data-by="-1">− ${wt(m.step)}</button><button type="button" id="tm-${n}" data-nudge="${esc(k)}" data-by="1">+ ${wt(m.step)}</button><button type="button" id="td-${n}" data-tune="${esc(k)}">Done</button></div>` : ""}</div>`;
   }
   const allBtn = () => { const n = due().length; return n > 1 ? `<button type="button" class="txt" id="all">Accept ${n === 2 ? "both" : "all " + n}</button>` : ""; };
@@ -352,6 +374,7 @@
     if (here() !== "today" || !$("#svb")) return;
     const id = (document.activeElement || {}).id;
     view.querySelectorAll("[data-lift]").forEach(el => { const m = M[+el.dataset.lift], h = document.createElement("template"); h.innerHTML = lift(m); if (h.innerHTML !== el.outerHTML) el.replaceWith(h.content.firstElementChild); });
+    view.querySelectorAll("[data-tabs]").forEach(el => { const n = +el.dataset.tabs; el.outerHTML = tabs([M[n], M[n + 1]]); });
     $("#all-w").innerHTML = allBtn(); $("#svb").innerHTML = bar(); rolling = closing = null;
     const el = id && document.activeElement === document.body && document.getElementById(id); if (el) el.focus({ preventScroll: true });
   }
@@ -368,14 +391,15 @@
     if (s.kind === "none") return D.routines.length
       ? page("Today", "Link at least one Hevy routine to a workout and today's session appears here.", '<a class="big" href="#split">Go to my split</a>')
       : page("Today", "Save a routine in Hevy, or log the same workout twice, then come back. Gradatim+ reads those to plan your session.", '<button type="button" class="big" id="sync">Check again</button>');
-    const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, L = days(), X = M = slots(at).map(x => model(x, rec));
+    const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, L = days(), X = slots(at).map(x => models(x, rec)); M = X.flat(); M.forEach((m, n) => m.n = n);
     const title = next ? "Done for today" : s.kind === "rest" ? "Rest or go light" : esc(at.day.name), n = at.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
     const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
-    const tiles = X.map(m => {
-      const { k, was, e, swapped, t, i } = m, img = pic(e.exercise_template_id), undo = undoNow()[k];
+    const why = m => m.swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>` : `<p class="small"><b>${esc(m.t.why.replace(/\.$/, ""))}.</b></p>`;
+    const lifted = m => `${lift(m)}${why(m)}${m.t.last ? `<p class="small">${lastTime(m.t)}</p>` : ""}`;
+    const tiles = X.map(g => {
+      const m = g[0], { slot: k, was, e, swapped, n: i } = m, img = pic(e.exercise_template_id), undo = undoNow()[k];
       return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div>
-        ${lift(m)}
-        ${swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>` : `<p class="small"><b>${esc(t.why.replace(/\.$/, ""))}.</b></p>`}${t.last ? `<p class="small">${lastTime(t)}</p>` : ""}
+        ${g[1] ? `${tabs(g)}<div class="sides" data-sides="${i}">${g.map(q => `<div>${lifted(q)}</div>`).join("")}</div>` : `${m.part ? `<p class="only top1">${TOP}Top set</p>` : ""}${lifted(m)}`}
         ${undo ? `<p class="small">Replaced ${esc(undo.was)} in ${esc(E.join(undo.list.map(q => q.title)))}.</p>` : ""}
         <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
     }).join("");
@@ -409,7 +433,7 @@
     if (sheet.save) {
       const W = waitingOn(), r = M[0].r;
       return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy.</p>
-        <ul class="chg">${W.map(m => `<li><span>${esc(m.e.title)}</span><b>${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</b></li>`).join("")}</ul><p class="small">Warm-ups and lighter sets stay as they are.</p>${fault()}
+        <ul class="chg">${W.map(m => `<li><span>${esc(m.e.title)}${m.part ? `<small>${PART[m.part]}</small>` : ""}</span><b>${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</b></li>`).join("")}</ul><p class="small">Warm-ups and lighter sets stay as they are.</p>${fault()}
         <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : "Save to Hevy"}</button><button type="button" class="more2" data-x>Keep editing</button>`;
     }
     const { m, x, mode, also } = sheet, manual = mode === "manual", others = elsewhere(m), top = `<div class="shh"><h2 id="sht">Swap exercise</h2>${CLOSE}</div><p class="small">In place of ${esc(m.was.title)}</p>`;
@@ -455,7 +479,7 @@
   async function saveWeights() {
     const W = waitingOn(), r = M[0].r, P = pendNow();
     if (!W.length) { shutSheet(); return draw(true); } /* changes last for the day, and it's now tomorrow */
-    const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(P[m.k].sug && m.t.reps ? { reps: m.t.reps } : {}) })) }]);
+    const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(m.at ? { sets: m.at } : {}), ...(P[m.k].sug && m.t.reps ? { reps: m.t.reps } : {}) })) }]);
     if (!done) return;
     if (!done.length) return drawSheet();
     W.forEach(m => put("pend", pendNow(), m.k, null)); calm(); save(); shutSheet(); tell("Saved to Hevy"); draw(true);
@@ -466,7 +490,9 @@
     const done = await send(jobs);
     if (!done) return;
     if (!done.length) return drawSheet();
-    put("pend", pendNow(), m.k, null); put("swaps", swapsNow(), m.k, null);
+    unpend(m.slot); put("swaps", swapsNow(), m.slot, null);
+    /* the new exercise keeps the top set the old one had */
+    done.forEach(j => { const had = S.tops[j.r.id], now = D.routines.find(r => r.id === j.r.id); if (had && now) j.changes.forEach(c => { const n = had[E.topKey(j.r.exercises, c.i)]; if (n != null && now.exercises[c.i]) S.tops[j.r.id] = { ...S.tops[j.r.id], [E.topKey(now.exercises, c.i)]: n }; }); });
     put("undo", undoNow(), [m.r.id, m.i, x].join("|"), { was: m.was.title, list: done.map(j => ({ id: j.r.id, title: j.r.title, back: j.changes.map((c, n) => ({ i: c.i, id: x, restore: j.before[n] })) })) });
     const missed = jobs.slice(done.length).map(j => j.r.title); calm(); save(); shutSheet(); wrong = "";
     tell(missed.length ? `Replaced in ${E.join(done.map(j => j.r.title))}, but not in ${E.join(missed)}` : "Replaced in Hevy"); draw(true);
@@ -481,7 +507,7 @@
     running = sending = false;
     if (bad === "signed-out") { await forget(); history.replaceState(null, "", "#connect-ended"); return draw(); }
     /* the first in the list is the one on screen; once it's back its slot has gone, so what's left is only reported */
-    put("undo", undoNow(), k, left.length === u.list.length ? u : null); put("pend", pendNow(), k, null); calm(); save();
+    put("undo", undoNow(), k, left.length === u.list.length ? u : null); unpend(k); calm(); save();
     tell(!bad ? "Put back in Hevy" : left.length === u.list.length ? WRONG[bad] || WRONG.hevy : "Not put back in " + E.join(left.map(q => q.title)) + ". Change it in Hevy."); draw(true);
     if (bad === "changed") refresh(true);
   }
@@ -499,7 +525,7 @@
     if (b.id !== "sh-go") return;
     if (sheet.save) return void saveWeights();
     if (sheet.mode === "swap") return void replaceIt();
-    const { m, x } = sheet; put("swaps", swapsNow(), m.k, x); put("pend", pendNow(), m.k, null); calm(); save(); shutSheet(); draw(true);
+    const { m, x } = sheet; put("swaps", swapsNow(), m.slot, x); unpend(m.slot); calm(); save(); shutSheet(); draw(true);
   });
   box.addEventListener("input", e => {
     if (e.target.id.startsWith("mv-")) sheet.v[+e.target.id.slice(3)] = e.target.value;
@@ -813,26 +839,60 @@
         <div class="day">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="pen" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">${PEN}</button></div>
         <span class="chain">${CHAIN}</span>
         ${D.routines.length ? `<button type="button" class="rtn" id="p-${i}" data-pick="${i}" aria-expanded="${on}"><span class="sr">Hevy routine for ${esc(d.name)}: </span>${half}<span class="rtm">${on ? "Done" : mine.length ? "Change" : "Choose"}</span></button>` : `<div class="rtn">${half}</div>`}</div>
-      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}</section>`;
+      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}${!S.draft && mine.length ? topRow(d, i) : ""}</section>`;
     }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
   }
 
-  /* ---------- setup: 1. pick workouts, 2. link routines ---------- */
+  /* ---------- top sets ---------- */
+  /* One workout at a time, in setup (S.draft.day) or from My split. tp: null, or {i: which workout, walk: carry on to the next one}. */
+  let tp = null;
+  const topDays = () => editing().filter(d => E.linked(d, D.routines).length), topsAll = () => S.draft ? S.draft.tops : S.tops, topsIn = r => topsAll()[r.id] || E.guessTops(r, tpl);
+  /* a workout counts as gone through once its page is left, even with nothing picked */
+  const settle = d => d && E.linked(d, D.routines).forEach(r => topsAll()[r.id] = topsIn(r));
+  const topCount = (d, from) => E.linked(d, D.routines).reduce((n, r) => n + r.exercises.filter((e, i) => { const k = (from(r) || {})[E.topKey(r.exercises, i)]; return k != null && E.lifting(e)[k]; }).length, 0);
+  function topRow(d, i) {
+    const n = topCount(d, r => S.tops[r.id]);
+    return `<button type="button" class="tprow" id="tp-${i}" data-tops="${esc(d.id)}"><span class="${n ? "top1" : ""}">${TOP}</span><b>${n ? plural(n, "top set") : "No top sets"}</b><span class="rtm">${n ? "Change" : "Choose"}</span><span class="sr"> for ${esc(d.name)}</span></button>`;
+  }
+  function setPicker(d) {
+    const L = E.linked(d, D.routines), n = topCount(d, topsIn);
+    return `<section class="glass"><div class="lwr" style="margin:0">${mark(d)}<div class="val">${esc(d.name)}</div><span class="small" style="margin:0" role="status">${n ? plural(n, "top set") : "None picked"}</span></div></section>
+      ${L.map((r, a) => `<div class="exs" style="--c:${esc(d.color)};margin-top:0">${L.length > 1 ? `<h2 class="label">${esc(r.title)}</h2>` : ""}${r.exercises.map((e, i) => {
+        if (E.timed(tpl[e.exercise_template_id])) return "";
+        const key = E.topKey(r.exercises, i), at = topsIn(r)[key], img = pic(e.exercise_template_id);
+        return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<div><h3>${esc(e.title)}</h3></div></div><div class="tsets" role="group" aria-label="Sets of ${esc(e.title)}">${E.lifting(e).map(([s], j) => { const top = at === j, back = at != null && E.lifting(e)[at] && j > at;
+          return `<button type="button" class="tset${top ? " is" : ""}" id="ts-${a}-${i}-${j}" data-top="${a}|${i}|${j}" ${pressed(top)}>${top ? `<span class="top1">${TOP}</span>` : back ? `<span class="back1">${OFF}</span>` : ""}<small class="${top ? "top1" : back ? "back1" : ""}">${top ? "Top set" : back ? "Back-off" : "Set " + (j + 1)}</small>${s.weight_kg > 0 ? `<b>${wt(s.weight_kg)}</b>` : ""}${s.reps ? `<span>× ${s.reps}</span>` : ""}</button>`; }).join("")}</div></section>`; }).join("")}</div>`).join("")}`;
+  }
+  const TOPWHY = "Tap the heavy set you do first. The sets after it become back-off sets. Skip any exercise that doesn't have one.";
+  function topSets() {
+    const L = topDays(), d = L[tp.i], next = tp.walk && L[tp.i + 1];
+    return page(tp.walk ? "Pick your top sets" : esc(d.name) + " top sets", TOPWHY, `${tp.walk ? walked(tp.i, L.length, "") : ""}${setPicker(d)}
+      <button type="button" class="big" id="tp-next">${next ? "Next: " + esc(next.name) : "Done"}</button>${tp.walk && tp.i ? `<button type="button" class="big alt" id="tp-prev">Back to ${esc(L[tp.i - 1].name)}</button>` : ""}`, tp.walk ? "" : '<button type="button" class="back" id="tp-out">My split</button>');
+  }
+  const walked = (i, n, step) => `<p class="step">${step}Day ${i + 1} of ${n}</p><div class="walk" aria-hidden="true">${Array.from({ length: n }, (_, j) => `<i${j <= i ? ' class="on"' : ""}></i>`).join("")}</div>`;
+
+  /* ---------- setup: 1. pick workouts, 2. link routines, 3. pick top sets ---------- */
   function setup() {
-    if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false };
+    if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false, day: 0, tops: {} };
     const q = S.draft, n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
     if (q.step === 1) {
       const own = [...q.days, ...q.off].filter(d => !Split.READY_MADE.some(p => p.id === d.id)).sort((a, b) => a.id < b.id ? -1 : 1);
       const tiles = [...Split.READY_MADE.map(p => q.days.find(d => d.id === p.id) || q.off.find(d => d.id === p.id) || p), ...own];
-      return page("What's in your split?", `Pick the workouts you rotate through.${n && !q.again ? " The ones that match your Hevy routines are already ticked." : ""}`, `<p class="step">Step 1 of 2</p>
+      return page("What's in your split?", `Pick the workouts you rotate through.${n && !q.again ? " The ones that match your Hevy routines are already ticked." : ""}`, `<p class="step">Step 1 of 3</p>
         <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}</span></button>`; }).join("")}
         <button type="button" class="pk new" id="new"${n >= Split.MAX ? " disabled" : ""}><span class="ti" style="--c:#fff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Make your own</span></button></div>
         <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
         ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
     }
-    const ready = q.days.some(d => E.linked(d, D.routines).length);
-    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 2</p>${cards()}
-      ${ready || !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
+    const L = topDays(), ready = L.length > 0;
+    if (q.step === 3 && ready) {
+      q.day = Math.min(q.day, L.length - 1);
+      const next = L[q.day + 1];
+      return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
+        <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
+    }
+    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 3</p>${cards()}
+      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
   function editor() {
@@ -843,7 +903,7 @@
   }
   function split() {
     return page("My split", "The workouts you rotate through, and the Hevy routines behind them.", `${cards()}
-      <button type="button" class="big alt" style="margin-top:0" id="redo">Add or remove workouts</button>
+      ${topDays().length ? '<button type="button" class="big alt" style="margin-top:0" id="tp-walk">Go through top sets day by day</button>' : ""}<button type="button" class="big alt" style="margin-top:0" id="redo">Add or remove workouts</button>
       <section class="glass"><h2>Move it to another device</h2><small>Copy your split here, then paste it in on the other device.</small>
       <label class="f" style="margin-top:12px">Split backup<textarea id="backup" rows="3" spellcheck="false">${esc(JSON.stringify(S.split))}</textarea></label>
       <div class="row"><button type="button" class="big alt" id="copy">Copy</button><button type="button" class="big alt" id="restore">Restore</button></div><p class="note" role="status">${esc(msg)}</p></section>`, '<a class="back" href="#settings">Settings</a>');
@@ -1011,14 +1071,14 @@
     /* on the sign-in page only the tile changes, so the figures don't start their animation again */
     const tile = !who && !adding && $(".splash .glass");
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
-    else view.innerHTML = adding ? addStep() : !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : VIEWS[here()]();
+    else view.innerHTML = adding ? addStep() : !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : tp && here() === "split" && topDays()[tp.i] ? topSets() : VIEWS[here()]();
     if (who && !adding && !S.set) greet();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
     nav.classList.toggle("off", ["settings", "split", "recovery", "values", "about"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
-    loop(); deck(); startWheel(); if (D && here() === "checkin") startCheck(); else ci = null;
+    loop(); deck(); slides(); startWheel(); if (D && here() === "checkin") startCheck(); else ci = null;
     const strip = $("#wkd"), picked = $(".wad [aria-pressed=true]");
     if (!keep) {
       scrollTo(0, 0);
@@ -1032,10 +1092,12 @@
     const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true });
   }
   const setDays = l => { S.split = E.changeSplit(S.split, l); save(); };
+  /* leaving a top sets page keeps what it shows */
+  const settleOpen = () => { if (tp && D && !S.draft) { settle(topDays()[tp.i]); save(); } };
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = ""; ed = picking = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
+    msg = bkSay = ""; settleOpen(); ed = picking = tp = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -1055,6 +1117,15 @@
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }
     if (b.id === "ci-skip" || b.id === "ci-back") { ci.i += b.id === "ci-skip" ? 1 : -1; ci.near = true; return step(true); }
     if (d.day) { pickDay(d.day); save(); return draw(true); }
+    if (d.side) return slideTo(b.closest(".tabs").nextElementSibling, +d.side, true);
+    if (d.tops) { tp = { i: topDays().findIndex(q => q.id === d.tops), walk: false }; return turn(); }
+    if (b.id === "tp-walk") { tp = { i: 0, walk: true }; return turn(); }
+    if (b.id === "tp-next" || b.id === "tp-prev" || b.id === "tp-out") { settleOpen(); const i = tp.i + (b.id === "tp-next" ? 1 : -1); tp = tp.walk && topDays()[i] ? { i, walk: true } : null; return turn(); }
+    if (d.top) {
+      const [a, i, j] = d.top.split("|").map(Number), w = topDays()[S.draft ? S.draft.day : tp.i], r = E.linked(w, D.routines)[a], k = E.topKey(r.exercises, i), was = { ...topsIn(r) };
+      settle(w); if (was[k] === j) delete was[k]; else was[k] = j;
+      topsAll()[r.id] = was; save(); return draw(true);
+    }
     if (d.arm || d.accept || d.back || d.tune || d.nudge || b.id === "all") {
       const m = M.find(q => q.k === (d.arm || d.accept || d.back || d.tune || d.nudge));
       if (d.arm) { closing = armed; armed = m.k; }
@@ -1101,10 +1172,17 @@
     else if (b.id === "ed-stop") { ed = null; return turn(); }
     else if (b.id === "ed-save") return saveEd();
     else if (b.id === "ed-del") { const l = [...editing()], [gone] = l.splice(ed.i, 1); if (S.draft) S.draft.off.push(gone); setEditing(l); ed = null; return turn(); }
-    else if (b.id === "next" || b.id === "prev") { S.draft.step = b.id === "next" ? 2 : 1; save(); return turn(); }
-    else if (b.id === "redo") { S.draft = { step: 1, days: days(), off: [], again: true }; save(); return turn(); }
+    else if (b.id === "next" || b.id === "prev") {
+      const q = S.draft, by = b.id === "next" ? 1 : -1;
+      if (q.step === 3) { settle(topDays()[q.day]); if (q.day + by < 0) q.step = 2; else q.day += by; }
+      else { q.step += by; q.day = 0; }
+      save(); return turn();
+    }
+    else if (b.id === "redo") { S.draft = { step: 1, days: days(), off: [], again: true, day: 0, tops: { ...S.tops } }; save(); return turn(); }
     else if (b.id === "stop") { S.draft = null; save(); return turn(); }
     else if (b.id === "finish") {
+      if (S.draft.step === 3) settle(topDays()[S.draft.day]);
+      S.tops = S.draft.tops;
       const again = S.draft.again; S.split = again ? E.changeSplit(S.split, S.draft.days) : [{ d: "2000-01-01", days: S.draft.days }];
       S.set = true; S.draft = null; save(); history.replaceState(null, "", again ? "#split" : "#home"); return turn();
     }
@@ -1142,10 +1220,10 @@
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
   view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.marks; if (q.lift) openLift = e.target.open ? q.lift : openLift === q.lift ? null : openLift; else if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (e.target.id === "mlifts") liftsOpen = e.target.open; else if (k) openMarks = e.target.open ? k : openMarks === k ? null : openMarks; else if (e.target.className === "hrs") openHours = e.target.open; }, true);
-  view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
+  view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); else if (e.target.className === "sides") slid(e.target); }, { capture: true, passive: true });
   addEventListener("keydown", e => { if (e.key === "Escape") disarm(); });
   let wide = innerWidth;
-  addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); aim(); });
+  addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; loop(); recentre(); aim(); slides(); });
   /* touch or point at a chart to read the nearest value */
   const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; document.body.append(tip);
   let lit = null;
