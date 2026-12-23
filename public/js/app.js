@@ -340,7 +340,7 @@
   /* an exercise's tiles: one, or its top set and its back-off sets, each with a weight of its own. slot stays the exercise's key. */
   const PART = { top: "Top set", back: "Back-off sets" };
   function models(x, rec) {
-    const l = x.swapped || E.timed(tpl[x.e.exercise_template_id]) ? null : E.parts(x.r, x.i, S.tops[x.r.id], tpl);
+    const l = x.swapped || E.timed(tpl[x.e.exercise_template_id]) ? null : E.parts(x.r, x.i, topsIn(x.r), tpl);
     if (!l) return [{ ...model(x, rec), slot: x.k }];
     const [a, b] = l.map(q => ({ ...model({ ...x, k: x.k + "|" + q.part, was: q.ex, e: q.ex, role: q.role }, rec), slot: x.k, part: q.part, at: q.at }));
     /* back-off sets never pass the top set */
@@ -516,7 +516,7 @@
     if (!done.length) return drawSheet();
     unpend(m.slot); put("swaps", swapsNow(), m.slot, null);
     /* the new exercise keeps the top set the old one had */
-    done.forEach(j => { const had = S.tops[j.r.id], now = D.routines.find(r => r.id === j.r.id); if (had && now) j.changes.forEach(c => { const n = had[E.topKey(j.r.exercises, c.i)]; if (n != null && now.exercises[c.i]) S.tops[j.r.id] = { ...S.tops[j.r.id], [E.topKey(now.exercises, c.i)]: n }; }); });
+    done.forEach(j => { const had = topsIn(j.r), now = D.routines.find(r => r.id === j.r.id); if (now) j.changes.forEach(c => { const n = had[E.topKey(j.r.exercises, c.i)]; if (n != null && now.exercises[c.i]) S.tops[j.r.id] = { ...had, ...S.tops[j.r.id], [E.topKey(now.exercises, c.i)]: n }; }); });
     put("undo", undoNow(), [m.r.id, m.i, x].join("|"), { was: m.was.title, list: done.map(j => ({ id: j.r.id, title: j.r.title, back: j.changes.map((c, n) => ({ i: c.i, id: x, restore: j.before[n] })) })) });
     const missed = jobs.slice(done.length).map(j => j.r.title); calm(); save(); shutSheet(); wrong = "";
     tell(missed.length ? `Replaced in ${E.join(done.map(j => j.r.title))}, but not in ${E.join(missed)}` : "Replaced in Hevy"); draw(true);
@@ -1181,12 +1181,13 @@
   /* ---------- top sets ---------- */
   /* One workout at a time, in setup (S.draft.day) or from My split. tp: null, or {i: which workout, walk: carry on to the next one}. */
   let tp = null;
+  /* topsIn: the saved picks, or the heavier first sets for a routine nobody has gone through. Every screen reads it, so they can't disagree. */
   const topDays = () => editing().filter(d => E.linked(d, D.routines).length), topsAll = () => S.draft ? S.draft.tops : S.tops, topsIn = r => topsAll()[r.id] || E.guessTops(r, tpl);
   /* a workout counts as gone through once its page is left, even with nothing picked */
   const settle = d => d && E.linked(d, D.routines).forEach(r => topsAll()[r.id] = topsIn(r));
   const topCount = (d, from) => E.linked(d, D.routines).reduce((n, r) => n + r.exercises.filter((e, i) => { const k = (from(r) || {})[E.topKey(r.exercises, i)]; return k != null && E.lifting(e)[k]; }).length, 0);
   function topRow(d, i) {
-    const n = topCount(d, r => S.tops[r.id]);
+    const n = topCount(d, topsIn);
     return `<button type="button" class="tprow" id="tp-${i}" data-tops="${esc(d.id)}"><span class="${n ? "top1" : ""}">${TOP}</span><b>${n ? plural(n, "top set") : "No top sets"}</b><span class="rtm">${n ? "Change" : "Choose"}</span><span class="sr"> for ${esc(d.name)}</span></button>`;
   }
   function setPicker(d) {
@@ -1321,6 +1322,7 @@
     undoTo = { S: JSON.stringify(S), bg, hinted }; mkUndo = null;
     /* levels start afresh, so new values don't look like a promotion */
     if (!o.settings.split.some(q => q.days.length)) delete o.settings.split; /* exported before choosing one, so keep what's here */
+    if (!Object.keys(o.settings.tops).length) delete o.settings.tops; /* the same for top sets, which older files don't have */
     S = { ...S, ...o.settings, levels: null, mix: null }; if (days().length) { S.set = true; S.draft = null; }
     wear(o.bg || bg, o.hints); save(); standIn();
     const L = days(), lost = L.length && !L.some(d => E.linked(d, D.routines).length);
