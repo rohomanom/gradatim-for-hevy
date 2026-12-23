@@ -1,14 +1,13 @@
 /* The screen shown when a lift changes level. league.js moves everything; this is how it looks at rest. Its background is set with the page's own in app.css. */
-.lg{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(clamp(88px,16vh,132px) + 38px + env(safe-area-inset-top,0px)) 24px calc(16px + env(safe-area-inset-bottom,0px));text-align:center;cursor:pointer;overflow:hidden}
+.lg{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--f) + var(--t) + 16px) 24px calc(16px + env(safe-area-inset-bottom,0px));text-align:center;cursor:pointer;overflow:hidden}
 .lg:focus{outline:none}
 .lg>*{position:relative;flex:none}.lg .fld{position:absolute;inset:0}
 .lg h2{font:600 28px/1.15 var(--display);max-width:340px;text-wrap:balance}
-/* The wheel of muscles, hung from the top: its hub is above the screen. b is the wheel, u the pins on its edge. league.js moves the figures and pins. */
-.lg>.lgw{--f:clamp(88px,16vh,132px);--t:calc(14px + env(safe-area-inset-top,0px));position:absolute;top:0;left:0;right:0;height:calc(var(--t) + var(--f) + 12px)}
-.lgw b{position:absolute;bottom:0;left:50%;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:radial-gradient(circle,transparent 52%,rgba(255,255,255,.13));box-shadow:0 12px 34px rgba(0,0,0,.25)}
-.lgw span{position:absolute;bottom:12px;left:50%;width:var(--f);height:var(--f);margin-left:calc(var(--f)/-2);will-change:transform}.lgw svg{display:block;width:100%;height:100%}.lgw span i{position:absolute;inset:0}
-.lgw u{position:absolute;bottom:-4px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff}
-.lgi{width:150px;height:150px;margin:clamp(12px,2.6vh,26px) 0 clamp(16px,4vh,40px)}.lgi svg{display:block;overflow:visible}
+/* The wheel of muscles, hung from the top: its hub is above the screen, and league.js swings the figures along its lower edge. The wheel itself isn't drawn. */
+.lg{--f:clamp(116px,25vh,220px);--t:calc(16px + env(safe-area-inset-top,0px))}
+.lg>.lgw{position:absolute;top:0;left:0;right:0;height:calc(var(--t) + var(--f))}
+.lgw span{position:absolute;bottom:0;left:50%;width:var(--f);height:var(--f);margin-left:calc(var(--f)/-2);will-change:transform}.lgw svg{display:block;width:100%;height:100%}.lgw svg>circle{display:none}.lgw span i{position:absolute;inset:0}
+.lgi{width:clamp(108px,20vh,150px);height:clamp(108px,20vh,150px);margin:clamp(12px,2.6vh,26px) 0 clamp(16px,4vh,40px)}.lgi svg{display:block;width:100%;height:100%;overflow:visible}
 .lgg,.lgr,.lgd{position:absolute;inset:-300px;margin:auto}
 .lgg{width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,var(--k),transparent 68%);opacity:0;pointer-events:none}
 .lgr{width:170px;height:170px;border-radius:50%;border:2px solid var(--k);opacity:0}.lgd{width:9px;height:9px;border-radius:50%;background:var(--k);opacity:0}

@@ -23,22 +23,21 @@ const League = (() => {
     const z = A(tile, way([{ transform: "none" }, { transform: `translate(${-x}px,${-y}px) scale(2.4)` }]), at, ZOOM, IO);
     if (out) z.onfinish = () => z.cancel(); else tile.lgz = z;
   }
-  /* The wheel hangs from above the screen: its hub is out of sight, centred, and the muscles swing along its lower edge, with a pin between each pair.
+  /* The wheel hangs from above the screen: its hub is out of sight, centred, and the muscles swing along its lower edge.
      They run from the muscle it starts on, once round and on to this one. Each path is worked out up front, so it stays smooth. */
   const index = n => Math.max(0, wheel.items.findIndex(x => x.name === n)), tint = i => i == null ? "#8f97ad" : Art.RUNGS.colors[i];
   function strip(it, still) {
     const n = wheel.items.length, a = index(wheel.at), end = still ? 0 : n + (index(it.name) - a + n) % n, first = still ? index(it.name) : a;
-    return { end, html: Array.from({ length: end + 5 }, (_, k) => { const j = k - 2, x = wheel.items[((first + j) % n + n) % n]; return `<span data-j="${j}">${j !== end ? x.fig(tint(x.i)) : still ? x.fig(tint(it.to)) : `${x.fig(tint(it.from))}<i>${x.fig(tint(it.to))}</i>`}</span><u data-j="${j + .5}"></u>`; }).join("") };
+    return { end, html: Array.from({ length: end + 5 }, (_, k) => { const j = k - 2, x = wheel.items[((first + j) % n + n) % n]; return `<span data-j="${j}">${j !== end ? x.fig(tint(x.i)) : still ? x.fig(tint(it.to)) : `${x.fig(tint(it.from))}<i>${x.fig(tint(it.to))}</i>`}</span>`; }).join("") };
   }
   function spin(end, still) {
-    const box = el.querySelector(".lgw"), fig = box.querySelector("span").offsetHeight, R = Math.min(box.offsetWidth, 460) * .86, rim = R + fig / 2 + 12, N = 90, GAP = .5, at = u => end * (1 - (1 - u) ** 3);
-    const ring = box.querySelector("b"); ring.style.width = ring.style.height = rim * 2 + "px"; ring.style.marginLeft = -rim + "px";
-    /* where something d places from the bottom sits, r from the hub */
-    const put = (d, r, fade) => { const c = Math.max(-2.8, Math.min(2.8, d)), a = c * GAP; return { opacity: fade ? Math.max(0, 1 - Math.abs(c) * .34) : 1, transform: `translate(${r * Math.sin(a)}px,${r * Math.cos(a) - r}px) rotate(${-a}rad) scale(${fade ? 1 - Math.min(Math.abs(c), 1.6) * .18 : 1})` }; };
-    box.querySelectorAll("[data-j]").forEach(e => {
-      const j = +e.dataset.j, muscle = e.tagName === "SPAN", f = pos => put(j - pos, muscle ? R : rim, muscle);
-      if (still) return void Object.assign(e.style, f(end));
-      A(e, Array.from({ length: N + 1 }, (_, k) => f(at(k / N))), SPIN, TURN);
+    const box = el.querySelector(".lgw"), R = Math.min(box.offsetWidth, 460) * .86, N = 90, at = u => end * (1 - (1 - u) ** 3);
+    /* where a muscle d places from the bottom sits: only the one at the bottom is full strength */
+    const put = d => { const c = Math.max(-2.8, Math.min(2.8, d)), q = Math.abs(c), a = c * .54; return { opacity: q < 1 ? 1 - q * .72 : Math.max(0, .28 - (q - 1) * .3), transform: `translate(${R * Math.sin(a)}px,${R * Math.cos(a) - R}px) rotate(${-a}rad) scale(${1 - Math.min(q, 1.6) * .28})` }; };
+    box.querySelectorAll("span").forEach(e => {
+      const j = +e.dataset.j;
+      if (still) return void Object.assign(e.style, put(j - end));
+      A(e, Array.from({ length: N + 1 }, (_, k) => put(j - at(k / N))), SPIN, TURN);
     });
   }
   function step(it, up) {
@@ -61,7 +60,7 @@ const League = (() => {
     const S0 = wheel.items[index(wheel.at)].i, W = strip(it, still);
     el = document.createElement("div"); el.className = "lg" + (still ? " still" : ""); el.tabIndex = -1; el.style.setProperty("--k", Art.RUNGS.colors[it.to]);
     el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", `${it.name}: ${up ? "promoted" : "demoted"} to ${LN[it.to]}`);
-    el.innerHTML = `<i class="fld"></i><div class="lgw" aria-hidden="true"><b></b>${W.html}</div><h2>${esc(it.name)}</h2><div class="lgi">${still ? "" : `<i class="lgg"></i>${up ? '<i class="lgr"></i><i class="lgr"></i>' + '<i class="lgd"></i>'.repeat(18) : ""}`}<div>${Art.badge(still ? it.to : it.from, 150)}</div></div><div class="lgb"><i style="transform:scaleX(${end})"></i></div>
+    el.innerHTML = `<i class="fld"></i><div class="lgw" aria-hidden="true">${W.html}</div><h2>${esc(it.name)}</h2><div class="lgi">${still ? "" : `<i class="lgg"></i>${up ? '<i class="lgr"></i><i class="lgr"></i>' + '<i class="lgd"></i>'.repeat(18) : ""}`}<div>${Art.badge(still ? it.to : it.from, 150)}</div></div><div class="lgb"><i style="transform:scaleX(${end})"></i></div>
       <div class="lgt">${still ? "" : `<p class="was" style="color:${Art.RUNGS.colors[it.from]}" aria-hidden="true">${LN[it.from]}</p>`}<div class="now"><p>${LN[it.to]}</p><small>${up ? "Promoted" : "Demoted"} from ${LN[it.from]}</small><small>${esc(it.note)}</small></div></div>
       <button type="button" class="lgh">Tap to continue${q.length ? `, ${q.length} more` : ""}</button>${q.length ? '<button class="lgx" type="button">Skip all</button>' : ""}`;
     el.addEventListener("click", e => { if (e.target.closest(".lgx")) q = []; leave(); });
