@@ -92,18 +92,21 @@ test("levels pick the right exercise, and leave out ones with no fair estimate",
   ["Pull Up (Assisted)", "Chest Press (Band)", "Farmers Walk", "Wall Ball", "Push Up (Weighted)", "My made-up move"].forEach(t => assert.equal(Std.levels(t, 80), null, t));
   const p = E.level("Weighted Dip", 40, 80, { sex: "m" }); assert.ok(p.next > 0);
 });
-test("pull-ups and chin-ups go by reps at bodyweight", () => {
-  const m = { sex: "m" }, L = Std.levels("Pull Up", 80, m); assert.deepEqual([L.from, ...L.at], [1, 4, 10, 16, 24]); assert.ok(L.count && !L.plus);
-  assert.deepEqual(Std.levels("Pull Up (Weighted)", 80, m), L); assert.equal(E.level("Chin Up", 12, 80, m).name, "Intermediate");
-  assert.equal(Std.repsOf(20, 6, 80), 15); assert.equal(Std.repsOf(null, 9, 80), 9); assert.equal(Std.repsOf(20, 6, null), 6);
-  const own = { "Pull Up": [1, 2, 5, 9, 14] }, at = v => E.level("Pull Up (Weighted)", v, 80, { sex: "m", own }); assert.deepEqual([1, 2, 5, 9, 14].map(v => at(v).i), [0, 1, 2, 3, 4]);
-  [45, 60, 85].forEach(bw => { const f = Std.levels("Pull Up", bw, { sex: "f" }), a = [f.from, ...f.at]; assert.ok(a.every((x, i) => x >= 1 && (!i || x > a[i - 1]))); [1, 2, 5, 20].forEach(v => { const l = E.level("Pull Up", v, bw, { sex: "f" }); assert.ok(l.part >= 0 && l.part <= 1 && Number.isFinite(l.score)); }); });
-  const a = lift([[null, 8]], 20, "pu", "Pull Up"), b = lift([[null, 11]], 3, "pu", "Pull Up"), c = lift([[20, 6]], 2, "wpu", "Pull Up (Weighted)"), H = E.history([a, b, c], 80);
-  assert.deepEqual([H.pu.points.map(p => p.v), H.wpu.points[0].v, H.wpu.bw], [[8, 11], 15, true]);
-  const g = E.leagues(H, { pu: { primary_muscle_group: "lats" }, wpu: { primary_muscle_group: "lats" } }, (t, v) => E.level(t, v, 80, m), now).find(x => x.name === "Back"); assert.equal(g.counted.length, 2); assert.ok(!g.missing.includes("pull-up or chin-up"));
-  const best = E.bests(E.lifts([a, b, c], 80)); assert.deepEqual([best.length, best[0].v, best[0].reps1, best[0].weight], [1, 11, true, 0]);
+test("plain pull-ups and chin-ups go by reps", () => {
+  const m = { sex: "m" }, L = Std.levels("Pull Up", 80, m); assert.deepEqual([L.from, ...L.at], [1, 4, 10, 16, 24]); assert.ok(L.count && !L.plus); assert.equal(E.level("Chin Up", 12, 80, m).name, "Intermediate");
+  [45, 60, 85].forEach(bw => { const f = Std.levels("Pull Up", bw, { sex: "f" }), a = [f.from, ...f.at]; assert.ok(a.every((x, i) => x >= 1 && (!i || x > a[i - 1]))); });
+  const a = lift([[null, 8]], 20, "pu", "Pull Up"), b = lift([[null, 11]], 3, "pu", "Pull Up"), H = E.history([a, b], 80); assert.deepEqual([H.pu.points.map(p => p.v), H.pu.bw], [[8, 11], true]);
+  const g = E.leagues(H, { pu: { primary_muscle_group: "lats" } }, (t, v) => E.level(t, v, 80, m), now).find(x => x.name === "Back"); assert.equal(g.counted.length, 1); assert.ok(!g.missing.includes("pull-up or chin-up"));
+  const best = E.bests(E.lifts([a, b], 80)); assert.deepEqual([best.length, best[0].v, best[0].reps1, best[0].weight], [1, 11, true, 0]);
   assert.deepEqual(E.pbs(b, [a, b], () => false, 80).map(p => [p.kind, p.was, p.v]), [["reps", 8, 11]]);
-  assert.deepEqual(E.pbs(lift([[25, 6]], 1, "wpu", "Pull Up (Weighted)"), [c], () => false, 80).map(p => [p.kind, p.was, p.v]), [["reps", 15, 17], ["weight", 20, 25]]);
+});
+test("weighted lifts are in added weight, with today's bodyweight put in", () => {
+  const W = "Pull Up (Weighted)", c = lift([[20, 6]], 2, "w", W), d = lift([[25, 6]], 1, "w", W);
+  assert.equal(E.history([c], 80).w.points[0].v, 40); assert.equal(E.lifts([c], 80)[0].points[0].v, 40); assert.equal(E.lifts([c], null)[0].points[0].v, 24);
+  assert.deepEqual(E.pbs(d, [c, d], () => false, 80).filter(p => p.kind !== "volume").map(p => [p.kind, p.was, p.v]), [["e1rm", 40, 46], ["weight", 20, 25]]);
+  assert.equal(E.power(W, 40, 80), 120); assert.ok(!Std.adds("Crunch (Weighted)") && !Std.adds("Triceps Dip") && !Std.adds("Pull Up (Assisted)"));
+  const own = { [Std.key(W)]: [0, 10, 20, 40, 60] }; [70, 90].forEach(bw => { const L = Std.levels(W, bw, { sex: "m", own }); assert.deepEqual([L.from, ...L.at], [0, 10, 20, 40, 60].map(v => v + bw)); assert.equal(E.level(W, 20, bw, { sex: "m", own }).i, 2); });
+  ["Pull Up (Weighted)", "Chin Up (Weighted)", "Triceps Dip (Weighted)", "Chest Dip (Weighted)"].forEach(t => ["m", "f", null].forEach(sex => [45, 65, 85, 120].forEach(bw => { const L = Std.levels(t, bw, { sex }), a = [L.from, ...L.at]; assert.ok(L.plus && a.every((x, i) => x >= bw && (!i || x >= a[i - 1] + 2.5)), t + sex + bw); })));
 });
 test("someone's own level values replace ours for that lift only", () => {
   const B = "Bench Press (Barbell)", own = { [B]: [50, 100, 120, 140, 160] }, at = (t, v) => E.level(t, v, 80, { sex: "m", own });

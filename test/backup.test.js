@@ -22,6 +22,6 @@ test("level values can be shared without anything else", () => {
   assert.deepEqual(B.levels('{"app":"gradatim","kind":"levels","marks":{"Nope":[1,2,3,4,5],"Bench Press (Barbell)":[5,4,3,2,1]}}'), { only: true, marks: null });
   for (const t of ["", "null", "[]", '{"app":"other","kind":"levels","marks":{}}', '{"app":"gradatim"}']) assert.equal(B.levels(t), null);
 });
-test("pull-up values are whole reps, and old ones in kg are dropped", () => {
-  assert.deepEqual(B.marks({ "Pull Up": [1, 2, 5, 9, 14], "Chin Up": [1.5, 2, 3, 4, 5], "Pull Up (Weighted)": [70, 90, 100, 120, 140] }), { "Pull Up": [1, 2, 5, 9, 14] });
+test("pull-up values are whole reps, and added weights can start at 0", () => {
+  assert.deepEqual(B.marks({ "Pull Up": [1, 2, 5, 9, 14], "Chin Up": [1.5, 2, 3, 4, 5], "Pull Up (Weighted)": [70, 90, 100, 120, 140], "Chest Dip (Weighted) added": [0, 10, 20, 30, 40], "Squat (Barbell)": [0, 10, 20, 30, 40] }), { "Pull Up": [1, 2, 5, 9, 14], "Chest Dip (Weighted) added": [0, 10, 20, 30, 40] });
 });

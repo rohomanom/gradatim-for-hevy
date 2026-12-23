@@ -8,9 +8,9 @@ const Backup = (() => {
   function marks(o) {
     const out = {};
     Std.LEAGUES.flatMap(Std.titles).forEach(t => {
-      const n = Std.counts(t);
+      const n = Std.counts(t), low = Std.adds(t) ? 0 : Number.MIN_VALUE; t = Std.key(t);
       const v = Object.hasOwn(o || {}, t) && o[t];
-      if (Array.isArray(v) && v.length === 5 && v.every((x, i) => (n ? Number.isInteger(x) : Number.isFinite(x)) && x > 0 && x <= (n ? 200 : 2000) && (!i || x > v[i - 1]))) out[t] = [...v];
+      if (Array.isArray(v) && v.length === 5 && v.every((x, i) => (n ? Number.isInteger(x) : Number.isFinite(x)) && x >= low && x <= (n ? 200 : 2000) && (!i || x > v[i - 1]))) out[t] = [...v];
     });
     return Object.keys(out).length ? out : null;
   }
