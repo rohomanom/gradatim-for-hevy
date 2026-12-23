@@ -118,10 +118,18 @@ test("bad saved hours are dropped", () => assert.deepEqual(E.cleanHours({ all: "
     assert.equal(chest(ds, 5, { ...hours, by: { Chest: 120 } }).hours, 120); assert.equal(chest(ds, 2, { ...hours, by: { Chest: 80 } }).hours, 80);
   });
   test("a break moves it back to the default between day 14 and day 28", () => {
-    const ds = [12, 9, 6, 3], at = d => chest(ds, 5, hours, now + (d - 3) * day).hours, full = at(3);
-    assert.equal(at(13), full); assert.ok(at(18) < full && at(18) > at(24) && at(24) > 56); assert.equal(at(28), 56); assert.equal(at(40), 56);
-    /* coming back after the break doesn't bring the old time straight back */
-    const [ws, f] = run([29, 26, 24, 22], 5), after = E.learned([...ws, w(1)], T, f, now, hours).Chest.hours; assert.ok(after < full && after >= 56);
+    const ds = [12, 9, 6, 3], at = (d, v = 1) => chest(ds, v, hours, now + (d - 3) * day).hours, full = at(3);
+    assert.equal(at(13), full); assert.ok(at(18) > full && at(18) < at(24) && at(24) < 56); assert.equal(at(28), 56); assert.equal(at(40), 56);
+    assert.equal(at(28, 5), at(3, 5), "a longer time never gets shorter from a break");
+    /* coming back after the break doesn't bring the short time straight back */
+    const [ws, f] = run([29, 26, 24, 22], 1), after = E.learned([...ws, w(1)], T, f, now, hours).Chest.hours; assert.ok(after > full && after <= 56);
+  });
+  test("the trend needs enough to go on, and says which way it's going", () => {
+    const ds = [25, 20, 15, 10], go = vs => { const [ws, f] = run(ds, 2); f.Chest.forEach((a, i) => a.v = vs[i]); return [ws, f]; }, at = (vs, t = now) => { const [ws, f] = go(vs); return E.recoveryTrend(E.learned(ws, T, f, t, hours).Chest); };
+    assert.equal(at([4, 4, 1, 1]).way, -1); assert.equal(at([1, 1, 4, 4]).way, 1); assert.equal(at([2, 2, 2, 2]).way, 0);
+    const d = at([4, 4, 1, 1]); assert.ok(d.before > d.late[1].hours && d.late.length === 2 && d.late[1].w.start_time);
+    assert.equal(at([4, 4, 1, 1], now + 6 * day).way, 1, "left alone, it goes up");
+    const [ws, f] = run(ds.slice(1), 1); assert.equal(E.recoveryTrend(E.learned(ws, T, f, now, hours).Chest).way, null);
   });
   test("recovery uses the learned time only when it's on, and a session's own answers don't change its starting point", () => {
     const [ws, f] = run([13, 10, 7, 4, 1], 5), ready = (feel, h) => E.recovery(ws, T, feel, now, h).Chest.ready;

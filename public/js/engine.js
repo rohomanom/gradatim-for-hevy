@@ -79,7 +79,8 @@ const Engine = (() => {
     return out;
   }
   /* ---------- learning from check-ins ---------- */
-  /* A muscle needs LEARN.need answers in LEARN.days days. After LEARN.idle days without training, what was learned fades, and is gone by LEARN.gone.
+  /* A muscle needs LEARN.need answers in LEARN.days days. After LEARN.idle days without training, a shorter time fades back up to the default, by LEARN.gone.
+     A longer one stays, since a break doesn't make a muscle recover faster.
      lo and hi limit how far it can move from the default. KEEP_DAYS covers the oldest answer a session still on the recovery scale can use. */
   const LEARN = { need: 4, days: 30, idle: 14, gone: 28, lo: 0.6, hi: 1.6 }, KEEP_DAYS = 75, DAY = 864e5;
   const fade = gap => Math.max(0, Math.min(1, (LEARN.gone - gap / DAY) / (LEARN.gone - LEARN.idle)));
@@ -87,7 +88,7 @@ const Engine = (() => {
   function sessionsOf(workouts, tpl) {
     const out = {};
     MUSCLES.forEach(m => out[m] = []);
-    workouts.forEach(w => { const vec = load(w.exercises, tpl), main = mainMuscles(vec); for (const m in vec) out[m].push({ t: +new Date(w.end_time), sets: vec[m], main: main.includes(m) }); });
+    workouts.forEach(w => { const vec = load(w.exercises, tpl), main = mainMuscles(vec); for (const m in vec) out[m].push({ t: +new Date(w.end_time), sets: vec[m], main: main.includes(m), w }); });
     MUSCLES.forEach(m => out[m].sort((a, b) => a.t - b.t));
     return out;
   }
@@ -95,11 +96,11 @@ const Engine = (() => {
      Each answered session is replayed from the default: how much longer or shorter its check-ins made it is what it teaches, and the average is used.
      Measuring from the default, not from the learned time, stops the learning feeding on itself. */
   function learnAt(list, feel, base, t) {
-    const past = list.filter(s => s.t < t), last = past[past.length - 1], none = { base, hours: base, n: 0, idle: null };
+    const past = list.filter(s => s.t < t), last = past[past.length - 1], none = { base, hours: base, n: 0, idle: null, rows: [] };
     if (!last) return none;
     const at = Math.min(t, last.t + LEARN.idle * DAY), said = feel.filter(a => a.t <= t), n = said.filter(a => a.t <= at && a.t > at - LEARN.days * DAY).length, idle = Math.floor((t - last.t) / DAY);
     if (n < LEARN.need) return { ...none, n, idle };
-    const moves = [];
+    const moves = [], rows = [];
     let keep = 1, next = t, until = t;
     for (let i = past.length - 1; i >= 0 && past[i].t > at - (LEARN.days + ASK_DAYS) * DAY; i--) {
       const s = past[i];
@@ -108,10 +109,20 @@ const Engine = (() => {
       const own = said.filter(a => a.t > s.t && a.t <= until); until = s.t;
       if (!own.some(a => a.t > at - LEARN.days * DAY)) continue;
       const plan = needed(s.sets, base / HOURS.usual) * READY / 100 * HOUR, to = own.reduce((r, a) => moved(r, a.v, a.t), s.t + plan);
-      moves.push((Math.max(LEARN.lo, Math.min(LEARN.hi, (to - s.t) / plan)) - 1) * keep);
+      const move = Math.max(LEARN.lo, Math.min(LEARN.hi, (to - s.t) / plan)) - 1;
+      moves.push(move < 0 ? move * keep : move);
+      if (to <= t) rows.unshift({ w: s.w, sets: s.sets, hours: Math.round((to - s.t) / HOUR) });
     }
     const by = moves.length ? moves.reduce((a, b) => a + b, 0) / moves.length : 0;
-    return { base, hours: Math.max(HOURS.min, Math.min(HOURS.max, Math.round(base * (1 + by)))), n, idle };
+    return { base, hours: Math.max(HOURS.min, Math.min(HOURS.max, Math.round(base * (1 + by)))), n, idle, rows };
+  }
+  /* One muscle from learned(), as a trend for Progress: the hours its answered sessions really took, the later half against the earlier half.
+     way: null until there's enough to go on, else -1 quicker, 0 the same, 1 slower. A muscle left for LEARN.idle days always counts as slower. */
+  function recoveryTrend(x) {
+    const r = x.rows, mean = (a, k) => a.reduce((s, q) => s + q[k], 0) / a.length, rest = x.idle != null && x.idle >= LEARN.idle;
+    if (x.n < LEARN.need || r.length < 2) return { way: null, rest };
+    const cut = Math.ceil(r.length / 2), was = r.slice(0, cut), late = r.slice(cut), before = mean(was, "hours"), by = mean(late, "hours") - before, sets = mean(late, "sets") / mean(was, "sets");
+    return { way: rest ? 1 : Math.abs(by) < 4 ? 0 : Math.sign(by), rest, avg: Math.round(mean(r, "hours")), before: Math.round(before), sets: sets > 1.25 ? 1 : sets < 0.8 ? -1 : 0, late: late.slice(-2) };
   }
   /* for the Recovery time page: {muscle: {base, hours, n, idle}}, where hours is what the next session gets, n the answers counted and idle the days since training */
   function learned(workouts, tpl, feel = {}, now = Date.now(), hours = null) {
@@ -450,6 +461,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { find, planned, HOURS, LEARN, hoursFor, cleanHours, learned, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
+  return { find, planned, HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

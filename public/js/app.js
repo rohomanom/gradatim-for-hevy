@@ -679,7 +679,23 @@
         const last = top.find(w => E.dayOf(w, L, D.routines, tpl) === d), a = last ? E.daysAgo(last.start_time, now) : null, c = weeks.map(k => recent.some(w => w.k === k && w.day === d)), st = a == null ? ["none", "Not done yet"] : a > 21 ? ["low", "Neglected"] : a > 7 ? ["mid", "Slipping"] : ["", "On track"];
         return `<div class="cr">${mark(d)}<div><b>${esc(d.name)}</b><small>${plural(recent.filter(w => w.day === d).length, "session")}${last ? ", last " + ago(last.start_time) : ""}</small></div><span class="pill ${st[0]}">${st[1]}</span><span class="cw" aria-hidden="true">${c.map(x => `<i${x ? ` style="background:${d.color}"` : ""}></i>`).join("")}</span></div>`; }).join("")}` : ""}`, n0 ? `<span class="pill mid">${plural(n0, "week")} in a row</span>` : "");
   }
-  let tape = null;
+  let tape = null, rtm = null;
+  /* how long each muscle really takes, whether that's changing, and the workouts behind it */
+  function recoveryTrends() {
+    const L = E.LEARN, got = E.learned(D.workouts, tpl, S.sore, Date.now(), S.hours), all = Object.fromEntries(E.MUSCLES.map(m => [m, E.recoveryTrend(got[m])]));
+    const m = rtm || E.MUSCLES.find(k => all[k].way != null) || E.MUSCLES[0], x = got[m], t = all[m], low = m.toLowerCase();
+    const said = (r, i) => `${r.hours} hours ${i ? "after" : "after your"} ${esc(kind(r.w).name)}${i ? "" : " workout"} on ${shortDay(r.w.start_time)}`, late = t.way == null ? "" : E.join(t.late.map(said));
+    const more = { 1: " You also did more sets, which takes longer.", "-1": " You also did fewer sets, which takes less time.", 0: "" }[t.sets];
+    const why = t.way == null ? (x.idle == null ? `You haven't trained your ${low} yet.` : (t.rest ? `You haven't trained your ${low} for ${x.idle} days. ` : "") + (x.n < L.need ? `${x.n} of ${L.need} check-ins so far in ${L.days} days. Answer the check-in after you train your ${low} to see this.` : `It needs check-ins from at least 2 workouts that you've recovered from.`))
+      : t.rest ? `You haven't trained your ${low} for ${x.idle} days, so expect it to take longer next time. Before the break, you recovered ${late}.`
+      : t.way < 0 ? `You recovered only ${late}. Before that, it took ${t.before} hours on average.${more}`
+      : t.way > 0 ? `You recovered ${late}. Before that, it took only ${t.before} hours on average.${more}`
+      : `You recovered ${late}. That's close to the ${t.before} hours it took before.`;
+    const pill = t.way == null ? "" : `<span class="pill${t.way > 0 ? " mid" : t.way ? "" : " none"}">${t.way > 0 ? "Going up" : t.way ? "Going down" : "Staying the same"}</span>`;
+    return fold("Recovery times", `<div class="chips" role="group" aria-label="Muscle">${E.MUSCLES.map(k => `<button type="button" class="chip" id="rt-${k}" data-rtm="${k}" ${pressed(k === m)}>${k}${all[k].way == null ? "" : ` <span aria-hidden="true">${all[k].way > 0 ? "↑" : all[k].way ? "↓" : "→"}</span>`}</button>`).join("")}</div>
+      <div class="val">${t.way == null ? "Still calculating…" : `${t.avg} hours<small>on average, over ${x.rows.length} workouts</small>`}</div>${pill}
+      <p class="small">${why}</p><p class="small">${S.hours.learn ? `Gradatim+ is planning on ${x.hours} hours after your next 10 sets.` : `Learning is off, so Gradatim+ plans on your default of ${x.base} hours.`} <a href="#recovery-progress">Recovery time</a></p>`);
+  }
   function progress() {
     const W = weights(), F = T.series(D.body, "fat_percent"), G = T.series(D.body, "lean_mass_kg"), P = T.parts(D.body), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G, good = { cut: -1, bulk: 1 }[S.phase] || 0;
     const tapes = Object.keys(PARTS).filter(k => !/fat|lean/.test(k) && T.series(D.body, k).length), k = tapes.includes(tape) ? tape : tapes[0], M = k ? T.series(D.body, k) : [];
@@ -690,7 +706,7 @@
       ${fold("Lean mass", lean.length ? `<div class="val">${mass(latest(lean).v)}${on(lean)}</div><p class="small">${est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."}</p>${track("l", lean, { say: v => mass(v), good: 1, color: "#7ee0b0", label: "Lean mass" })}` : none("Needs lean mass, or a weight and body fat % close together, in Hevy."))}
       ${W.length && F.length ? madeOf() : ""}
       ${k ? fold("Tape measurements", `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div><div class="val">${length(latest(M).v)}${on(M)}</div>${track("t", M, { say: length, label: PARTS[k][0], color: "#ffb86b" })}`) : ""}
-      ${strengthTile()}${consistencyTile()}
+      ${recoveryTrends()}${strengthTile()}${consistencyTile()}
       <p class="foot">Tap or slide along a chart to read a value. These are training estimates, not medical advice.</p>`);
   }
 
@@ -766,9 +782,9 @@
   /* what the check-ins have taught it about one muscle, in a line */
   function lesson(x) {
     const L = E.LEARN;
-    if (x.idle != null && x.idle >= L.gone) return `Not trained for ${x.idle} days, so it's back to your default`;
     if (x.n < L.need) return `${x.n} of ${L.need} check-ins so far. Using your default`;
-    if (x.idle >= L.idle && x.hours !== x.base) return `Not trained for ${x.idle} days, so it's moving back to ${x.base}h`;
+    if (x.idle >= L.idle && x.hours < x.base) return `Not trained for ${x.idle} days, so it's going back up to ${x.base}h`;
+    if (x.idle >= L.gone && x.hours === x.base) return `Not trained for ${x.idle} days, so it's back to your default`;
     return x.hours === x.base ? "Your check-ins match your default" : `${Math.abs(x.hours - x.base)}h ${x.hours < x.base ? "shorter" : "longer"} than your default`;
   }
   function recovery() {
@@ -781,9 +797,9 @@
         <p class="small">${learn ? "On. Each muscle's time adjusts to how sore you say it gets." : "Off. Every muscle uses your default. A check-in still moves the time for that session."}</p>
         <ul class="reads"><li><b>It needs ${L.need} check-ins</b><small>A muscle needs at least ${L.need} answers in the last ${L.days} days. Until then, it uses your default.</small></li>
         <li><b>Your answers move the time</b><small>No soreness makes it shorter. Being sore for longer makes it longer.</small></li>
-        <li><b>It resets after a break</b><small>If you don't train a muscle for ${L.idle} days, its time starts moving back to your default. It's fully back after ${L.gone} days.</small></li></ul></section>
+        <li><b>It resets after a break</b><small>If you don't train a muscle for ${L.idle} days, a shorter time starts going back up to your default. It's fully back after ${L.gone} days. A longer time stays until you check in again.</small></li></ul></section>
       ${got ? `<section class="glass" id="rt-now"><h2>Your times now</h2><p class="small">Used from your next session.</p>${E.MUSCLES.map(m => `<div class="rm"><span>${m}<small>${lesson(got[m])}</small></span><b>${got[m].hours}h</b></div>`).join("")}</section>` : ""}`,
-      location.hash === "#recovery-workouts" ? '<a class="back" href="#workouts">Workouts</a>' : '<a class="back" href="#settings">Settings</a>');
+      location.hash === "#recovery-workouts" ? '<a class="back" href="#workouts">Workouts</a>' : location.hash === "#recovery-progress" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#settings">Settings</a>');
   }
   function settings() {
     const L = days();
@@ -942,6 +958,7 @@
     else if (d.phase) S.phase = S.phase === d.phase ? null : d.phase;
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;
+    else if (d.rtm) rtm = d.rtm;
     else if (d.unit) S.unit = d.unit;
     else if (d.hours) setHours(d.hours, +d.by);
     else if (b.id === "h-reset") S.hours = E.cleanHours({ learn: S.hours.learn });
