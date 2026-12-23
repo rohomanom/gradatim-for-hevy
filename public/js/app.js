@@ -36,7 +36,7 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, std: null, hours: null, sore: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, hours: null, sore: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
@@ -147,7 +147,7 @@
   const weighed = () => { const r = reading("weight_kg", mass); return r ? r.v : null; };
   const bodyweight = () => weighed() || S.bw;
   /* a lift's level for this person. STD goes up when the standards change, so levels that only moved for that reason aren't shown as promotions. */
-  const STD = 2, level = (title, v) => E.level(title, v, bodyweight(), { sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null });
+  const STD = 3, level = (title, v) => E.level(title, v, bodyweight(), { sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null });
   /* when a muscle will be ready, in words */
   function when(t, now = Date.now()) {
     if (t == null || t <= now) return "now";
@@ -563,28 +563,24 @@
     const d = AXES.map(a => Math.round((o[a] || 0) * 2) / 2), mx = Math.max(1, ...d), pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 4; return [160 + Math.cos(a) * 90 * f, 140 + Math.sin(a) * 90 * f].map(x => x.toFixed(1)); }, poly = f => AXES.map((_, i) => pt(i, f(i)).join(",")).join(" ");
     return `<svg class="radar" viewBox="0 0 320 280" role="img" aria-label="Sets per muscle: ${AXES.map((a, i) => a + " " + d[i]).join(", ")}">${[.25, .5, .75, 1].map(f => `<polygon points="${poly(() => f)}" fill="none" stroke="rgba(255,255,255,.18)"/>`).join("")}${AXES.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="160" y1="140" x2="${x}" y2="${y}" stroke="rgba(255,255,255,.12)"/>`; }).join("")}<polygon points="${poly(i => d[i] / mx)}" fill="rgba(124,196,255,.35)" stroke="#7cc4ff" stroke-width="2" stroke-linejoin="round"/>${AXES.map((n, i) => { const side = i === 2 ? "start" : i === 6 ? "end" : "middle", [x, y] = pt(i, side === "middle" ? 1.24 : 1.08); return `<text x="${x}" y="${y}" text-anchor="${side}">${n === "Hamstrings" ? "Hams" : n}<tspan x="${x}" dy="14">${d[i]}</tspan></text>`; }).join("")}</svg><p class="small">${d.some(Boolean) ? "Working sets per muscle, " + REACH[reach][2] + ". Helper muscles count as half a set." : "No working sets logged in the " + REACH[reach][2] + "."}</p>`;
   }
-  /* the lifts of each split day, plus any other sessions from the last 90 days */
-  let liftDay = null, moreLifts = false, openRow = null;
-  function liftTabs() {
-    const T0 = days().map(d => ({ d, ids: new Set() })), old = Date.now() - 90 * 864e5, extra = { d: OTHER, ids: new Set() };
-    D.workouts.forEach(w => { const k = kind(w), t = T0.find(x => x.d.id === k.id), at = t || (new Date(w.start_time) > old ? extra : null); if (at) w.exercises.forEach(e => E.work(e).length && at.ids.add(e.exercise_template_id)); });
-    return [...T0, ...(extra.ids.size ? [extra] : [])];
-  }
-  const rank = (L, v) => L.bw || L.help ? null : level(L.title, v);
+  /* the open muscle and the open lift inside it */
+  let openRow = null, openLift = null;
   const short = t => t.replace(/ \((Smith Machine|Barbell|Dumbbell|Cable|Machine)\)/, (_, g) => ({ "Smith Machine": " (Smith)", Dumbbell: " (DB)" }[g] || ""));
+  const muscleLeagues = () => E.leagues(E.history(D.workouts), tpl, level);
   function liftsTile() {
-    const H = E.history(D.workouts), tabs = liftTabs(), tab = tabs.find(x => x.d.id === liftDay) || tabs[0]; if (!tab) return "";
-    const rows = [...tab.ids].map(id => H[id]).filter(L => L && L.points.length).sort((a, b) => new Date(latest(b.points).t) - new Date(latest(a.points).t)), show = moreLifts ? rows : rows.slice(0, 6), bw = bodyweight();
-    const amount = (L, v) => L.bw ? plural(Math.round(v), "rep") : mass(v, 0);
-    const row = L => {
-      const { cur, by } = E.form(L), l = rank(L, cur), good = L.help ? -1 : 1, on = openRow === L.id, set = s => (s.weight_kg ? wt(s.weight_kg).replace(/ (kg|lb)$/, "") : "BW") + "×" + s.reps;
-      return `<details class="lf" data-row="${esc(L.id)}"${on ? " open" : ""}><summary><span class="bg">${l ? Art.badge(l.i) : mark(tab.d)}</span><span class="li"><b>${esc(short(L.title))}</b>${l ? `<span class="lvl"><i style="width:${l.pct}%"></i></span>` : ""}<small>${amount(L, cur)}${L.bw ? " best" : L.help ? " help" : (/dumbbell/i.test(L.title) ? " each" : "") + " est. max"}${l && l.i < 4 ? `, ${Math.round(l.part * 100)}% of the way to ${E.LEVELS[l.i + 1]}` : l ? ", Elite" : ""}</small></span><span class="ls">${l ? `<b>${l.pct}</b>` : ""}${Math.abs(by) <= 0.99 ? '<span aria-label="No change">→</span>' : moved(by, x => L.bw ? Math.round(x) : num(Math.round(x * (S.unit === "lb" ? LB : 1))), good, 0.99)}</span><i class="chev" aria-hidden="true"></i></summary>
-        ${on ? `<div class="lbody">${L.points.length > 1 ? T.chart(L.points.slice(-20).map(p => ({ t: +new Date(p.t), v: p.v })), { say: x => amount(L, x), day: shortDay, label: L.title }) : ""}${L.points.slice(-5).reverse().map(p => `<div class="sl2"><span>${date(p.t)}</span><span>${p.sets.map(set).join(", ")}</span></div>`).join("")}</div>` : ""}</details>`;
+    const G = muscleLeagues().filter(g => g.open || g.rest.length), bw = bodyweight(), inKg = x => num(Math.round(x * (S.unit === "lb" ? LB : 1)));
+    const amount = (L, v) => L.bw ? plural(Math.round(v), "rep") : mass(v, 0), set = s => (s.weight_kg ? wt(s.weight_kg).replace(/ (kg|lb)$/, "") : "BW") + "×" + s.reps, trend = (by, say, good, min) => Math.abs(by) <= min ? '<span aria-label="No change">→</span>' : moved(by, say, good, min);
+    const lift = ({ L, f, l }) => `<details class="ll" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span class="li"><b>${esc(short(L.title))}${l && l.measured ? ' <i class="pub" role="img" aria-label="Published standard">✓</i>' : ""}</b><small>${amount(L, f.cur)}${L.bw ? " best" : L.help ? " help" : (/dumbbell/i.test(L.title) ? " each" : "") + " est. max"}${l ? ", " + l.name : ""}</small></span><span class="ls">${trend(f.by, x => L.bw ? Math.round(x) : inKg(x), L.help ? -1 : 1, 0.99)}</span><i class="chev" aria-hidden="true"></i></summary><div class="lbody">${L.points.length > 1 ? T.chart(L.points.slice(-20).map(p => ({ t: +new Date(p.t), v: p.v })), { say: x => amount(L, x), day: shortDay, label: L.title }) : ""}${L.points.slice(-5).reverse().map(p => `<div class="sl2"><span>${date(p.t)}</span><span>${p.sets.map(set).join(", ")}</span></div>`).join("")}</div></details>`;
+    const say = g => g.i != null ? g.i > 3 ? "Elite" : `${E.LEVELS[g.i]}, ${Math.round(g.part * 100)}% to ${E.LEVELS[g.i + 1]}` : !g.open ? "No level for this one" : bw ? `Not placed yet. Log a ${g.missing[0]} to place it.` : "Needs your bodyweight";
+    const row = g => {
+      const on = openRow === g.name;
+      return `<details class="lf" data-row="${g.name}"${on ? " open" : ""}><summary>${Art.muscle(g.name === "Back" ? "Lats" : g.muscles[0], g.i == null ? "#8f97ad" : Art.RUNGS.colors[g.i])}<span class="li"><b>${g.name}</b>${g.i != null ? `<span class="lvl"><i style="width:${g.pct}%"></i></span>` : ""}<small>${say(g)}</small></span><span class="bg">${g.i != null ? Art.badge(g.i, 40) + `<span class="ls">${trend(g.by, x => Math.round(x), 1, 0.5)}</span>` : ""}</span><i class="chev" aria-hidden="true"></i></summary>
+        ${on ? `<div class="lbody">${g.counted.length ? `<h3 class="label">Counts towards your level</h3>${g.counted.map(lift).join("")}` : ""}${g.open && g.missing.length ? `<p class="small">${g.counted.length ? "Also counts" : "Any of these would count"}: ${esc(E.join(g.missing))}.</p>` : ""}${g.rest.length ? `<h3 class="label">${g.open ? "Other lifts" : "Lifts"}</h3>${g.rest.map(lift).join("")}` : ""}</div>` : ""}</details>`;
     };
-    return `<section class="glass"><h2 class="label">Lift progress</h2>${tabs.length > 1 ? `<div class="chips" role="group" aria-label="Workout">${tabs.map(x => `<button type="button" class="chip" id="lt-${esc(x.d.id)}" data-lifts="${esc(x.d.id)}" ${pressed(x === tab)}>${mark(x.d)}${esc(x.d.name)}</button>`).join("")}</div>` : ""}
-      <div class="lfs">${show.map(row).join("") || `<p class="small">No ${esc(tab.d.name)} lifts in Hevy yet.</p>`}</div>${rows.length > 6 ? `<button type="button" class="more2" id="mlf">${moreLifts ? "Show less" : "Show " + (rows.length - 6) + " more"}</button>` : ""}
+    return `<section class="glass" id="leagues"><h2 class="label">Lift progress</h2><div class="lfs">${G.map(row).join("")}</div>
       <div class="legend2">${E.LEVELS.map((n, i) => `<span>${Art.badge(i, 30).replace('role="img"', 'aria-hidden="true"')}${n}</span>`).join("")}</div>
-      <p class="small">${bw ? `Level from your estimated one-rep max against your ${mass(bw)} bodyweight.` : 'Levels appear once your weight is in Hevy, or you <a href="#settings">add it in Settings</a>.'} Arrows compare the last 30 days with the 30 before.</p><p class="small">Squat, bench press and deadlift are compared with contest results from <a href="https://www.openpowerlifting.org" target="_blank" rel="noopener">OpenPowerlifting</a>. Other levels are estimated from those three. ${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}; <a href="#settings">change this in Settings</a>.` : 'For levels that fit you better, <a href="#settings">choose male or female in Settings</a>.'}</p></section>`;
+      <p class="small">${bw ? `Each level averages your estimated one-rep maxes from the last 90 days, for your ${mass(bw)} bodyweight.` : 'Levels appear once your weight is in Hevy, or you <a href="#settings">add it in Settings</a>.'} Arrows compare the last 30 days with the 30 before. ${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}; <a href="#settings">change this in Settings</a>.` : 'For levels that fit you better, <a href="#settings">choose male or female in Settings</a>.'}</p>
+      <details class="src"><summary>Where the levels come from</summary><p class="small">Lifts marked ✓ use published results and count double: <a href="https://www.openpowerlifting.org" target="_blank" rel="noopener">OpenPowerlifting</a> contests, and studies of <a href="https://doi.org/10.47206/ijsc.v1i1.40" target="_blank" rel="noopener">1,095 men</a> and <a href="https://doi.org/10.47206/ijsc.v2i1.138" target="_blank" rel="noopener">371 women</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, adapted). The other lifts are our estimates from those.</p></details></section>`;
   }
   let month = null, moreMonth = false;
   const months = () => [...new Set(D.workouts.map(w => E.ymd(w.start_time).slice(0, 7)))].sort();
@@ -619,25 +615,27 @@
       ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
       ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${esc(e.title)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
   }
-  /* brings a lift's row into view and returns its badge, for the zoom */
-  function seekLift(id) {
-    if (here() !== "workouts") return null;
-    const row = () => view.querySelector(`[data-row="${CSS.escape(id)}"]`), tabs = liftTabs();
-    if (!row()) { const t = tabs.find(x => x.d.id === liftDay) || tabs[0], home = t.ids.has(id) ? t : tabs.find(x => x.ids.has(id)); if (!home) return null; liftDay = home.d.id; moreLifts = false; draw(true); if (!row()) { moreLifts = true; draw(true); } }
-    if (!row()) return null;
-    row().scrollIntoView({ block: "center", behavior: "instant" });
-    return row().querySelector(".bg svg");
+  /* brings a muscle's row into view and returns its badge, for the zoom */
+  function seekLeague(name) {
+    const row = here() === "workouts" && view.querySelector(`[data-row="${CSS.escape(name)}"]`); if (!row) return null;
+    row.scrollIntoView({ block: "center", behavior: "instant" });
+    return row.querySelector(".bg svg");
   }
   /* what to aim for: the next level up, or the one just lost */
-  const nextUp = (i, next, up, each) => i > 3 ? "That's the highest level there is" : up ? `Next, ${E.LEVELS[i + 1]} at ${mass(next, 0)}${each}` : `${mass(next, 0)}${each} wins ${E.LEVELS[i + 1]} back`;
-  /* level changes since Workouts was last opened, for the promotion screens. The first look only remembers where things stand. */
+  const nextUp = (i, part, up) => i > 3 ? "That's the highest level there is" : up ? `${Math.round(part * 100)}% of the way to ${E.LEVELS[i + 1]}` : `${Math.max(1, Math.round((1 - part) * 100))}% to go to win ${E.LEVELS[i + 1]} back`;
+  /* Level changes since Workouts was last opened, for the promotion screens. The first look only remembers where things stand.
+     A drop that comes from different lifts counting, such as trying a new one, isn't shown. */
   function levelUps() {
     if (!who || !D || !D.synced || inSetup() || !bodyweight() || here() !== "workouts" || document.hidden) return;
     if (document.querySelector(".intro, dialog[open]")) return void setTimeout(levelUps, 500);
-    const H = E.history(D.workouts), now = {}, old = S.std === STD ? S.levels : null, list = [];
-    liftTabs().forEach(t => t.ids.forEach(id => { const L = H[id], l = L && L.points.length && rank(L, E.form(L).cur); if (l) now[id] = l; }));
-    if (old) for (const id in now) if (old[id] != null && old[id] !== now[id].i) { const l = now[id], t = H[id].title; list.push({ id, name: short(t), from: old[id], to: l.i, part: l.part, note: nextUp(l.i, l.next, l.i > old[id], /dumbbell/i.test(t) ? " each" : "") }); }
-    S.levels = { ...old, ...Object.fromEntries(Object.entries(now).map(([id, l]) => [id, l.i])) }; S.std = STD; save(); League.play(list, seekLift);
+    const old = S.std === STD && S.levels || {}, mix = S.mix || {}, list = [];
+    S.levels = { ...old }; S.mix = { ...mix };
+    muscleLeagues().filter(g => g.i != null).forEach(g => {
+      const was = old[g.name], ids = g.counted.map(x => x.L.id).sort().join();
+      if (was != null && was !== g.i && (g.i > was || mix[g.name] === ids)) list.push({ id: g.name, name: g.name, from: was, to: g.i, part: g.part, note: nextUp(g.i, g.part, g.i > was) });
+      S.levels[g.name] = g.i; S.mix[g.name] = ids;
+    });
+    S.std = STD; save(); League.play(list, seekLeague);
   }
 
   /* ---------- progress ---------- */
@@ -830,7 +828,7 @@
       <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
-      <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a lift moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
+      <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
       <section class="glass"><h2>Help suggestions</h2><p class="small">The "First time? Start here" bubbles that point to each page's help video.</p><button type="button" class="big alt" id="hints">Reset suggestions</button><p class="note" role="status">${esc(msg)}</p></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
@@ -969,11 +967,9 @@
     if (d.putback) return void putBack(d.putback);
     if (d.unswap) { const id = b.id.replace("un-", "sw-"); put("swaps", swapsNow(), d.unswap, null); save(); draw(true); const to = document.getElementById(id); if (to) to.focus({ preventScroll: true }); return; }
     if (d.week) { const s = $("#wkd"); return s.scrollBy({ left: +d.week * s.scrollWidth / WEEKS, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
-    else if (d.lifts) { liftDay = d.lifts; moreLifts = false; openRow = null; }
-    else if (b.id === "mlf") moreLifts = !moreLifts;
     else if (b.id === "mrs") moreMonth = !moreMonth;
     else if (d.month) { month = d.month; moreMonth = false; }
-    else if (b.id === "levels") { return League.play([{ name: "Bench Press", from: 1, to: 2, part: .05, note: nextUp(2, 145, true, "") }, { name: "Squat", from: 2, to: 1, part: .95, note: nextUp(1, 116, false, "") }]); }
+    else if (b.id === "levels") { return League.play([{ name: "Chest", from: 1, to: 2, part: .05, note: nextUp(2, .05, true) }, { name: "Quads", from: 2, to: 1, part: .95, note: nextUp(1, .95, false) }]); }
     else if (d.phase) S.phase = S.phase === d.phase ? null : d.phase;
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;
@@ -1036,7 +1032,7 @@
     else if (e.target.id === "born") { const y = Math.round(+e.target.value), a = new Date().getFullYear() - y; S.born = a >= 13 && a <= 100 ? y : null; S.levels = null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
-  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "hrs") openHours = e.target.open; }, true);
+  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.lift) openLift = e.target.open ? q.lift : openLift === q.lift ? null : openLift; else if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "hrs") openHours = e.target.open; }, true);
   view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
   addEventListener("keydown", e => { if (e.key === "Escape") disarm(); });
   let wide = innerWidth;

@@ -372,7 +372,25 @@ const Engine = (() => {
   function level(title, v, bw, me) {
     const L = Std.levels(title, bw, me); if (!L) return null;
     const t = L.at, own = L.plus ? bw : 0, r = v + own, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0, part = i > 3 ? 1 : (r - lo) / (t[i] - lo);
-    return { name: LEVELS[i], i, main: MAIN.test(title), measured: L.measured, next: i < 4 ? Math.ceil(t[i] - own) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25) };
+    return { name: LEVELS[i], i, main: MAIN.test(title), measured: L.measured, next: i < 4 ? Math.ceil(t[i] - own) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25),
+      /* 0 to 4.5 for the leagues: Elite is 4, with a little room above so one weaker lift doesn't rule it out */
+      score: i > 3 ? 4 + Math.min(0.5, (r - t[3]) / (t[3] - t[2])) : i + part };
+  }
+  /* The muscle leagues. H is history(), rate(title, v) gives a lift's level. A league averages its lifts from the last 90 days, with published ones counting double.
+     counted: those lifts. rest: this muscle's other recent lifts. missing: names of league lifts not done lately. i is null until something counts. */
+  function leagues(H, tpl, rate, now = Date.now()) {
+    const all = Object.values(H).filter(L => L.points.length).map(L => ({ L, f: form(L, now), age: (now - new Date(L.points[L.points.length - 1].t)) / 864e5 })).filter(x => x.age < 90);
+    return Std.LEAGUES.map(G => {
+      const counted = [], rest = [], got = new Set();
+      all.forEach(x => {
+        const k = G.lifts.findIndex(q => q[1].test(x.L.title.toLowerCase())), l = k < 0 || x.L.bw || x.L.help ? null : rate(x.L.title, x.f.cur), m = musclesOf(x.L.id, tpl);
+        if (k >= 0 && !x.L.bw) got.add(k);
+        if (l) { const was = x.f.by ? rate(x.L.title, x.f.cur - x.f.by) : l; counted.push({ ...x, l, w: l.measured ? 2 : 1, by: l.score - was.score }); }
+        else if (k >= 0 || G.muscles.some(n => m[n] === 1)) rest.push(x);
+      });
+      const late = (a, b) => a.age - b.age, W = counted.reduce((a, x) => a + x.w, 0), avg = g => counted.reduce((a, x) => a + g(x) * x.w, 0) / W, s = W ? avg(x => x.l.score) : null, i = W ? Math.min(4, Math.floor(s)) : null;
+      return { name: G.name, muscles: G.muscles, open: !!G.lifts.length, counted: counted.sort((a, b) => b.w - a.w || late(a, b)), rest: rest.sort(late), missing: G.lifts.filter((q, k) => !got.has(k)).map(q => q[0]), i, part: W ? i > 3 ? 1 : s - i : 0, pct: W ? Math.min(100, Math.round(s * 25)) : 0, by: W ? avg(x => x.by) * 25 : 0 };
+    });
   }
 
   /* Every exercise over time, oldest first, one point per workout. v is the estimated one-rep max, the most reps when it's
@@ -459,6 +477,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { find, planned, HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, history, form, volume, pbs, swaps };
+  return { find, planned, HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
