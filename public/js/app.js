@@ -36,7 +36,7 @@
     D = Hevy.withRepeats(data); KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, hours: null, sore: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {} };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
@@ -53,7 +53,7 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", about: "About Gradatim+" };
+  const HELP = { pick: "Choosing your split", link: "Linking your routines", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+" };
   const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.step === 2 ? "link" : "pick" : here();
   /* A speech bubble points at the "?" on each page with a video, until that page's "?" or the bubble is tapped. Settings brings them all back.
      The key doesn't start with BASE, so signing out doesn't bring them back. */
@@ -62,7 +62,7 @@
   try { const l = JSON.parse(localStorage.getItem(HINTS)); if (Array.isArray(l)) hinted = l; } catch (e) {}
   const setHinted = l => { hinted = l; try { localStorage.setItem(HINTS, JSON.stringify(l)); } catch (e) {} };
   function hint(k) {
-    if (k === "about" || hinted.includes(k)) return "";
+    if (k === "about" || k === "values" || hinted.includes(k)) return "";
     /* it fades in once per visit, not each time the page is redrawn */
     const fresh = hintAt !== k; hintAt = k;
     return `<span class="bub${fresh ? " new" : ""}" id="hint"><button type="button" class="hgo" data-help="${k}">First time? Start here</button><button type="button" id="hint-x" aria-label="Dismiss this suggestion">${ICO("M7 7l10 10M17 7L7 17", 2)}</button></span>`;
@@ -147,7 +147,7 @@
   const weighed = () => { const r = reading("weight_kg", mass); return r ? r.v : null; };
   const bodyweight = () => weighed() || S.bw;
   /* a lift's level for this person. STD goes up when the standards change, so levels that only moved for that reason aren't shown as promotions. */
-  const STD = 4, level = (title, v) => E.level(title, v, bodyweight(), { sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null });
+  const STD = 5, me = () => ({ sex: S.sex, age: S.born ? new Date().getFullYear() - S.born : null, own: S.marks }), level = (title, v) => E.level(title, v, bodyweight(), me());
   /* when a muscle will be ready, in words */
   function when(t, now = Date.now()) {
     if (t == null || t <= now) return "now";
@@ -400,6 +400,9 @@
     return `<h3 class="label" role="status">${words ? a.length ? plural(a.length, "match").replace("matchs", "matches") : "No matches. Try fewer words." : a.length ? "Good alternatives" : "Nothing else in your Hevy list trains the same muscle. Try a search."}</h3><ul class="opts">${show.map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before(m.was, x)}</small></span></button></li>`).join("")}</ul>`;
   }
   function sheetHtml() {
+    if (sheet.how) return howSheet();
+    if (sheet.mark) return markSheet();
+    if (sheet.wipe) return `<div class="shh"><h2 id="sht">Reset every lift?</h2>${CLOSE}</div><p class="small">This removes all the values you typed in and goes back to ours.</p><button type="button" class="big" id="mk-wipe">Reset to default</button><button type="button" class="more2" data-x>Keep mine</button>`;
     if (sheet.save) {
       const W = waitingOn(), r = M[0].r;
       return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy.</p>
@@ -416,7 +419,7 @@
       <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : manual ? "OK, I'll swap it in Hevy" : "Replace exercise"}</button>`;
   }
   function drawSheet() {
-    const id = (document.activeElement || {}).id; box.className = sheet.save ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
+    const id = (document.activeElement || {}).id; box.className = sheet.save || sheet.how || sheet.mark || sheet.wipe ? "mid" : ""; box.setAttribute("aria-labelledby", "sht"); box.innerHTML = `<div class="shi">${sheetHtml()}</div>`;
     if (!box.open) box.showModal();
     const el = id && box.querySelector("#" + CSS.escape(id)); if (el) el.focus();
   }
@@ -483,13 +486,17 @@
     if (d.choose) { wrong = ""; sheet.x = d.choose; drawSheet(); return $("#sh-again", box).focus(); }
     if (b.id === "sh-again") { wrong = ""; sheet.x = null; drawSheet(); return $("#find", box).focus(); }
     if (d.mode) { wrong = ""; sheet.mode = d.mode; return drawSheet(); }
+    if (b.id === "mk-save") return saveMarks();
+    if (b.id === "mk-default") { const m = { ...S.marks }; delete m[sheet.mark]; return setMarks(m); }
+    if (b.id === "mk-wipe") return setMarks({});
     if (b.id !== "sh-go") return;
     if (sheet.save) return void saveWeights();
     if (sheet.mode === "swap") return void replaceIt();
     const { m, x } = sheet; put("swaps", swapsNow(), m.k, x); put("pend", pendNow(), m.k, null); calm(); save(); shutSheet(); draw(true);
   });
   box.addEventListener("input", e => {
-    if (e.target.id === "find") { sheet.q = e.target.value; $("#opts", box).innerHTML = options(); }
+    if (e.target.id.startsWith("mv-")) sheet.v[+e.target.id.slice(3)] = e.target.value;
+    else if (e.target.id === "find") { sheet.q = e.target.value; $("#opts", box).innerHTML = options(); }
     else if (e.target.dataset.also) { const id = e.target.dataset.also; sheet.also = e.target.checked ? [...sheet.also, id] : sheet.also.filter(q => q !== id); }
   });
   /* a picture that won't load leaves the plain numbered tile */
@@ -563,24 +570,74 @@
     const d = AXES.map(a => Math.round((o[a] || 0) * 2) / 2), mx = Math.max(1, ...d), pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 4; return [160 + Math.cos(a) * 90 * f, 140 + Math.sin(a) * 90 * f].map(x => x.toFixed(1)); }, poly = f => AXES.map((_, i) => pt(i, f(i)).join(",")).join(" ");
     return `<svg class="radar" viewBox="0 0 320 280" role="img" aria-label="Sets per muscle: ${AXES.map((a, i) => a + " " + d[i]).join(", ")}">${[.25, .5, .75, 1].map(f => `<polygon points="${poly(() => f)}" fill="none" stroke="rgba(255,255,255,.18)"/>`).join("")}${AXES.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="160" y1="140" x2="${x}" y2="${y}" stroke="rgba(255,255,255,.12)"/>`; }).join("")}<polygon points="${poly(i => d[i] / mx)}" fill="rgba(124,196,255,.35)" stroke="#7cc4ff" stroke-width="2" stroke-linejoin="round"/>${AXES.map((n, i) => { const side = i === 2 ? "start" : i === 6 ? "end" : "middle", [x, y] = pt(i, side === "middle" ? 1.24 : 1.08); return `<text x="${x}" y="${y}" text-anchor="${side}">${n === "Hamstrings" ? "Hams" : n}<tspan x="${x}" dy="14">${d[i]}</tspan></text>`; }).join("")}</svg><p class="small">${d.some(Boolean) ? "Working sets per muscle, " + REACH[reach][2] + ". Helper muscles count as half a set." : "No working sets logged in the " + REACH[reach][2] + "."}</p>`;
   }
-  /* the open muscle and the open lift inside it */
-  let openRow = null, openLift = null;
+  /* the muscle the wheel is on, whether its lifts are showing, and the open lift */
+  let onMuscle = "", liftsOpen = false, openLift = null, leagues = [];
   const short = t => t.replace(/ \((Smith Machine|Barbell|Dumbbell|Cable|Machine)\)/, (_, g) => ({ "Smith Machine": " (Smith)", Dumbbell: " (DB)" }[g] || ""));
   const muscleLeagues = () => E.leagues(E.history(D.workouts), tpl, level);
+  const trend = (by, say, good, min) => Math.abs(by) <= min ? '<span aria-label="No change">→</span>' : moved(by, say, good, min);
+  /* the lifts of the muscle on the wheel */
+  function muscleLifts(g) {
+    const inKg = x => num(Math.round(x * (S.unit === "lb" ? LB : 1)));
+    const amount = (L, v) => L.bw ? plural(Math.round(v), "rep") : mass(v, 0), set = s => (s.weight_kg ? wt(s.weight_kg).replace(/ (kg|lb)$/, "") : "BW") + "×" + s.reps;
+    const lift = ({ L, f, l }) => `<details class="ll" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span class="li"><b>${esc(short(L.title))}${l && l.measured && !l.own ? ' <i class="pub" role="img" aria-label="Published standard">✓</i>' : ""}</b><small>${amount(L, f.cur)}${L.bw ? " best" : L.help ? " help" : (/dumbbell/i.test(L.title) ? " each" : "") + " est. max"}${l ? ", " + l.name : ""}${l && l.own ? ", your values" : ""}</small></span><span class="ls">${trend(f.by, x => L.bw ? Math.round(x) : inKg(x), L.help ? -1 : 1, 0.99)}</span><i class="chev" aria-hidden="true"></i></summary><div class="lbody">${L.points.length > 1 ? T.chart(L.points.slice(-20).map(p => ({ t: +new Date(p.t), v: p.v })), { say: x => amount(L, x), day: shortDay, label: L.title }) : ""}${L.points.slice(-5).reverse().map(p => `<div class="sl2"><span>${date(p.t)}</span><span>${p.sets.map(set).join(", ")}</span></div>`).join("")}</div></details>`;
+    return `${g.counted.length ? `<h3 class="label">Counts towards your level</h3>${g.counted.map(lift).join("")}` : ""}${g.open && g.missing.length ? `<p class="small">${g.counted.length ? "Also counts" : "Any of these would count"}: ${esc(E.join(g.missing))}.</p>` : ""}${g.rest.length ? `<h3 class="label">${g.open ? "Other lifts" : "Lifts"}</h3>${g.rest.map(lift).join("")}` : ""}`;
+  }
   function liftsTile() {
-    const G = muscleLeagues().filter(g => g.open || g.rest.length), bw = bodyweight(), inKg = x => num(Math.round(x * (S.unit === "lb" ? LB : 1)));
-    const amount = (L, v) => L.bw ? plural(Math.round(v), "rep") : mass(v, 0), set = s => (s.weight_kg ? wt(s.weight_kg).replace(/ (kg|lb)$/, "") : "BW") + "×" + s.reps, trend = (by, say, good, min) => Math.abs(by) <= min ? '<span aria-label="No change">→</span>' : moved(by, say, good, min);
-    const lift = ({ L, f, l }) => `<details class="ll" data-lift="${esc(L.id)}"${openLift === L.id ? " open" : ""}><summary><span class="li"><b>${esc(short(L.title))}${l && l.measured ? ' <i class="pub" role="img" aria-label="Published standard">✓</i>' : ""}</b><small>${amount(L, f.cur)}${L.bw ? " best" : L.help ? " help" : (/dumbbell/i.test(L.title) ? " each" : "") + " est. max"}${l ? ", " + l.name : ""}</small></span><span class="ls">${trend(f.by, x => L.bw ? Math.round(x) : inKg(x), L.help ? -1 : 1, 0.99)}</span><i class="chev" aria-hidden="true"></i></summary><div class="lbody">${L.points.length > 1 ? T.chart(L.points.slice(-20).map(p => ({ t: +new Date(p.t), v: p.v })), { say: x => amount(L, x), day: shortDay, label: L.title }) : ""}${L.points.slice(-5).reverse().map(p => `<div class="sl2"><span>${date(p.t)}</span><span>${p.sets.map(set).join(", ")}</span></div>`).join("")}</div></details>`;
-    const say = g => g.i != null ? g.i > 3 ? "Elite" : `${E.LEVELS[g.i]}, ${Math.round(g.part * 100)}% to ${E.LEVELS[g.i + 1]}` : !g.open ? "No level for this one" : bw ? `Not placed yet. Log a ${g.missing[0]} to place it.` : "Needs your bodyweight";
-    const row = g => {
-      const on = openRow === g.name;
-      return `<details class="lf" data-row="${g.name}"${on ? " open" : ""}><summary>${Art.muscle(g.name === "Back" ? "Lats" : g.muscles[0], g.i == null ? "#8f97ad" : Art.RUNGS.colors[g.i])}<span class="li"><b>${g.name}</b>${g.i != null ? `<span class="lvl"><i style="width:${g.pct}%"></i></span>` : ""}<small>${say(g)}</small></span><span class="bg">${g.i != null ? Art.badge(g.i, 40) + `<span class="ls">${trend(g.by, x => Math.round(x), 1, 0.5)}</span>` : ""}</span><i class="chev" aria-hidden="true"></i></summary>
-        ${on ? `<div class="lbody">${g.counted.length ? `<h3 class="label">Counts towards your level</h3>${g.counted.map(lift).join("")}` : ""}${g.open && g.missing.length ? `<p class="small">${g.counted.length ? "Also counts" : "Any of these would count"}: ${esc(E.join(g.missing))}.</p>` : ""}${g.rest.length ? `<h3 class="label">${g.open ? "Other lifts" : "Lifts"}</h3>${g.rest.map(lift).join("")}` : ""}</div>` : ""}</details>`;
-    };
-    return `<section class="glass" id="leagues"><h2 class="label">Lift progress</h2><div class="lfs">${G.map(row).join("")}</div>
-      <div class="legend2">${E.LEVELS.map((n, i) => `<span>${Art.badge(i, 30).replace('role="img"', 'aria-hidden="true"')}${n}<b>${[5, 20, 50, 80, 95][i]}%</b></span>`).join("")}</div>
-      <p class="small">The percentages are roughly how many students in weight training classes you'd be stronger than, at your size. ${bw ? `Each level averages your estimated one-rep maxes from the last 90 days, for your ${mass(bw)} bodyweight.` : 'Levels appear once your weight is in Hevy, or you <a href="#settings">add it in Settings</a>.'} Arrows compare the last 30 days with the 30 before. ${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}; <a href="#settings">change this in Settings</a>.` : 'For levels that fit you better, <a href="#settings">choose male or female in Settings</a>.'}</p>
-      <details class="src"><summary>Where the levels come from</summary><p class="small">Lifts marked ✓ use published results and count double: <a href="https://www.openpowerlifting.org" target="_blank" rel="noopener">OpenPowerlifting</a> contests for squat and deadlift, and studies of students, <a href="https://journal.iusca.org/index.php/Journal/article/view/40" target="_blank" rel="noopener">1,095 men</a> and <a href="https://doaj.org/article/56ef004b5f844864afbd4531896a62ba" target="_blank" rel="noopener">371 women</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, adapted). The other lifts are our estimates from those, so treat the percentages as a guide.</p></details></section>`;
+    leagues = muscleLeagues().filter(g => g.open || g.rest.length);
+    const g = leagues.find(x => x.name === onMuscle) || leagues[0]; onMuscle = g.name;
+    return `<section class="glass" id="leagues"><div class="lph"><h2 class="label">Lift progress</h2><button type="button" id="how" aria-haspopup="dialog" aria-label="How levels work">?</button></div>
+      <div class="duo"><div class="whl"><i class="rim"></i><div id="wh" tabindex="0" role="slider" aria-orientation="vertical" aria-label="Muscle group"></div></div>
+        <div class="lvs"><div id="wlogo" aria-hidden="true">${Art.badge(0, 100)}</div><p id="wname"></p><div class="lvl"><i id="wbar"></i></div><div id="wby"></div><p id="wtext"></p></div></div>
+      <details id="mlifts"${liftsOpen ? " open" : ""}><summary><span id="mname">${g.name} lifts</span><i class="chev" aria-hidden="true"></i></summary><div id="mlist">${muscleLifts(g)}</div></details></section>`;
+  }
+  /* starts the wheel after each redraw */
+  function startWheel() {
+    const box = $("#leagues"); if (!box) return;
+    const bw = bodyweight(), title = g => g.i != null ? E.LEVELS[g.i] : g.open && bw ? "Not placed" : "No level";
+    const text = g => g.i != null ? g.i > 3 ? "The highest level" : `${Math.round(g.part * 100)}% of the way to ${E.LEVELS[g.i + 1]}` : !g.open ? "There's no fair standard for this one" : bw ? `Log ${/^[aeiou]/.test(g.missing[0]) ? "an" : "a"} ${g.missing[0]} to place it` : 'Needs your bodyweight. <a href="#settings">Add it in Settings</a>';
+    Wheel.mount(box, leagues.map(g => ({ name: g.name, html: Art.muscle(g.name === "Back" ? "Lats" : g.muscles[0], g.i == null ? "#8f97ad" : Art.RUNGS.colors[g.i]), i: g.i, part: g.part, by: g.i == null ? "" : trend(g.by, x => Math.round(x), 1, 0.5), title: title(g), text: text(g) })), onMuscle, name => {
+      onMuscle = name; $("#mname").textContent = name + " lifts"; $("#mlist").innerHTML = muscleLifts(leagues.find(g => g.name === name));
+    });
+  }
+  /* the popup behind the tile's "?" */
+  function howSheet() {
+    const bw = bodyweight(), own = Object.keys(S.marks || {}).length, link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+    return `<div class="shh"><h2 id="sht">How levels work</h2>${CLOSE}</div>
+      <ul class="key">${E.LEVELS.map((n, i) => `<li>${Art.badge(i, 34).replace('role="img"', 'aria-hidden="true"')}<b>${n}</b><span>Stronger than ${[5, 20, 50, 80, 95][i]}%</span></li>`).join("")}</ul>
+      <p class="small">Roughly how many students in weight training classes you'd be stronger than, at your size.${own ? " Lifts with your own values use those instead." : ""}</p>
+      <h3>Your level</h3><p class="small">Each muscle averages your estimated one-rep maxes on its main lifts from the last 90 days${bw ? `, for your ${mass(bw)} bodyweight` : ""}. Lifts marked ✓ have published standards and count double. The rest are our estimates.</p>
+      <p class="small">${S.sex ? `Using ${S.sex === "m" ? "male" : "female"} levels${S.born ? " for your age" : ""}. <a href="#settings">Change this in Settings</a>` : '<a href="#settings">Choose male or female in Settings</a> for levels that fit you better'}, or <a href="#values">use your own values</a>.</p>
+      <h3>The arrow</h3><p class="small">Your last 30 days against the 30 before.</p>
+      <h3>Where it comes from</h3><p class="small">Studies of ${link("https://journal.iusca.org/index.php/Journal/article/view/40", "1,095 men")} and ${link("https://doaj.org/article/56ef004b5f844864afbd4531896a62ba", "371 women")} (${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}, adapted), and ${link("https://www.openpowerlifting.org", "OpenPowerlifting")} contests for squat and deadlift.</p>`;
+  }
+
+  /* ---------- your own level values ---------- */
+  let openMarks = null;
+  const inUnits = kg => Math.round(kg * (S.unit === "lb" ? LB : 1) * 2) / 2;
+  /* the five amounts in use for a lift, in the user's unit */
+  const marksOf = (t, own = S.marks) => { const l = Standards.levels(t, bodyweight(), { ...me(), own }); return l && [l.from, ...l.at].map(inUnits); };
+  const perHand = t => /dumbbell/i.test(t) ? "Weight of each dumbbell" : /\(weighted\)/i.test(t) ? "Your bodyweight plus the added weight" : "Total weight";
+  function values() {
+    const own = S.marks || {}, n = Object.keys(own).length, bw = bodyweight(), G = Standards.LEAGUES.filter(g => g.lifts.length);
+    return page("Level values", "The one-rep max each level starts at, for the lifts that set your muscle levels. Change any you disagree with.", !bw ? `<section class="glass"><p>These depend on your bodyweight. <a href="#settings">Add it in Settings</a> or log it in Hevy first.</p></section>` : `
+      <p class="small">Set for ${S.sex === "m" ? "a man" : S.sex === "f" ? "a woman" : "halfway between male and female"} at ${mass(bw)}${S.born ? ", adjusted for age" : ""}, in ${S.unit}. Ones you change stay as you typed them, even if your weight changes.</p>
+      ${G.map(g => { const T = g.lifts.flatMap(l => l[1]), c = T.filter(t => own[t]).length; return `<details class="glass mk" data-marks="${g.name}"${openMarks === g.name ? " open" : ""}><summary><h2>${g.name}</h2><small>${c ? `${c} changed` : ""}</small><i class="chev" aria-hidden="true"></i></summary>${T.map(t => `<button type="button" class="mkr" id="mk-${t.replace(/\W+/g, "-")}" data-mark="${esc(t)}"><b>${esc(t)}</b><small${own[t] ? ' class="mine"' : ""}>${own[t] ? "Yours: " : ""}${marksOf(t).map(num).join(" · ")}</small></button>`).join("")}</details>`; }).join("")}
+      ${n ? `<button type="button" class="big alt" id="mk-reset">${n > 1 ? `Reset all ${n} lifts` : "Reset it"} to default</button>` : ""}`, '<a class="back" href="#settings">Settings</a>');
+  }
+  function markSheet() {
+    const t = sheet.mark, own = (S.marks || {})[t], base = marksOf(t, null);
+    return `<div class="shh"><h2 id="sht">${esc(t)}</h2>${CLOSE}</div><p class="small">One-rep max to start each level, in ${S.unit}. ${perHand(t)}.</p>
+      ${E.LEVELS.map((n, i) => `<div class="mkf">${Art.badge(i, 32).replace('role="img"', 'aria-hidden="true"')}<label for="mv-${i}">${n}<small>Default ${num(base[i])}</small></label><input id="mv-${i}" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(sheet.v[i])}"></div>`).join("")}
+      ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}<button type="button" class="big" id="mk-save">Save</button>${own ? '<button type="button" class="big alt" id="mk-default">Reset to default</button>' : ""}`;
+  }
+  /* a change of values isn't a promotion, so the levels start afresh */
+  function setMarks(m) { S.marks = Object.keys(m).length ? m : null; S.levels = null; save(); shutSheet(); draw(true); }
+  function saveMarks() {
+    const v = sheet.v.map(x => parseFloat(String(x).replace(",", "."))), t = sheet.mark, m = { ...S.marks };
+    sheet.bad = v.some(x => !(x > 0 && x <= 2000)) ? "Fill in all five with a weight above 0." : v.some((x, i) => i && x <= v[i - 1]) ? "Each level needs to be heavier than the one before." : "";
+    if (sheet.bad) return drawSheet();
+    if (marksOf(t, null).every((x, i) => x === v[i])) delete m[t]; else m[t] = v.map(x => x / (S.unit === "lb" ? LB : 1));
+    setMarks(m);
   }
   let month = null, moreMonth = false;
   const months = () => [...new Set(D.workouts.map(w => E.ymd(w.start_time).slice(0, 7)))].sort();
@@ -615,11 +672,11 @@
       ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
       ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${esc(e.title)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back);
   }
-  /* brings a muscle's row into view and returns its badge, for the zoom */
+  /* turns the wheel to a muscle and returns the logo, for the zoom */
   function seekLeague(name) {
-    const row = here() === "workouts" && view.querySelector(`[data-row="${CSS.escape(name)}"]`); if (!row) return null;
-    row.scrollIntoView({ block: "center", behavior: "instant" });
-    return row.querySelector(".bg svg");
+    const tile = here() === "workouts" && $("#leagues"); if (!tile) return null;
+    tile.scrollIntoView({ block: "center", behavior: "instant" });
+    return Wheel.go(name);
   }
   /* what to aim for: the next level up, or the one just lost */
   const nextUp = (i, part, up) => i > 3 ? "That's the highest level there is" : up ? `${Math.round(part * 100)}% of the way to ${E.LEVELS[i + 1]}` : `${Math.max(1, Math.round((1 - part) * 100))}% to go to win ${E.LEVELS[i + 1]} back`;
@@ -825,6 +882,7 @@
       <section class="glass"><h2>Strength levels</h2><p class="small">${S.sex ? "Your lifts are compared with " + (S.sex === "m" ? "male" : "female") + " levels at your bodyweight." : "Until you choose, levels sit halfway between male and female."}</p><div class="chips" role="group" aria-label="Male or female levels">${[["m", "Male"], ["f", "Female"]].map(([k, n]) => `<button type="button" class="chip" id="sex-${k}" data-sex="${k}" ${pressed(S.sex === k)}>${n}</button>`).join("")}</div>
         <div class="bw"><label for="born">Year you were born<small>Optional. Adjusts levels for age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>Until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
+      <a class="glass go2" href="#values"><h2>Level values</h2><small>${Object.keys(S.marks || {}).length ? plural(Object.keys(S.marks).length, "lift") + " set to your own values" : "Use your own weights for each level"}</small></a>
       <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
@@ -899,7 +957,7 @@
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { home, today, workouts, workout, progress, split, settings, recovery, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
+  const VIEWS = { home, today, workouts, workout, progress, split, settings, recovery, values, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return VIEWS[h] ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -912,10 +970,10 @@
     if (who && !adding && !S.set) greet();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
-    nav.classList.toggle("off", ["settings", "split", "recovery", "about"].includes(here()));
+    nav.classList.toggle("off", ["settings", "split", "recovery", "values", "about"].includes(here()));
     const tab = here() === "workout" ? "workouts" : here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
-    loop(); deck(); if (D && here() === "checkin") startCheck(); else ci = null;
+    loop(); deck(); startWheel(); if (D && here() === "checkin") startCheck(); else ci = null;
     const strip = $("#wkd"), picked = $(".wad [aria-pressed=true]");
     if (!keep) {
       scrollTo(0, 0);
@@ -962,6 +1020,9 @@
       else due().forEach(q => setWeight(q, q.t.weight, true));
       save(); return patch();
     }
+    if (b.id === "how") return openSheet({ how: true });
+    if (d.mark) return openSheet({ mark: d.mark, v: marksOf(d.mark).map(num) });
+    if (b.id === "mk-reset") return openSheet({ wipe: true });
     if (b.id === "save-w") return openSheet({ save: true });
     if (d.swap) return openSheet({ m: M[+d.swap], q: "", x: null, mode: "manual", also: [] });
     if (d.putback) return void putBack(d.putback);
@@ -1032,7 +1093,7 @@
     else if (e.target.id === "born") { const y = Math.round(+e.target.value), a = new Date().getFullYear() - y; S.born = a >= 13 && a <= 100 ? y : null; S.levels = null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
-  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.row, was = openRow; if (q.lift) openLift = e.target.open ? q.lift : openLift === q.lift ? null : openLift; else if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (k) { openRow = e.target.open ? k : openRow === k ? null : openRow; if (openRow !== was) draw(true); } else if (e.target.className === "hrs") openHours = e.target.open; }, true);
+  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.marks; if (q.lift) openLift = e.target.open ? q.lift : openLift === q.lift ? null : openLift; else if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (e.target.id === "mlifts") liftsOpen = e.target.open; else if (k) openMarks = e.target.open ? k : openMarks === k ? null : openMarks; else if (e.target.className === "hrs") openHours = e.target.open; }, true);
   view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); }, { capture: true, passive: true });
   addEventListener("keydown", e => { if (e.key === "Escape") disarm(); });
   let wide = innerWidth;

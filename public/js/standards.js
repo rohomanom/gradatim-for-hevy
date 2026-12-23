@@ -49,15 +49,15 @@ const Standards = (() => {
     [/crunch.*weighted|sit up.*weighted/, B, .3, .35], [/crunch.*machine|cable crunch/, B, .7, .82], [/pallof/, B, .25, .3], [/cable twist|wood ?chop/, B, .3, .35], [/russian twist/, B, .2, .22], [/torso rotation/, B, .6, .7], [/side bend/, B, .4, .45]
   ];
   const REAL = /^(squat|bench press|deadlift|seated overhead press|preacher curl) \(barbell\)$|^lat pulldown \((cable|machine)\)$|^leg press \(machine\)$/;
-  /* The muscle leagues: a few common lifts each, published ones first, as [what to call it, title]. muscles: where a league's other lifts are listed. Core and calves have no fair standards. */
+  /* The muscle leagues: a few common lifts each, as [what to call it, its titles in Hevy]. muscles: where a league's other lifts are listed. Core and calves have no fair standards. */
   const LEAGUES = [
-    { name: "Chest", muscles: ["Chest"], lifts: [["bench press", /^bench press \(barbell\)/], ["incline bench press", /^incline bench press \((barbell|dumbbell)\)/], ["dumbbell bench press", /^bench press \(dumbbell\)/], ["chest press machine", /^chest press \(machine\)/]] },
-    { name: "Back", muscles: ["Back"], lifts: [["lat pulldown", /^lat pulldown( - close grip)? \((cable|machine)\)/], ["deadlift", /^deadlift \(barbell\)/], ["barbell row", /^(bent over|pendlay) row \(barbell\)/], ["seated row", /^seated (cable )?row/], ["weighted pull-up", /^(pull|chin) up \(weighted\)/]] },
-    { name: "Shoulders", muscles: ["Shoulders"], lifts: [["seated barbell press", /^seated overhead press \(barbell\)/], ["standing barbell press", /^(overhead press|standing military press) \(barbell\)/], ["dumbbell press", /^(seated )?(shoulder|overhead) press \(dumbbell\)/], ["shoulder press machine", /^(seated )?shoulder press \(machine/], ["lateral raise", /^(seated )?lateral raise \(dumbbell\)/]] },
-    { name: "Biceps", muscles: ["Biceps"], lifts: [["preacher curl", /^preacher curl \((barbell|machine)\)/], ["barbell curl", /^bicep curl \(barbell\)|^ez bar biceps curl/], ["dumbbell curl", /^bicep curl \(dumbbell\)/], ["hammer curl", /^hammer curl \(dumbbell\)/]] },
-    { name: "Triceps", muscles: ["Triceps"], lifts: [["triceps pushdown", /^triceps (rope )?(pushdown|pressdown)/], ["close grip bench press", /^bench press - close grip/], ["skullcrusher", /^skullcrusher/], ["weighted dip", /dip \(weighted\)/]] },
-    { name: "Quads", muscles: ["Quads"], lifts: [["squat", /^squat \(barbell\)/], ["leg press", /^leg press \(machine\)/], ["front squat", /^front squat/], ["hack squat", /^hack squat/], ["leg extension", /^leg extension \(machine\)/]] },
-    { name: "Hamstrings and glutes", muscles: ["Hamstrings", "Glutes"], lifts: [["deadlift", /^deadlift \(barbell\)/], ["Romanian deadlift", /^romanian deadlift \((barbell|dumbbell)\)/], ["hip thrust", /^hip thrust( \((barbell|machine)\))?$/], ["leg curl", /^(lying|seated) leg curl \(machine\)/]] },
+    { name: "Chest", muscles: ["Chest"], lifts: [["bench press", ["Bench Press (Barbell)"]], ["incline bench press", ["Incline Bench Press (Barbell)", "Incline Bench Press (Dumbbell)"]], ["dumbbell bench press", ["Bench Press (Dumbbell)"]], ["chest press machine", ["Chest Press (Machine)"]]] },
+    { name: "Back", muscles: ["Back"], lifts: [["lat pulldown", ["Lat Pulldown (Cable)", "Lat Pulldown (Machine)", "Lat Pulldown - Close Grip (Cable)"]], ["deadlift", ["Deadlift (Barbell)"]], ["barbell row", ["Bent Over Row (Barbell)", "Pendlay Row (Barbell)"]], ["seated row", ["Seated Cable Row - V Grip (Cable)", "Seated Cable Row - Bar Grip", "Seated Cable Row - Bar Wide Grip", "Seated Row (Machine)"]], ["weighted pull-up", ["Pull Up (Weighted)", "Chin Up (Weighted)"]]] },
+    { name: "Shoulders", muscles: ["Shoulders"], lifts: [["seated barbell press", ["Seated Overhead Press (Barbell)"]], ["standing barbell press", ["Overhead Press (Barbell)", "Standing Military Press (Barbell)"]], ["dumbbell press", ["Shoulder Press (Dumbbell)", "Seated Overhead Press (Dumbbell)", "Overhead Press (Dumbbell)"]], ["shoulder press machine", ["Seated Shoulder Press (Machine)", "Shoulder Press (Machine Plates)"]], ["lateral raise", ["Lateral Raise (Dumbbell)", "Seated Lateral Raise (Dumbbell)"]]] },
+    { name: "Biceps", muscles: ["Biceps"], lifts: [["preacher curl", ["Preacher Curl (Barbell)", "Preacher Curl (Machine)"]], ["barbell curl", ["Bicep Curl (Barbell)", "EZ Bar Biceps Curl"]], ["dumbbell curl", ["Bicep Curl (Dumbbell)"]], ["hammer curl", ["Hammer Curl (Dumbbell)"]]] },
+    { name: "Triceps", muscles: ["Triceps"], lifts: [["triceps pushdown", ["Triceps Pushdown", "Triceps Rope Pushdown", "Triceps Pressdown"]], ["close grip bench press", ["Bench Press - Close Grip (Barbell)"]], ["skullcrusher", ["Skullcrusher (Barbell)", "Skullcrusher (Dumbbell)"]], ["weighted dip", ["Triceps Dip (Weighted)", "Chest Dip (Weighted)"]]] },
+    { name: "Quads", muscles: ["Quads"], lifts: [["squat", ["Squat (Barbell)"]], ["leg press", ["Leg Press (Machine)"]], ["front squat", ["Front Squat"]], ["hack squat", ["Hack Squat (Machine)", "Hack Squat"]], ["leg extension", ["Leg Extension (Machine)"]]] },
+    { name: "Hamstrings and glutes", muscles: ["Hamstrings", "Glutes"], lifts: [["deadlift", ["Deadlift (Barbell)"]], ["Romanian deadlift", ["Romanian Deadlift (Barbell)", "Romanian Deadlift (Dumbbell)"]], ["hip thrust", ["Hip Thrust (Barbell)", "Hip Thrust (Machine)", "Hip Thrust"]], ["leg curl", ["Lying Leg Curl (Machine)", "Seated Leg Curl (Machine)"]]] },
     { name: "Calves", muscles: ["Calves"], lifts: [] }, { name: "Core", muscles: ["Core"], lifts: [] }
   ];
   const ageFactor = a => {
@@ -67,12 +67,17 @@ const Standards = (() => {
     const [x0, y0] = AGE[i - 1], [x1, y1] = AGE[i]; return y0 + (y1 - y0) * (a - x0) / (x1 - x0);
   };
   const curve = (s, lift, bw) => { const x = Math.log(Math.min(SPAN[s][1], Math.max(SPAN[s][0], bw)) / 80); return FIT[s][lift].map(([k, b, c]) => k * Math.exp(b * x + c * x * x)); };
+  /* Beginner starts at the students' 5th percentile, as a share of Novice */
+  const FIRST = { m: 0.85, f: 0.91 };
   /* One-rep max in kg at the start of Novice, Intermediate, Advanced and Elite, or null for an exercise with no fair estimate.
-     plus: the amounts include bodyweight. measured: set from published results rather than estimated. With no sex given it's halfway between the two. */
-  function levels(title, bw, { sex, age } = {}) {
-    const n = title.toLowerCase(), q = !(bw > 0) || NONE.test(n) ? null : SHARE.find(x => x[0].test(n)); if (!q) return null;
+     plus: the amounts include bodyweight. measured: set from published results rather than estimated. With no sex given it's halfway between the two.
+     from: where Beginner starts. own: someone's own values, { title: [five amounts in kg] }, used in place of ours. */
+  function levels(title, bw, { sex, age, own } = {}) {
+    const n = title.toLowerCase(), mine = own && own[title], q = !(bw > 0) || NONE.test(n) ? null : SHARE.find(x => x[0].test(n)); if (!q) return null;
     const [, lift, m, f, plus] = q, k = ageFactor(age), of = s => curve(s, lift, bw).map(v => v * (s === "m" ? m : f) * k), a = of("m"), b = of("f");
-    return { at: sex === "m" ? a : sex === "f" ? b : a.map((v, i) => Math.sqrt(v * b[i])), plus: !!plus, measured: REAL.test(n) };
+    if (mine) return { at: mine.slice(1), from: mine[0], plus: !!plus, measured: REAL.test(n), own: true };
+    const at = sex === "m" ? a : sex === "f" ? b : a.map((v, i) => Math.sqrt(v * b[i]));
+    return { at, from: at[0] * (sex ? FIRST[sex] : Math.sqrt(FIRST.m * FIRST.f)), plus: !!plus, measured: REAL.test(n), own: false };
   }
   return { levels, ageFactor, LEAGUES };
 })();

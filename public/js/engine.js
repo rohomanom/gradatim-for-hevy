@@ -371,8 +371,8 @@ const Engine = (() => {
   /* me: {sex: "m" or "f", age}, both optional. v is the estimated one-rep max; for weighted pull-ups and dips it's the weight added. */
   function level(title, v, bw, me) {
     const L = Std.levels(title, bw, me); if (!L) return null;
-    const t = L.at, own = L.plus ? bw : 0, r = v + own, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : 0, part = i > 3 ? 1 : (r - lo) / (t[i] - lo);
-    return { name: LEVELS[i], i, main: MAIN.test(title), measured: L.measured, next: i < 4 ? Math.ceil(t[i] - own) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25),
+    const t = L.at, own = L.plus ? bw : 0, r = v + own, i = t.filter(x => r >= x).length, lo = i ? t[i - 1] : L.from, part = i > 3 ? 1 : Math.max(0, (r - lo) / (t[i] - lo));
+    return { name: LEVELS[i], i, main: MAIN.test(title), measured: L.measured, own: L.own, next: i < 4 ? Math.ceil(t[i] - own) : null, part, pct: i > 3 ? 100 : Math.round((i + part) * 25),
       /* 0 to 4.5 for the leagues: Elite is 4, with a little room above so one weaker lift doesn't rule it out */
       score: i > 3 ? 4 + Math.min(0.5, (r - t[3]) / (t[3] - t[2])) : i + part };
   }
@@ -383,7 +383,7 @@ const Engine = (() => {
     return Std.LEAGUES.map(G => {
       const counted = [], rest = [], got = new Set();
       all.forEach(x => {
-        const k = G.lifts.findIndex(q => q[1].test(x.L.title.toLowerCase())), l = k < 0 || x.L.bw || x.L.help ? null : rate(x.L.title, x.f.cur), m = musclesOf(x.L.id, tpl);
+        const k = G.lifts.findIndex(q => q[1].includes(x.L.title)), l = k < 0 || x.L.bw || x.L.help ? null : rate(x.L.title, x.f.cur), m = musclesOf(x.L.id, tpl);
         if (k >= 0 && !x.L.bw) got.add(k);
         if (l) { const was = x.f.by ? rate(x.L.title, x.f.cur - x.f.by) : l; counted.push({ ...x, l, w: l.measured ? 2 : 1, by: l.score - was.score }); }
         else if (k >= 0 || G.muscles.some(n => m[n] === 1)) rest.push(x);

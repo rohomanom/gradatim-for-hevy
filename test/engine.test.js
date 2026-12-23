@@ -92,6 +92,12 @@ test("levels pick the right exercise, and leave out ones with no fair estimate",
   ["Pull Up (Assisted)", "Chest Press (Band)", "Farmers Walk", "Wall Ball", "Push Up (Weighted)", "My made-up move"].forEach(t => assert.equal(Std.levels(t, 80), null, t));
   const p = E.level("Pull Up (Weighted)", 40, 80, { sex: "m" }); assert.equal(p.i, 2); assert.ok(p.next > 40 && p.next < 80);
 });
+test("someone's own level values replace ours for that lift only", () => {
+  const B = "Bench Press (Barbell)", own = { [B]: [50, 100, 120, 140, 160] }, at = (t, v) => E.level(t, v, 80, { sex: "m", own });
+  assert.equal(at(B, 99).i, 0); assert.equal(at(B, 110).i, 1); assert.ok(Math.abs(at(B, 110).part - 0.5) < 1e-9); assert.equal(at(B, 160).i, 4); assert.ok(at(B, 110).own);
+  assert.equal(at(B, 40).part, 0); assert.ok(Math.abs(at(B, 75).part - 0.5) < 1e-9); assert.deepEqual(at("Squat (Barbell)", 150), E.level("Squat (Barbell)", 150, 80, { sex: "m" }));
+  Std.LEAGUES.forEach(g => g.lifts.forEach(l => l[1].forEach(t => assert.ok(Std.levels(t, 80), t))));
+});
 test("muscle leagues average recent lifts, published ones twice", () => {
   const T = { bench: { primary_muscle_group: "chest" }, db: { primary_muscle_group: "chest" }, fly: { primary_muscle_group: "chest" }, dl: { primary_muscle_group: "glutes" } }, rate = (t, v) => E.level(t, v, 80, { sex: "m" });
   const run = ws => Object.fromEntries(E.leagues(E.history(ws), T, rate, now).map(g => [g.name, g])), w = lift([[100, 5]], 5), d = lift([[30, 8]], 4, "db", "Bench Press (Dumbbell)"), f = lift([[20, 10]], 3, "fly", "Butterfly (Pec Deck)");
