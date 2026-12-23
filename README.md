@@ -12,7 +12,7 @@ Live app: https://gradatim.gradatim-app.workers.dev
 
 1. Open the link and tap **Sign in with Hevy**, then approve access. Nothing else opens until you've signed in.
 2. The first read covers your newest 400 workouts. After that it only fetches changes.
-3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you. A workout with no routine offers to save one to Hevy: your most recent workout by that name, or a suggestion with 3 to 8 exercises.
+3. Pick the workouts in your split, such as Push, Pull and Legs, or make your own with a name, icon and colour. Then link your Hevy routines to them. Likely matches are filled in for you. Every workout needs a routine saved in Hevy. One without offers to save it: your most recent workout by that name, or a suggestion with 3 to 8 exercises.
 4. **Home** puts the suggested workout in front; swipe the cards to pick another. **Check in** asks how sore recently trained muscles are. **Today** suggests a weight for each exercise: tap the lightbulb to accept it, then **Save** to put it in your Hevy routine. If a machine is busy, swap the exercise for the day or replace it in your routines. **Workouts** has your history, recovery and levels. Choose **Cut**, **Maintain** or **Bulk** in Settings, and **Progress** shows whether you're on track.
 5. To leave, tap the cog for **Settings** and tap **Sign out and delete my data**.
 

@@ -61,7 +61,7 @@
     const p = S.pick && S.pick.d === td && !D.workouts.some(w => E.ymd(w.start_time) === td && +new Date(w.end_time) > S.pick.t && kind(w).id === S.pick.id) ? S.pick.id : null;
     return { rec, ...E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: days(), rec, pick: p, now }) };
   }
-  const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : "";
+  const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : D && S.set && !S.draft && !ed && ["home", "today"].includes(here()) && bare(days()).length ? `<p class="alert" id="lack" role="status">${needs(bare(days()))} <a href="#split">Save ${bare(days()).length === 1 ? "it" : "them"} now</a></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
   const HELP = { pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+" };
@@ -190,7 +190,7 @@
     };
     return `<div class="in home">${Recaps.tab()}${top()}<h1 tabindex="-1">${on.has(td) ? PRAISE[on.size % PRAISE.length] : hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
       ${c.list.length ? `<section class="deck" aria-label="Today's workout">${c.list.map(card).join("")}</section><p class="under" id="under" role="status">${underCards(c)}</p>`
-        : `<section class="deck none"><div class="glass"><h2>Nothing to go on yet</h2><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine in Hevy, or log the same workout twice."}</p>${D.routines.length ? '<a class="big" href="#split">Go to my split</a>' : ""}</div></section>`}
+        : `<section class="deck none"><div class="glass"><h2>Nothing to go on yet</h2><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine for each workout in your split."}</p><a class="big" href="#split">Go to my split</a></div></section>`}
       <a class="fires" href="#workouts" aria-label="${plural(n, "week")} in a row. ${did.length ? "Trained this week on " + E.join(did.map(x => x.name)) : "Not trained yet this week"}."><span class="wks">${n ? flame(n) : fire(false)}<span><b>${n}</b>${n === 1 ? "week" : "weeks"}</span></span><span class="dys">${week.map(x => `<span${x.k === td ? ' class="now"' : ""}>${fire(on.has(x.k))}${x.name[0]}</span>`).join("")}</span></a>
       ${todo.length ? `<a class="big${left.length ? "" : " alt"}" id="check" href="#checkin">${left.length ? "Check in" : "Change today's check-in"}</a>` : '<p class="big alt idle">No sore spots to check today</p>'}</div>`;
   }
@@ -425,7 +425,7 @@
   const box = document.createElement("dialog"); box.id = "sheet"; document.body.append(box);
   let sheet = null, sending = false, wrong = "";
   const CLOSE = `<button type="button" class="shx" data-x aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button>`, dot = on => `<i class="dot${on ? " on" : ""}"></i>`;
-  const WRONG = { limit: "Hevy says you have all the routines your account allows. Delete one in Hevy, or upgrade there, then try again. Nothing was saved.", scope: "Hevy hasn't given Gradatim+ permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Gradatim+ last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
+  const WRONG = { limit: "Hevy says you have all the routines your account allows. Nothing was saved. Delete one in Hevy or upgrade there, or take this workout out of your split.", scope: "Hevy hasn't given Gradatim+ permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Gradatim+ last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
   const fault = () => wrong ? `<p class="alert" role="alert">${esc(WRONG[wrong] || WRONG.hevy)}${wrong === "scope" ? ' <a href="/oauth/login">Sign in again to allow it</a>' : ""}</p>` : "";
   const lastOf = (was, id) => E.target({ ...was, title: tpl[id].title, exercise_template_id: id }, D.workouts, tpl, null, S.unit === "lb").last || null;
   const before = (was, x) => { if (!x.last) return "New to you"; const l = lastOf(was, x.id); return (l && l.weight ? wt(l.weight) + " × " + Math.max(...l.reps) + ", " : "") + ago(x.last); };
@@ -852,6 +852,9 @@
     return { w: Split.recent(d, D.workouts, D.routines, editing().filter(q => q !== d).map(q => q.name)) };
   }
   let madeFor = null;
+  /* every workout in the split needs a routine saved in Hevy; these don't have one yet */
+  const bare = l => l.filter(d => !E.linked(d, D.routines).some(r => !r.repeat));
+  const needs = l => `${esc(E.join(l.map(d => d.name)))} still ${l.length === 1 ? "needs" : "need"} a saved routine.`;
   function offerRow(d, i) {
     const o = offer(d), name = esc(d.name);
     if (!o) return madeFor === d.id ? '<p class="ofr ok" role="status">Saved to Hevy as a new routine.</p>' : "";
@@ -953,15 +956,15 @@
         <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
         ${n ? '<button type="button" class="big" id="next">Next: link your routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
     }
-    const L = topDays(), ready = L.length > 0;
+    const L = topDays(), lack = bare(q.days), ready = L.length > 0 && !lack.length;
     if (q.step === 3 && ready) {
       q.day = Math.min(q.day, L.length - 1);
       const next = L[q.day + 1];
       return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
         <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
     }
-    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you repeat. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Gradatim+ can suggest one for each workout and save it there for you.", `<p class="step">Step 2 of 3</p>${cards()}
-      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link or save at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
+    return page("Link your routines", `Every workout needs a routine saved in Hevy. ${D.repeats ? "You don't have any yet, so save one for each here." : "Check each match, and save any that are missing."}`, `<p class="step">Step 2 of 3</p>${cards()}
+      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : `<p class="foot" role="status">${lack.length ? needs(lack) + " Save or link one to carry on, or go back and take it out of your split." : ""}</p>`}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
   function editor() {
