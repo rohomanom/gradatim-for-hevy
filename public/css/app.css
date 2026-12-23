@@ -381,3 +381,11 @@ body:has(.home,.ci)>.dock::before,body:has(.home,.ci)>.dock::after{display:none}
 .rtt p{font-size:14px;line-height:1.4;color:var(--mute)}.rtt p b{color:var(--ink)}.rtt p .u{color:var(--good)}.rtt p .d{color:var(--slow)}
 .rtl{position:relative;height:16px;margin-top:18px}.rtl::before,.rtl i{content:"";position:absolute;top:5px;height:6px;border-radius:6px}.rtl::before{left:0;right:0;background:rgba(255,255,255,.16)}.rtl::after{content:"";position:absolute;left:calc(50% - 8px);top:0;width:16px;height:16px;border-radius:50%;background:#fff}
 .rtl .u{right:50%;background:var(--good)}.rtl .d{left:50%;background:#ff6b78}.rtc{margin-top:8px;font-size:13px;text-align:center;color:var(--mute)}
+/* Progression style in Settings, and its line on Today */
+.sty button{display:flex;align-items:center;justify-content:center;gap:5px}.sty svg,.sug svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;color:#ffd35c}.sty [aria-pressed=true] svg{color:#8a5a00}
+.sug{display:flex;gap:9px;margin-top:12px;font-size:14px;line-height:1.4}.sug svg{width:20px;height:20px}
+.exp{margin-top:14px;padding:16px 16px 6px;border-radius:18px;background:rgba(255,255,255,.09)}.exp .val{margin:0}
+.ud{margin:12px 0 0;padding:0;list-style:none}.ud li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;padding:11px 0;border-top:1px solid var(--hair);font-size:15px;line-height:1.4}.ud b{display:block}.ud svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.ud .u{color:var(--good)}.ud .d{color:var(--mid)}
+.snx{margin-top:8px}.snx .rm{padding:9px 0;font-size:15px}.snx .rm:first-child{border:0}.snx .rm .go.u{color:var(--good)}.snx .rm .go.d{color:var(--mid)}
+.sline{font-size:15px}.sline a{display:grid;align-items:center}#style{scroll-margin-top:70px}
+@media(max-width:350px){.sty.sty button{padding:0 2px;gap:3px;font-size:13px}.sty svg{width:15px;height:15px}}

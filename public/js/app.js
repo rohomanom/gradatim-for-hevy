@@ -39,9 +39,9 @@
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
     if (held) return;
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {} };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops);
+    S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style);
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
   }
 
@@ -316,7 +316,7 @@
   /* Everything a tile needs. plan: what the routine has now. base: the weight to start from. offer: the suggestion differs from the routine.
      can: the weight can be saved, so there is a real routine and a weight in it. */
   function model(x, rec) {
-    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb", x.role), plan = E.planned(x.was, t.help), can = !D.repeats && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
+    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb", x.role, S.style), plan = E.planned(x.was, t.help), can = !D.repeats && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
     const base = can ? plan.top != null ? plan.top : t.last.weight : t.weight || null, offer = can && t.weight > 0 && wt(base) !== wt(t.weight);
     return { ...x, t, plan, can, base, offer, step: can ? E.step(x.e.exercise_template_id, x.e.title, D.workouts, S.unit === "lb") : 0 };
   }
@@ -407,6 +407,7 @@
     return page(title, esc(next ? "You've trained today. " + at.day.name + " is next. " + s.why : s.why), `
       <section class="glass"><div class="lwr" style="margin:0">${mark(at.day)}<div class="val">${next || s.kind === "rest" ? esc(at.day.name) + "<small>" + plural(X.length, "exercise") + ", " : plural(X.length, "exercise") + "<small>"}about ${Math.round(n * E.pace(D.workouts))} min</small></div><span class="pill ${pill[0]}">${pill[1]}</span></div>
         ${s.list.length > 1 ? `<h3 class="label" id="chg">Change workout</h3><div class="wad" data-keep role="group" aria-labelledby="chg">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>` : ""}</section>
+      <div class="exl sline"><span>Progression style: <b>${STYLE[S.style].name}</b></span><a class="txt" href="#settings-style">Change</a></div>
       <div class="exs" style="--c:${esc(at.day.color)}"><div class="exl"><h2 class="label">${esc(at.day.name)} exercises</h2><span id="all-w">${allBtn()}</span></div>${tiles}</div>
       <p class="foot">${D.repeats ? `From your repeated workout ${esc(at.routine.title)}. Save it as a routine in Hevy and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p><div id="svb">${bar()}</div>`);
   }
@@ -976,6 +977,41 @@
   /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
   const VERSION = "1.0", isBeta = () => "version" in document.documentElement.dataset;
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
+  /* ---------- progression style ---------- */
+  /* The rules are STYLES in engine.js. up and down explain them, and the second of each is for people who don't log RPE. */
+  const STYLE = {
+    steady: { name: "Steady", say: "Prove it twice before adding weight, and ease off early when a lift gets too hard.",
+      up: ["6 or more reps on every set at RPE 8 or less, two sessions in a row", "10 or more reps on every set, two sessions in a row"], down: ["Fewer than 6 reps on a set at RPE 9 or more", "Reps drop below 6, and below last time"] },
+    balanced: { name: "Balanced", say: "Add weight after one good session, and drop it when you're close to failing.",
+      up: ["6 or more reps on every set at RPE 8 or less", "12 reps on every set, or 8 or more two sessions in a row"], down: ["Fewer than 6 reps on a set at RPE 9.5 or more", "Reps drop below 5, and below last time"] },
+    bold: { name: "Bold", say: "Add weight sooner, and give a hard weight a second try before dropping it. Expect tougher sets.",
+      up: ["6 or more reps on every set at RPE 8.5 or less", "8 or more reps on every set"], down: ["Fewer than 6 reps on a set at RPE 9.5 or more, two sessions in a row", "Reps drop below 5 two sessions in a row, and are still falling"] }
+  };
+  const FITS = {
+    cut: ["steady", "cutting", "Eating less makes recovery slower, so weights go up once you've shown you're ready."],
+    maintain: ["balanced", "maintaining", "You're eating enough to recover, so weights can go up when a session goes well."],
+    bulk: ["bold", "bulking", "Extra food helps you recover and build, so it's the best time to add weight."]
+  };
+  let noRpe = false;
+  /* what the chosen style does to the next workout */
+  function styleNext() {
+    const s = state(); if (s.kind === "none") return "";
+    const rec = s.done && s.kind !== "pick" ? null : s.rec, l = slots(s.at).flatMap(x => models(x, rec)).filter(m => m.t.last);
+    if (!l.length) return "";
+    const move = t => { const v = t.weight > 0 ? wt(t.weight) + (t.help ? " help" : "") : ""; return t.go ? `<b class="go ${t.go > 0 ? "u" : "d"}">${v ? (t.weight > t.last.weight ? "Up to " : "Down to ") + v : t.go > 0 ? "Add reps" : "Fewer reps"}</b>` : `<b class="go">${v ? "Same weight" : "Same"}</b>`; };
+    return `<h3 class="label">Next up: ${esc(s.at.day.name)}, on ${STYLE[S.style].name}</h3><div class="snx">${l.map(m => `<div class="rm"><span>${esc(m.e.title)}<small>${m.part ? PART[m.part] + ": " : ""}${esc(m.t.tired ? m.t.why : `${m.t.last.weight ? wt(m.t.last.weight) + (m.t.help ? " help" : "") : "Bodyweight"} × ${reps(m.t.last.reps)}${m.t.last.rpe == null ? "" : " at RPE " + num(m.t.last.rpe)}`)}</small></span>${move(m.t)}</div>`).join("")}</div>`;
+  }
+  function styleTile() {
+    const q = STYLE[S.style], fit = FITS[S.phase], n = noRpe ? 1 : 0;
+    return `<section class="glass" id="style"><h2>Progression style</h2><p class="small">How quickly Gradatim+ suggests adding or dropping weight.</p>
+        <div class="seg wide sty" role="group" aria-label="Progression style">${Object.entries(STYLE).map(([k, x]) => { const f = !!fit && fit[0] === k; return `<button type="button" id="st-${k}" data-style="${k}" ${pressed(S.style === k)}>${f ? BULB : ""}${x.name}${f ? '<span class="sr">, suggested</span>' : ""}</button>`; }).join("")}</div>
+        <p class="sug">${BULB}<span>${fit ? `<b>${STYLE[fit[0]].name} is suggested while you're ${fit[1]}.</b> ${fit[2]}` : "Choose a phase above and one of these will be suggested."}</span></p>
+        <div class="exp"><div role="status"><div class="val">${q.name}</div><p class="small">${q.say}</p></div>
+          <ul class="ud"><li><span class="u">${UP}</span><span><b>Goes up after</b>${q.up[n]}</span></li><li><span class="d">${DOWN}</span><span><b>Goes down after</b>${q.down[n]}</span></li></ul>
+          <button type="button" class="txt" id="no-rpe">${noRpe ? "Show the rules with RPE" : "Don't log RPE?"}</button></div>
+        ${styleNext()}
+        <p class="note">On every style, weights change by one small step, a rep range set in Hevy is used instead of these reps, a top set keeps its weight at 4 or more reps, and a muscle that hasn't recovered holds the weight or brings it down.</p></section>`;
+  }
   function settings() {
     const L = days();
     return page("Settings", "", `<section class="glass"><label class="f">What should Gradatim+ call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
@@ -983,6 +1019,7 @@
       <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
         <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
         </section>
+      ${styleTile()}
       <section class="glass"><h2>Strength levels</h2><p class="small">${S.sex ? "Your lifts are compared with " + (S.sex === "m" ? "male" : "female") + " levels at your bodyweight." : "Until you choose, levels sit halfway between male and female."}</p><div class="chips" role="group" aria-label="Male or female levels">${[["m", "Male"], ["f", "Female"]].map(([k, n]) => `<button type="button" class="chip" id="sex-${k}" data-sex="${k}" ${pressed(S.sex === k)}>${n}</button>`).join("")}</div>
         <div class="bw"><label for="born">Year you were born<small>Optional. Adjusts levels for age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="None"></div>
         ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>Until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
@@ -998,7 +1035,7 @@
         <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
         <p class="note">This removes your workouts and choices from this browser, so export your settings first if you want to keep them. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
       <a class="glass go2" href="#about"><h2>About Gradatim+</h2><small>What it's for and what the name means</small></a>
-      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>${version()}`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#home">Home</a>');
+      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>${version()}`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-style" ? '<a class="back" href="#today">Today</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   const about = () => page("About Gradatim+", "Lift a little more, step by step.", `<section class="glass"><h2>What it's for</h2>
@@ -1097,7 +1134,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = ""; settleOpen(); ed = picking = tp = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); });
+    msg = bkSay = ""; settleOpen(); ed = picking = tp = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -1148,6 +1185,12 @@
     else if (d.month) { month = d.month; moreMonth = false; }
     else if (b.id === "levels") { return League.play([{ name: "Chest", from: 1, to: 2, part: .05, note: nextUp(2, .05, true) }, { name: "Quads", from: 2, to: 1, part: .95, note: nextUp(1, .95, false) }], { ...zoomWheel(muscleLeagues()), at: "Biceps" }); }
     else if (d.phase) S.phase = S.phase === d.phase ? null : d.phase;
+    else if (d.style) {
+      /* suggestions accepted but not saved came from the old style, so they go. Weights set by hand stay. */
+      if (S.style !== d.style) Object.entries(pendNow()).forEach(([k, p]) => { if (p.sug) put("pend", pendNow(), k, null); });
+      S.style = d.style;
+    }
+    else if (b.id === "no-rpe") noRpe = !noRpe;
     else if (d.span) spans[d.span] = +d.v;
     else if (d.tape) tape = d.tape;
     else if (d.rtm) rtm = d.rtm;
