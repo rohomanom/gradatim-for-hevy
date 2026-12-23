@@ -340,7 +340,7 @@
     if (!l) return [{ ...model(x, rec), slot: x.k }];
     const [a, b] = l.map(q => ({ ...model({ ...x, k: x.k + "|" + q.part, was: q.ex, e: q.ex, role: q.role }, rec), slot: x.k, part: q.part, at: q.at }));
     /* back-off sets never pass the top set */
-    if (b && !a.t.help && b.t.go > 0 && a.base > 0 && b.t.weight > Math.max(a.base, a.t.weight || 0)) { b.t = { ...b.t, go: 0, weight: b.base, reps: Math.max(...b.t.last.reps), why: "Already as heavy as your top set, so raise that first" }; b.offer = false; }
+    if (b && !a.t.help && b.t.go > 0 && a.base > 0 && b.t.weight > (a.t.go < 0 ? a.t.weight : Math.max(a.base, a.t.weight || 0))) { b.t = { ...b.t, go: 0, weight: b.base, reps: Math.max(...b.t.last.reps), why: "Already as heavy as your top set, so raise that first" }; b.offer = false; }
     return b ? [a, b] : [a];
   }
   const named = m => m.e.title + (m.part ? ", " + PART[m.part].toLowerCase() : "");
@@ -475,7 +475,7 @@
   function shutSheet() { if (sending) return; if (sheet && sheet.ask) askOff = true; sheet = null; if (box.open) box.close(); }
   box.addEventListener("cancel", e => { if (sending) e.preventDefault(); });
   /* this arrives a moment after closing, by when another may have opened */
-  box.addEventListener("close", () => { if (!box.open) sheet = null; });
+  box.addEventListener("close", () => { if (box.open) return; if (sheet && sheet.ask) askOff = true; sheet = null; });
   /* One change at a time, and never while Hevy is being read, or the older copy would land on top. jobs: [{r: routine, changes}].
      Stops at the first that fails and reports it; the ones before it did go through. */
   async function send(jobs) {
@@ -542,7 +542,7 @@
     if (b.id === "mk-default") { const m = { ...S.marks }; delete m[sheet.mark]; return setMarks(m); }
     if (b.id === "mk-wipe") return setMarks({});
     if (d.nextx) { const r = sheet.rows[+d.nextx], inUse = sheet.rows.slice(0, sheet.n).map(q => q.ids[q.at]); for (let k = 1; k < r.ids.length; k++) { const at = (r.at + k) % r.ids.length; if (!inUse.includes(r.ids[at])) { r.at = at; break; } } wrong = ""; return drawSheet(); }
-    if (d.count) { sheet.n = Math.max(sheet.min, Math.min(sheet.rows.length, sheet.n + +d.count)); return drawSheet(); }
+    if (d.count) { resize(sheet, +d.count); return drawSheet(); }
     if (b.id === "mr-new" || b.id === "mr-old") return openMake(sheet.make, b.id === "mr-new");
     if (b.id === "mr-room") { sheet = { room: true, next: sheet }; return drawSheet(); }
     if (b.id === "room-ok") { sheet = sheet.next; return drawSheet(); }
@@ -904,7 +904,17 @@
     const d = editing().find(q => q.id === id), o = offer(d) || {}, w = fresh ? null : o.w;
     if (w) return { make: id, w, stand: o.stand, lost: o.lost, title: w.title.trim().slice(0, 60) };
     const s = Split.suggest(d, D.workouts, tpl), few = s.key === "cardio";
-    return { make: id, old: o.w, title: d.name, known: s.known, rows: s.list.map(ids => ({ ids, at: 0 })), min: Math.min(few ? 1 : Split.COUNT.min, s.list.length), n: Math.min(few ? 1 : Split.COUNT.usual, s.list.length) };
+    return { make: id, old: o.w, oldLost: o.lost, title: d.name, known: s.known, rows: s.list.map(ids => ({ ids, at: 0 })), min: Math.min(few ? 1 : Split.COUNT.min, s.list.length), n: Math.min(few ? 1 : Split.COUNT.usual, s.list.length) };
+  }
+  /* One exercise more or fewer. The next in line may already be there, from a swap, so another that does its job comes in, or it's passed over. */
+  function resize(m, by) {
+    if (by < 0) return void (m.n = Math.max(m.min, m.n - 1));
+    const has = m.rows.slice(0, m.n).map(q => q.ids[q.at]);
+    while (m.n < m.rows.length) {
+      const q = m.rows[m.n]; if (has.includes(q.ids[q.at])) q.at = q.ids.findIndex(id => !has.includes(id));
+      if (q.at >= 0) return void m.n++;
+      m.rows.splice(m.n, 1);
+    }
   }
   const chosen = () => sheet.w ? Split.fromWorkout(sheet.w) : sheet.rows.slice(0, sheet.n).map((r, i) => { const id = r.ids[r.at]; return { id, title: tpl[id].title, sets: Split.setsFor(id, i, D.workouts, tpl) }; });
   function setText(sets) {
@@ -966,18 +976,27 @@
       <ul class="mkl">${l.map((e, i) => `<li>${pic(e.id)}<span><b>${esc(e.title)}</b><small>${setText(e.sets)}${sheet.w || done(e.id) || !l.some(x => done(x.id)) ? "" : ". New to you"}</small></span>${!sheet.w && sheet.rows[i].ids.length > 1 ? `<button type="button" class="txt" id="nx-${i}" data-nextx="${i}">Swap<span class="sr"> ${esc(e.title)}</span></button>` : ""}</li>`).join("")}</ul>
       ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}${gone ? `<p class="small">This takes the place of <b>${esc(gone.title)}</b>, which goes from Hevy for good.</p>` : ""}${fault()}
       <div class="mkgo"><button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Saving to Hevy" : gone ? "Save and remove " + esc(gone.title) : "Save to Hevy"}</button></div>` : '<p class="alert">Your Hevy exercise list hasn\'t loaded. Close this and try again in a moment.</p>'}
-      ${sheet.stand ? "" : sheet.w ? '<button type="button" class="more2" id="mr-new">Make a new one instead</button>' : sheet.old ? '<button type="button" class="more2" id="mr-old">Use my recent workout instead</button>' : ""}${gone ? '<button type="button" class="more2" id="mr-room">Change which one goes</button>' : ""}`;
+      ${sheet.stand ? "" : sheet.w ? '<button type="button" class="more2" id="mr-new">Make a new one instead</button>' : sheet.old ? `<button type="button" class="more2" id="mr-old">${sheet.oldLost ? "Recreate the old one" : "Use my recent workout"} instead</button>` : ""}${gone ? '<button type="button" class="more2" id="mr-room">Change which one goes</button>' : ""}`;
   }
   async function saveRoutine(over = null) {
-    const { make, stand, lost, w } = sheet, old = stand || (lost ? w : null), title = sheet.title.trim();
-    sheet.bad = !title ? "Give it a name first." : D.routines.some(r => !r.repeat && r !== over && r.title.trim().toLowerCase() === title.toLowerCase()) ? "You already have a routine with that name in Hevy. Change the name first." : "";
-    if (sheet.bad) return drawSheet();
-    const list = chosen().map(({ id, sets }) => ({ id, sets }));
+    const { make, stand, lost, w } = sheet, old = stand || (lost ? w : null), title = sheet.title.trim(), list = chosen().map(({ id, sets }) => ({ id, sets }));
+    /* The last try may have reached Hevy without its answer getting back, so look before making it twice */
+    let made = null;
+    if (sheet.unsure && title) {
+      sending = true; wrong = ""; drawSheet();
+      while (running) await new Promise(r => setTimeout(r, 120));
+      await refresh(true); sending = false;
+      if (!who) return;
+      if (trouble) { wrong = "offline"; return drawSheet(); }
+      made = D.routines.find(r => !r.repeat && r.title.trim().toLowerCase() === title.toLowerCase() && r.exercises.map(e => e.exercise_template_id).join() === list.map(e => e.id).join()) || null;
+    }
+    if (sheet) sheet.bad = !title ? "Give it a name first." : !made && D.routines.some(r => !r.repeat && !(over && r.id === over.id) && r.title.trim().toLowerCase() === title.toLowerCase()) ? "You already have a routine with that name in Hevy. Change the name first." : "";
+    if (sheet && sheet.bad) return drawSheet();
     sending = true; wrong = ""; drawSheet();
     while (running) await new Promise(r => setTimeout(r, 120));
-    running = true; let made = null;
-    try { made = await Hevy.create(title, list, over); D = await Hevy.keep(D, made); } catch (e) { made = null; wrong = e.code || "hevy"; }
-    running = sending = false;
+    running = true;
+    if (!made) try { made = await Hevy.create(title, list, over); D = await Hevy.keep(D, made); } catch (e) { made = null; wrong = e.code || "hevy"; }
+    running = sending = false; if (sheet) sheet.unsure = wrong === "offline" || wrong === "hevy";
     if (wrong === "signed-out") { box.close(); await forget(); history.replaceState(null, "", "#connect-ended"); return draw(); }
     if (wrong === "changed") refresh(true);
     if (wrong === "limit") { wrong = ""; jammed = true; S.pro = false; save(); sheet = { room: true, next: sheet }; }
@@ -1050,7 +1069,8 @@
         ${n ? '<button type="button" class="big" id="next">Next: choose routines</button>' : ""}${q.again ? "" : `<button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`}${extra}`);
     }
     const L = topDays(), lack = bare(q.days), ready = L.length > 0 && !lack.length;
-    if (q.step === 3 && ready) {
+    if (q.step === 3 && !ready) { q.step = 2; q.day = 0; } /* a routine has gone from Hevy since */
+    if (q.step === 3) {
       q.day = Math.min(q.day, L.length - 1);
       const next = L[q.day + 1];
       return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
@@ -1132,7 +1152,7 @@
     /* levels start afresh, so new values don't look like a promotion */
     if (!o.settings.split.some(q => q.days.length)) delete o.settings.split; /* exported before choosing one, so keep what's here */
     S = { ...S, ...o.settings, levels: null, mix: null }; if (days().length) { S.set = true; S.draft = null; }
-    wear(o.bg || bg, o.hints); save();
+    wear(o.bg || bg, o.hints); save(); standIn();
     const L = days(), lost = L.length && !L.some(d => E.linked(d, D.routines).length);
     bkSay = `Imported your settings${o.made ? " from " + date(o.made) : ""}.${lost ? " The routines in it aren't in this Hevy account, so link yours in My split." : ""}`;
     if (!inSetup()) history.replaceState(null, "", "#settings");
@@ -1393,7 +1413,7 @@
     else if (b.id === "ed-del") { const l = [...editing()], [gone] = l.splice(ed.i, 1); if (S.draft) S.draft.off.push(gone); setEditing(l); ed = null; return turn(); }
     else if (b.id === "next" || b.id === "prev") {
       const q = S.draft, by = b.id === "next" ? 1 : -1;
-      if (q.step === 1 && q.days.length > FREE && !isPro()) return openSheet({ pro: true, then: () => { q.step = 2; q.day = 0; save(); turn(); } });
+      if (q.step === 1 && q.days.length > FREE && !isPro()) return openSheet({ pro: true, then: () => { S.draft.step = 2; S.draft.day = 0; save(); turn(); } }); /* not q: a refresh behind the popup loads the choices afresh */
       if (q.step === 3) { settle(topDays()[q.day]); if (q.day + by < 0) q.step = 2; else q.day += by; }
       else { q.step += by; q.day = 0; }
       save(); return turn();
@@ -1407,7 +1427,7 @@
       S.set = true; S.draft = null; save(); history.replaceState(null, "", again ? "#split" : "#home"); return turn();
     }
     else if (b.id === "copy") { const done = t => { msg = t; draw(true); }; navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(S.split)).then(() => done("Copied."), () => done("Couldn't copy. Select the text and copy it yourself.")) : done("Couldn't copy. Select the text and copy it yourself."); return; }
-    else if (b.id === "restore") { let l = []; try { l = cleanLog(JSON.parse($("#backup").value)); } catch (x) {} if (l.some(q => q.days.length)) { S.split = l; msg = "Split restored."; } else msg = "That isn't a split backup. Paste the whole text you copied."; }
+    else if (b.id === "restore") { let l = []; try { l = cleanLog(JSON.parse($("#backup").value)); } catch (x) {} if (l.some(q => q.days.length)) { S.split = l; standIn(); msg = "Split restored."; } else msg = "That isn't a split backup. Paste the whole text you copied."; }
     else return;
     save(); draw(true);
   });
@@ -1473,7 +1493,7 @@
   const mine = () => BASE + ":" + who.user;
   /* back to the sign-in page, leaving nothing of theirs behind */
   function forget() {
-    who = null; D = null; undoTo = null; bkSay = ""; ed = picking = null; calm(); M = []; busy = trouble = ""; gate = "ready"; Recaps.forget();
+    who = null; D = null; undoTo = null; bkSay = ""; ed = picking = null; calm(); M = []; sheet = null; if (box.open) box.close(); busy = trouble = ""; gate = "ready"; Recaps.forget();
     try { Object.keys(localStorage).filter(k => k.startsWith(BASE)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     paint();
     return Hevy.wipe();
