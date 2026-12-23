@@ -144,3 +144,13 @@ test("a new routine is checked, added and handed back", async () => {
   global.fetch = async (u, o = {}) => o.method === "POST" ? new Response("", { status: 201 }) : Response.json({ routines: [{ id: "old", title: "Push", created_at: "2026-01-01" }, { id: "new2", title: "Push", created_at: "2026-12-01" }] });
   assert.equal((await (await post(good)).json()).routine.id, "new2");
 });
+
+test("a new routine can take an old one's place, but only if the old one is as it was shown", async () => {
+  const { run, seal } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "tok", r: "r", x: 9e15, u: "u" }) }, hit = []; let now = { ...PLAN(), id: "r1" };
+  const ids = PLAN().exercises.map(e => e.exercise_template_id), body = { title: "Arms", exercises: [{ id: "curl", sets: [{ type: "normal", reps: 12 }] }], had: { title: "Push", ids } };
+  const post = (b, id = "r1") => run("/api/routine?id=" + id, { method: "POST", headers: ck, body: JSON.stringify(b) });
+  global.fetch = async (u, o = {}) => { hit.push(o.method || "GET"); if (o.method === "PUT") { now = { id: "r1", ...JSON.parse(o.body).routine }; return Response.json({}); } return Response.json({ routine: now }); };
+  for (const [b, code] of [[{ ...body, had: { title: "Pushy", ids } }, 409], [{ ...body, had: { title: "Push", ids: ["bench"] } }, 409], [{ ...body, exercises: [] }, 400], [{ ...body, had: { title: "Push" } }, 400]]) assert.equal((await post(b)).status, code);
+  assert.ok(!hit.includes("PUT")); const r = await post(body), o = await r.json();
+  assert.equal(r.status, 200); assert.deepEqual([o.routine.id, o.routine.title, o.routine.exercises.map(e => e.exercise_template_id)], ["r1", "Arms", ["curl"]]);
+});

@@ -1,4 +1,4 @@
-/* Gradatim+'s backend. It signs people in with Hevy, passes reads on, and makes two kinds of change, each only when asked: editing a routine, and adding a new one. It has no database:
+/* Gradatim+'s backend. It signs people in with Hevy, passes reads on, and makes two kinds of change, each only when asked: editing a routine (or putting a new one in its place), and adding a new one. It has no database:
    Hevy's tokens live in an encrypted cookie that only this Worker can open, and workouts pass straight through to the browser. */
 const COOKIE = "__Host-primed", STATE = "__Host-primed-state", DAYS = 90;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -125,9 +125,11 @@ export function edit(routine, changes) {
   return { before, body: { routine: { title: routine.title, ...(routine.notes ? { notes: routine.notes } : {}), exercises } } };
 }
 async function change(url, request, env, ck) {
+  const b = await request.json().catch(() => null), list = b && b.changes;
+  if (b && b.had) return replace(url, b, env, ck);
   const s = ck[COOKIE] && await open(env, ck[COOKIE]);
   if (!s) return json({ error: "signed-out" }, 401);
-  const id = url.searchParams.get("id") || "", b = await request.json().catch(() => null), list = b && b.changes;
+  const id = url.searchParams.get("id") || "";
   if (!ID.test(id) || !Array.isArray(list) || !list.length || list.length > 60 || !list.every(valid)) return json({ error: "changes" }, 400);
   const at = api(env) + "/v1/routines/" + id, headers = { authorization: "Bearer " + s.a };
   const get = async () => { const r = await fetch(at, { headers }); if (!r.ok) return [r]; const o = await r.json(), q = o.routine || o; return [r, Array.isArray(q) ? q[0] : q]; };
@@ -163,6 +165,25 @@ async function create(request, env, ck) {
   /* it's saved, but the answer didn't say as what, so look for it */
   if (!made || !made.id) { const l = await fetch(at + "?page=1&pageSize=10", { headers }).then(q => q.json()).catch(() => ({})); made = (l.routines || []).filter(q => q.title === title).sort((x, y) => x.created_at < y.created_at ? 1 : -1)[0]; }
   return made && made.id ? json({ routine: { ...made, title: made.title || title, exercises: made.exercises || body.routine.exercises } }) : json({ error: "hevy" }, 502);
+}
+
+/* Hevy has no way to delete a routine, so an old one makes room by being overwritten with the new one, in the same place.
+   had: the title and exercises the person was shown. If it has changed in Hevy since, it's left alone. */
+async function replace(url, b, env, ck) {
+  const s = ck[COOKIE] && await open(env, ck[COOKIE]);
+  if (!s) return json({ error: "signed-out" }, 401);
+  const id = url.searchParams.get("id") || "", had = b.had;
+  if (!ID.test(id) || !goodNew(b) || !had || typeof had.title !== "string" || !Array.isArray(had.ids)) return json({ error: "routine" }, 400);
+  const at = api(env) + "/v1/routines/" + id, headers = { authorization: "Bearer " + s.a };
+  const get = async () => { const r = await fetch(at, { headers }); if (!r.ok) return [r]; const o = await r.json(), q = o.routine || o; return [r, Array.isArray(q) ? q[0] : q]; };
+  const [r, now] = await get();
+  if (!r.ok) return refused(r);
+  if (!now || String(now.title || "Routine") !== had.title || (now.exercises || []).map(e => e.exercise_template_id).join() !== had.ids.join()) return json({ error: "changed" }, 409);
+  const exercises = b.exercises.map(e => ({ exercise_template_id: e.id, superset_id: null, rest_seconds: null, sets: e.sets.map(tidySet) })), title = b.title.trim();
+  const put = await fetch(at, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ routine: { title, exercises } }) });
+  if (!put.ok) return refused(put);
+  const [, saved] = await get().catch(() => []);
+  return json({ routine: saved || { id, title, exercises } });
 }
 
 /* iPhones only play a video if the server can send it in pieces, which the file store may not do by itself */

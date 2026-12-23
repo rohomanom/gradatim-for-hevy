@@ -86,13 +86,14 @@ const Hevy = (() => {
     /* signed in, and still refused: the permission to edit routines is missing */
     throw new Fail({ 401: "scope", 403: "scope", 404: "changed", 409: "changed", 429: "busy" }[r.status] || "hevy");
   }
-  /* Add a routine to Hevy, and give back what Hevy stored. exercises: [{id, sets}] */
-  async function create(title, exercises, again = true) {
-    const r = await fetch("/api/routine", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, exercises }), ...limit(45) }).catch(() => { throw new Fail("offline"); });
+  /* Add a routine to Hevy, and give back what Hevy stored. exercises: [{id, sets}]. over: an old routine to put it in place of, which Hevy then no longer has. */
+  async function create(title, exercises, over = null, again = true) {
+    const had = over && { title: over.title, ids: over.exercises.map(e => e.exercise_template_id) };
+    const r = await fetch("/api/routine" + (over ? "?id=" + encodeURIComponent(over.id) : ""), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, exercises, ...(over ? { had } : {}) }), ...limit(45) }).catch(() => { throw new Fail("offline"); });
     if (r.ok) return (await r.json().catch(() => { throw new Fail("offline"); })).routine;
-    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return create(title, exercises, false); }
+    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return create(title, exercises, over, false); }
     const { error } = await r.json().catch(() => ({}));
-    throw new Fail(error === "limit" ? "limit" : { 401: "scope", 403: "scope", 429: "busy" }[r.status] || "hevy");
+    throw new Fail(error === "limit" ? "limit" : { 401: "scope", 403: "scope", 404: "changed", 409: "changed", 429: "busy" }[r.status] || "hevy");
   }
   /* put a changed or new routine into the saved copy. Stand-ins (repeat, from withRepeats) are worked out each time, so they aren't saved. */
   async function keep(d, routine) {
