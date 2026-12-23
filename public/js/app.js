@@ -884,7 +884,6 @@
       ${got ? `<section class="glass" id="rt-now"><h2>Your times now</h2><p class="small">Used from your next session.</p>${E.MUSCLES.map(m => `<div class="rm"><span>${m}<small>${lesson(got[m])}</small></span><b>${got[m].hours}h</b></div>`).join("")}</section>` : ""}`,
       location.hash === "#recovery-workouts" ? '<a class="back" href="#workouts">Workouts</a>' : location.hash === "#recovery-progress" ? '<a class="back" href="#progress">Progress</a>' : '<a class="back" href="#settings">Settings</a>');
   }
-  /* which copy this is. The Worker writes both into the page, on the beta only. */
   /* ---------- export and import ---------- */
   /* On a phone the share sheet can save the file to Files, which a download from a Home Screen app may not. undoTo: what an import replaced, until the page closes. */
   let bkSay = "", undoTo = null;
@@ -914,7 +913,9 @@
     if (!inSetup()) history.replaceState(null, "", "#settings");
     draw(true); const el = $("#bk-say"); if (el) el.scrollIntoView({ block: "center" });
   });
-  const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return v ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : ""; };
+  /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
+  const VERSION = "1.0", isBeta = () => "version" in document.documentElement.dataset;
+  const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
   function settings() {
     const L = days();
     return page("Settings", "", `<section class="glass"><label class="f">What should Gradatim+ call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
@@ -929,7 +930,7 @@
       <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
       <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
       <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
-      <section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
+      ${isBeta() ? `<section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>` : ""}
       <section class="glass"><h2>Help suggestions</h2><p class="small">The "First time? Start here" bubbles that point to each page's help video.</p><button type="button" class="big alt" id="hints">Reset suggestions</button><p class="note" role="status">${esc(msg)}</p></section>
       <section class="glass"><h2>Back up your settings</h2><p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p></section>
       <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
