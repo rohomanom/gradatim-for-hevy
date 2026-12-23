@@ -86,24 +86,34 @@ const Hevy = (() => {
     /* signed in, and still refused: the permission to edit routines is missing */
     throw new Fail({ 401: "scope", 403: "scope", 404: "changed", 409: "changed", 429: "busy" }[r.status] || "hevy");
   }
-  /* put a changed routine into the saved copy */
+  /* Add a routine to Hevy, and give back what Hevy stored. exercises: [{id, sets}] */
+  async function create(title, exercises, again = true) {
+    const r = await fetch("/api/routine", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, exercises }), ...limit(45) }).catch(() => { throw new Fail("offline"); });
+    if (r.ok) return (await r.json().catch(() => { throw new Fail("offline"); })).routine;
+    if (r.status === 401 && again) { if (!(await session()).connected) throw new Fail("signed-out"); return create(title, exercises, false); }
+    const { error } = await r.json().catch(() => ({}));
+    throw new Fail(error === "limit" ? "limit" : { 401: "scope", 403: "scope", 429: "busy" }[r.status] || "hevy");
+  }
+  /* put a changed or new routine into the saved copy. Stand-ins (repeat, from withRepeats) are worked out each time, so they aren't saved. */
   async function keep(d, routine) {
     const names = Object.fromEntries(d.exercise_templates.map(t => [t.id, t.title])), q = slimR(routine);
     q.exercises.forEach(e => { e.title = names[e.exercise_template_id] || e.title || "Exercise"; });
-    const next = { ...d, routines: d.routines.map(r => r.id === q.id ? q : r) };
-    await store(next);
+    const next = { ...d, routines: d.routines.some(r => r.id === q.id) ? d.routines.map(r => r.id === q.id ? q : r) : [q, ...d.routines] }, { repeats, ...rest } = next;
+    await store({ ...rest, routines: next.routines.filter(r => !r.repeat) });
     return next;
   }
-  /* People who don't save routines still get suggestions: workouts they repeat by name stand in for them */
-  function withRepeats(d, now = Date.now()) {
-    if (d.routines.length) return d;
-    const by = new Map();
+  /* People who don't save routines still get suggestions: workouts they repeat by name stand in for them.
+     Once a real routine is saved, only the stand-ins their split still uses (keep) stay, until those are saved too. */
+  function withRepeats(d, keep = [], now = Date.now()) {
+    const real = d.routines.filter(r => !r.repeat), names = new Set(real.map(r => r.title.trim().toLowerCase())), by = new Map();
+    if (real.length && !keep.some(id => id.startsWith("t:"))) return real.length === d.routines.length && !d.repeats ? d : { ...d, repeats: false, routines: real };
     [...d.workouts].filter(w => now - new Date(w.start_time) < 90 * 864e5).sort((a, b) => new Date(b.start_time) - new Date(a.start_time)).forEach(w => { const k = w.title.trim().toLowerCase(); by.has(k) || by.set(k, []); by.get(k).push(w); });
-    return { ...d, repeats: true, routines: [...by].filter(([, a]) => a.length > 1 && a[0].exercises.length).map(([k, a]) => ({ id: "t:" + k, title: a[0].title, exercises: a[0].exercises })) };
+    const stand = [...by].filter(([k, a]) => a.length > 1 && a[0].exercises.length && (!real.length || (keep.includes("t:" + k) && !names.has(k)))).map(([k, a]) => ({ id: "t:" + k, title: a[0].title, exercises: a[0].exercises, repeat: true }));
+    return { ...d, repeats: !real.length, routines: [...real, ...stand] };
   }
   const logout = async () => { await wipe(); const r = await fetch("/api/logout", { method: "POST" }); if (!r.ok) throw new Fail("hevy"); };
   /* turn a sign-in carried in the address into this app's own */
   const claim = async k => { const r = await fetch("/api/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k }) }).catch(() => { throw new Fail("offline"); }); if (!r.ok) throw new Fail(r.status === 410 ? "expired" : "hevy"); };
-  return { session, claim, sync, edit, keep, load, wipe, logout, withRepeats };
+  return { session, claim, sync, edit, create, keep, load, wipe, logout, withRepeats };
 })();
 if (typeof module !== "undefined") module.exports = Hevy;

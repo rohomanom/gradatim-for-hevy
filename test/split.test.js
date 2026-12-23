@@ -32,3 +32,28 @@ test("a workout with two routines takes turns", () => {
   const last = D.workouts.find(w => w.routine_id === "r-pull");
   assert.equal(go([...D.workouts, { ...last, id: "n", routine_id: "r-pull2", title: "Pull B", start_time: new Date(now - 2 * 864e5).toISOString(), end_time: new Date(now - 2 * 864e5 + 36e5).toISOString() }]).routine.id, "r-pull");
 });
+
+/* ---------- a routine for a workout that has none ---------- */
+const day = (id, name = id) => ({ id, name, routines: [] });
+test("a recent workout by that name is found, unless it's already a routine", () => {
+  const w = (title, ago, routine_id = null) => ({ id: title + ago, title, routine_id, start_time: new Date(now - ago * 864e5).toISOString(), end_time: new Date(now - ago * 864e5 + 36e5).toISOString(), exercises: [{ title: "Bench", exercise_template_id: "bench", sets: [{ type: "normal", weight_kg: 60, reps: 8 }] }] });
+  const ws = [w("Evening push", 5), w("Push", 9), w("Pull", 2)], pick = (d, l = ws, r = [], o) => (S.recent(d, l, r, o, now) || {}).id;
+  assert.equal(pick(day("push", "Push")), "Push9"); assert.equal(pick(day("push", "Push"), [ws[0]]), "Evening push5"); assert.equal(pick(day("legs", "Legs")), undefined);
+  assert.equal(pick(day("push", "Push"), [w("Push", 91)]), undefined); assert.equal(pick(day("push", "Push"), [w("Push", 3, "r1")], [{ id: "r1", title: "Chest day", exercises: [] }]), undefined);
+  assert.equal(pick(day("push", "Push"), [ws[1]], [{ id: "r2", title: "push", exercises: [] }]), undefined); assert.equal(pick(day("c1", "Push B"), [w("Push A", 3)], [], ["Push A"]), undefined);
+  assert.deepEqual(S.fromWorkout(ws[1]), [{ id: "bench", title: "Bench", sets: [{ type: "normal", weight_kg: 60, reps: 8 }] }]);
+});
+test("a suggestion prefers exercises already done, never repeats one, and starts from the last sets", () => {
+  const s = S.suggest(day("push", "Push"), D.workouts, tpl), first = s.list.map(l => l[0]);
+  assert.deepEqual(first.slice(0, 5), ["bench", "ohp", "pushdown", "lateral", "incline"]); assert.equal(new Set(first).size, first.length); assert.ok(s.known);
+  assert.ok(S.setsFor("bench", 0, D.workouts, tpl).every(q => q.weight_kg > 0 && q.reps > 0)); assert.deepEqual(S.setsFor("fly", 3, D.workouts, tpl).map(q => [q.weight_kg, q.reps]), [[null, 12], [null, 12], [null, 12]]);
+  assert.equal(S.suggest(day("c9", "Hotel day"), [], tpl).known, false); assert.equal(S.suggest(day("c9", "Push B"), [], tpl).key, "push"); assert.deepEqual(S.suggest(day("push"), [], {}).list, []);
+  S.READY_MADE.forEach(p => assert.ok(S.PLANS[p.id], p.id));
+});
+test("workouts that stand in for routines stay until each is saved", () => {
+  const H = require("../public/js/hevy.js"), at = n => new Date(now - n * 864e5).toISOString(), w = (title, n) => ({ id: title + n, title, start_time: at(n), end_time: at(n), exercises: [{ exercise_template_id: "bench", sets: [] }] });
+  const d = { workouts: [w("Push", 1), w("Push", 8), w("Pull", 2), w("Pull", 9)], routines: [] }, ids = o => o.routines.map(r => r.id);
+  const a = H.withRepeats(d, [], now); assert.deepEqual([ids(a), a.repeats], [["t:push", "t:pull"], true]);
+  const b = H.withRepeats({ ...a, routines: [{ id: "r1", title: "Push", exercises: [] }, ...a.routines] }, ["r1", "t:pull"], now); assert.deepEqual([ids(b), b.repeats], [["r1", "t:pull"], false]);
+  assert.deepEqual(ids(H.withRepeats(b, ["r1"], now)), ["r1"]);
+});

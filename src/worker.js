@@ -1,4 +1,4 @@
-/* Gradatim+'s backend. It signs people in with Hevy, passes reads on, and makes one kind of change: editing a routine the person asked to edit. It has no database:
+/* Gradatim+'s backend. It signs people in with Hevy, passes reads on, and makes two kinds of change, each only when asked: editing a routine, and adding a new one. It has no database:
    Hevy's tokens live in an encrypted cookie that only this Worker can open, and workouts pass straight through to the browser. */
 const COOKIE = "__Host-primed", STATE = "__Host-primed-state", DAYS = 90;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -142,6 +142,29 @@ async function change(url, request, env, ck) {
   return json({ before: next.before, routine: saved || { ...now, exercises: next.body.routine.exercises } });
 }
 
+/* ---------- adding a routine ---------- */
+const TYPES = ["normal", "warmup", "dropset", "failure"], within = (v, max) => v == null || (Number.isFinite(v) && v >= 0 && v <= max);
+const goodSet = s => s && TYPES.includes(s.type) && within(s.weight_kg, 5000) && whole(s.reps, 10000) && whole(s.duration_seconds, 86400);
+const goodNew = b => b && typeof b.title === "string" && b.title.trim() && b.title.length <= 60 && Array.isArray(b.exercises) && b.exercises.length > 0 && b.exercises.length <= 40
+  && b.exercises.every(e => e && ID.test(e.id) && Array.isArray(e.sets) && e.sets.length > 0 && e.sets.length <= 60 && e.sets.every(goodSet));
+async function create(request, env, ck) {
+  const s = ck[COOKIE] && await open(env, ck[COOKIE]);
+  if (!s) return json({ error: "signed-out" }, 401);
+  const b = await request.json().catch(() => null);
+  if (!goodNew(b)) return json({ error: "routine" }, 400);
+  const at = api(env) + "/v1/routines", headers = { authorization: "Bearer " + s.a }, title = b.title.trim();
+  const body = { routine: { title, folder_id: null, exercises: b.exercises.map(e => ({ exercise_template_id: e.id, superset_id: null, rest_seconds: null, sets: e.sets.map(tidySet) })) } };
+  const r = await fetch(at, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
+  /* Hevy also answers 403 when a free account has all the routines it's allowed */
+  if (r.status === 403 && /limit/i.test(await r.clone().text())) return json({ error: "limit" }, 403);
+  if (!r.ok) return refused(r);
+  const o = await r.json().catch(() => ({})), one = v => Array.isArray(v) ? v[0] : v;
+  let made = one(o && o.routine || o);
+  /* it's saved, but the answer didn't say as what, so look for it */
+  if (!made || !made.id) { const l = await fetch(at + "?page=1&pageSize=10", { headers }).then(q => q.json()).catch(() => ({})); made = (l.routines || []).filter(q => q.title === title).sort((x, y) => x.created_at < y.created_at ? 1 : -1)[0]; }
+  return made && made.id ? json({ routine: { ...made, title: made.title || title, exercises: made.exercises || body.routine.exercises } }) : json({ error: "hevy" }, 502);
+}
+
 /* iPhones only play a video if the server can send it in pieces, which the file store may not do by itself */
 async function video(request, env) {
   const r = await env.ASSETS.fetch(new Request(request.url, { method: request.method })), m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || "");
@@ -182,7 +205,7 @@ export default {
         if (env.TEST_COPY) r.headers.set("x-test-copy", "1"); /* lets the page label itself, so it's never mistaken for the live app */
         return r;
       }
-      if (p === "/api/routine" && request.method === "POST") return await change(url, request, env, ck);
+      if (p === "/api/routine" && request.method === "POST") return await (url.searchParams.has("id") ? change(url, request, env, ck) : create(request, env, ck));
       if (p === "/api/claim" && request.method === "POST") return await claim(request, env);
       if (request.method !== "GET") return json({ error: "method" }, 405);
       if (p === "/api/manifest") return await manifest(url, env);

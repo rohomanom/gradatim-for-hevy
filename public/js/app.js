@@ -40,15 +40,18 @@
   function use(data, key) {
     /* in a browser that won't save anything, the choices made since opening the page are the only copy */
     const held = unsaved && KEY === key && S;
-    D = Hevy.withRepeats(data); KEY = key;
+    D = data; KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     lifts = E.lifts(D.workouts); bests = E.bests(lifts);
-    if (held) return;
+    if (held) return standIn();
     S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [] };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); notePhase();
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
+    standIn();
   }
+  /* repeated workouts stand in for the routines a split has no real one for */
+  const standIn = () => { D = Hevy.withRepeats(D, [...days(), ...(S.draft ? [...S.draft.days, ...S.draft.off] : [])].flatMap(d => d.routines)); };
 
   const days = () => E.splitAt(S.split, E.ymd(Date.now()));
   /* what to train next */
@@ -321,7 +324,7 @@
   /* Everything a tile needs. plan: what the routine has now. base: the weight to start from. offer: the suggestion differs from the routine.
      can: the weight can be saved, so there is a real routine and a weight in it. */
   function model(x, rec) {
-    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb", x.role, S.style), plan = E.planned(x.was, t.help), can = !D.repeats && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
+    const t = E.target(x.e, D.workouts, tpl, rec, S.unit === "lb", x.role, S.style), plan = E.planned(x.was, t.help), can = !x.r.repeat && !x.swapped && !t.timed && (plan.top != null || t.weight > 0);
     const base = can ? plan.top != null ? plan.top : t.last.weight : t.weight || null, offer = can && t.weight > 0 && wt(base) !== wt(t.weight);
     return { ...x, t, plan, can, base, offer, step: can ? E.step(x.e.exercise_template_id, x.e.title, D.workouts, S.unit === "lb") : 0 };
   }
@@ -414,7 +417,7 @@
         ${s.list.length > 1 ? `<h3 class="label" id="chg">Change workout</h3><div class="wad" data-keep role="group" aria-labelledby="chg">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>` : ""}</section>
       <div class="exl sline"><span>Progression style: <b>${STYLE[S.style].name}</b></span><a class="txt" href="#settings-style">Change</a></div>
       <div class="exs" style="--c:${esc(at.day.color)}"><div class="exl"><h2 class="label">${esc(at.day.name)} exercises</h2><span id="all-w">${allBtn()}</span></div>${tiles}</div>
-      <p class="foot">${D.repeats ? `From your repeated workout ${esc(at.routine.title)}. Save it as a routine in Hevy and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p><div id="svb">${bar()}</div>`);
+      <p class="foot">${at.routine.repeat ? `From your repeated workout ${esc(at.routine.title)}. <a href="#split">Save it as a routine</a> and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p><div id="svb">${bar()}</div>`);
   }
 
   /* ---------- the Save and Swap popups ---------- */
@@ -422,17 +425,18 @@
   const box = document.createElement("dialog"); box.id = "sheet"; document.body.append(box);
   let sheet = null, sending = false, wrong = "";
   const CLOSE = `<button type="button" class="shx" data-x aria-label="Close">${ICO("M6 6l12 12M18 6L6 18", 1.9)}</button>`, dot = on => `<i class="dot${on ? " on" : ""}"></i>`;
-  const WRONG = { scope: "Hevy hasn't given Gradatim+ permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Gradatim+ last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
+  const WRONG = { limit: "Hevy says you have all the routines your account allows. Delete one in Hevy, or upgrade there, then try again. Nothing was saved.", scope: "Hevy hasn't given Gradatim+ permission to change routines. Nothing was changed.", changed: "This routine has changed in Hevy since Gradatim+ last read it. Nothing was changed. Close this, check it and try again.", offline: "The connection dropped, so this may not have saved. Check the routine in Hevy when you're back online.", busy: "Hevy is busy. Wait a few minutes and try again.", hevy: "Hevy didn't confirm the change. Check the routine in Hevy before trying again." };
   const fault = () => wrong ? `<p class="alert" role="alert">${esc(WRONG[wrong] || WRONG.hevy)}${wrong === "scope" ? ' <a href="/oauth/login">Sign in again to allow it</a>' : ""}</p>` : "";
   const lastOf = (was, id) => E.target({ ...was, title: tpl[id].title, exercise_template_id: id }, D.workouts, tpl, null, S.unit === "lb").last || null;
   const before = (was, x) => { if (!x.last) return "New to you"; const l = lastOf(was, x.id); return (l && l.weight ? wt(l.weight) + " × " + Math.max(...l.reps) + ", " : "") + ago(x.last); };
   /* other routines with the same exercise in */
-  const elsewhere = m => D.repeats ? [] : D.routines.filter(r => r.id !== m.r.id && r.exercises.some(e => e.exercise_template_id === m.was.exercise_template_id));
+  const elsewhere = m => m.r.repeat ? [] : D.routines.filter(r => r.id !== m.r.id && !r.repeat && r.exercises.some(e => e.exercise_template_id === m.was.exercise_template_id));
   function options() {
     const { m, q } = sheet, skip = M.flatMap(x => [x.e.exercise_template_id, x.was.exercise_template_id]), words = q.trim(), a = words ? E.find(m.was, words, D.workouts, tpl, skip) : E.swaps(m.was, D.workouts, tpl, skip), show = a.slice(0, words ? 40 : 8);
     return `<h3 class="label" role="status">${words ? a.length ? plural(a.length, "match").replace("matchs", "matches") : "No matches. Try fewer words." : a.length ? "Good alternatives" : "Nothing else in your Hevy list trains the same muscle. Try a search."}</h3><ul class="opts">${show.map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before(m.was, x)}</small></span></button></li>`).join("")}</ul>`;
   }
   function sheetHtml() {
+    if (sheet.make) return makeSheet();
     if (sheet.how) return howSheet();
     if (sheet.mark) return markSheet();
     if (sheet.wipe) return `<div class="shh"><h2 id="sht">Reset every lift?</h2>${CLOSE}</div><p class="small">This removes all the values you typed in and goes back to ours.</p><button type="button" class="big" id="mk-wipe">Reset to default</button><button type="button" class="more2" data-x>Keep mine</button>`;
@@ -447,7 +451,7 @@
     const way = (k, name, note) => `<button type="button" class="way" id="m-${k}" data-mode="${k}" ${pressed(mode === k)}>${dot(mode === k)}<span><b>${name}</b><small>${note}</small></span></button>`;
     return `${top}<div class="cho">${pic(x)}<span><b>${esc(tpl[x].title)}</b><small>${before(m.was, { id: x, last: (lastOf(m.was, x) || {}).date })}</small></span><button type="button" class="txt" id="sh-again">Change</button></div>
       ${way("manual", "Manual change", "Just for today. Gradatim+ won't change Hevy, so you'll need to swap it there yourself.")}
-      ${D.repeats ? "" : way("swap", "Replace in my routines…", `Gradatim+ changes ${esc(m.r.title)} in Hevy for good.`)}
+      ${m.r.repeat ? "" : way("swap", "Replace in my routines…", `Gradatim+ changes ${esc(m.r.title)} in Hevy for good.`)}
       ${manual ? "" : others.map((r, i) => `<label class="tick"><input type="checkbox" id="a-${i}" data-also="${esc(r.id)}"${also.includes(r.id) ? " checked" : ""}>Also replace it in ${esc(r.title)}</label>`).join("")}${fault()}
       <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : manual ? "OK, I'll swap it in Hevy" : "Replace exercise"}</button>`;
   }
@@ -528,13 +532,18 @@
     if (b.id === "mk-save") return saveMarks();
     if (b.id === "mk-default") { const m = { ...S.marks }; delete m[sheet.mark]; return setMarks(m); }
     if (b.id === "mk-wipe") return setMarks({});
+    if (d.nextx) { const r = sheet.rows[+d.nextx], inUse = sheet.rows.slice(0, sheet.n).map(q => q.ids[q.at]); for (let k = 1; k < r.ids.length; k++) { const at = (r.at + k) % r.ids.length; if (!inUse.includes(r.ids[at])) { r.at = at; break; } } wrong = ""; return drawSheet(); }
+    if (d.count) { sheet.n = Math.max(sheet.min, Math.min(sheet.rows.length, sheet.n + +d.count)); return drawSheet(); }
+    if (b.id === "mr-new" || b.id === "mr-old") return openSheet(making(sheet.make, b.id === "mr-new"));
     if (b.id !== "sh-go") return;
+    if (sheet.make) return void saveRoutine();
     if (sheet.save) return void saveWeights();
     if (sheet.mode === "swap") return void replaceIt();
     const { m, x } = sheet; put("swaps", swapsNow(), m.slot, x); unpend(m.slot); calm(); save(); shutSheet(); draw(true);
   });
   box.addEventListener("input", e => {
     if (e.target.id.startsWith("mv-")) sheet.v[+e.target.id.slice(3)] = e.target.value;
+    else if (e.target.id === "mr-name") sheet.title = e.target.value;
     else if (e.target.id === "find") { sheet.q = e.target.value; $("#opts", box).innerHTML = options(); }
     else if (e.target.dataset.also) { const id = e.target.dataset.also; sheet.also = e.target.checked ? [...sheet.also, id] : sheet.also.filter(q => q !== id); }
   });
@@ -835,18 +844,71 @@
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 0l.5.5a2.1 2.1 0 010 3L8.5 19 4 20zM14.5 6l3.5 3.5"/></svg>';
   const CHAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>';
   /* one tile per workout: the workout on the left, a chain link, and its Hevy routines on the right */
+  /* A workout without a Hevy routine is offered one: a recent workout by that name, or else a suggestion. Null if it doesn't need one. */
+  function offer(d) {
+    const mine = E.linked(d, D.routines), stand = mine.find(r => r.repeat);
+    if (stand) return { w: E.newestFirst(D.workouts).find(w => "t:" + w.title.trim().toLowerCase() === stand.id), stand };
+    if (mine.length || D.routines.some(r => !r.repeat && Split.named(r.title) === d.id && !editing().some(q => q.routines.includes(r.id)))) return null;
+    return { w: Split.recent(d, D.workouts, D.routines, editing().filter(q => q !== d).map(q => q.name)) };
+  }
+  let madeFor = null;
+  function offerRow(d, i) {
+    const o = offer(d), name = esc(d.name);
+    if (!o) return madeFor === d.id ? '<p class="ofr ok" role="status">Saved to Hevy as a new routine.</p>' : "";
+    return `<div class="ofr"><p>${o.stand ? `This is a workout you repeat, not a saved routine.` : `You don't seem to have a ${name} routine.${o.w ? ` You did ${esc(o.w.title)} on ${date(o.w.start_time)}.` : ""}`}</p><button type="button" class="mini" id="mr-${i}" data-make="${i}" aria-haspopup="dialog">${o.w ? "Save it as a routine" : "Suggest one"}<span class="sr"> for ${name}</span></button></div>`;
+  }
+  /* the popup's contents. fresh: a suggestion, even if there's a recent workout to save */
+  function making(id, fresh) {
+    const d = editing().find(q => q.id === id), o = offer(d) || {}, w = fresh ? null : o.w;
+    if (w) return { make: id, w, stand: o.stand, title: w.title.trim().slice(0, 60) };
+    const s = Split.suggest(d, D.workouts, tpl), few = s.key === "cardio";
+    return { make: id, old: o.w, title: d.name, known: s.known, rows: s.list.map(ids => ({ ids, at: 0 })), min: Math.min(few ? 1 : Split.COUNT.min, s.list.length), n: Math.min(few ? 1 : Split.COUNT.usual, s.list.length) };
+  }
+  const chosen = () => sheet.w ? Split.fromWorkout(sheet.w) : sheet.rows.slice(0, sheet.n).map((r, i) => { const id = r.ids[r.at]; return { id, title: tpl[id].title, sets: Split.setsFor(id, i, D.workouts, tpl) }; });
+  function setText(sets) {
+    const l = sets.filter(s => s.type !== "warmup"), a = l.length ? l : sets, kg = a.map(s => s.weight_kg).filter(v => v > 0), n = a.map(s => s.reps).filter(v => v > 0), lo = Math.min(...n), hi = Math.max(...n), t = a[0].duration_seconds;
+    return plural(a.length, "set") + (t ? ` of ${t < 60 ? t + " seconds" : plural(t / 60, "minute")}` : n.length ? ` of ${lo === hi ? lo : lo + " to " + hi}` : "") + (kg.length ? ", " + wt(Math.max(...kg)) : "");
+  }
+  function makeSheet() {
+    const d = editing().find(q => q.id === sheet.make), l = chosen(), name = esc(d.name), done = id => D.workouts.some(w => w.exercises.some(e => e.exercise_template_id === id));
+    return `<div class="shh"><h2 id="sht">${sheet.w ? "Save as a routine" : `Suggested ${name} routine`}</h2>${CLOSE}</div>
+      <p class="small">${sheet.w ? `What you did on ${date(sheet.w.start_time)}.` : sheet.known ? "Uses exercises and weights you've logged where it can." : `Gradatim+ can't tell what ${name} trains, so this is a full body one. Swap anything that doesn't fit.`}</p>
+      ${l.length ? `<label class="f" style="margin-top:14px">Routine name<input id="mr-name" maxlength="60" autocomplete="off" value="${esc(sheet.title)}"></label>
+      ${sheet.w ? "" : `<div class="stp"><span><b>Exercises</b></span><button type="button" id="mr-less" data-count="-1" aria-label="Fewer exercises"${sheet.n <= sheet.min ? " disabled" : ""}>&minus;</button><b class="stv" role="status">${sheet.n}</b><button type="button" id="mr-more" data-count="1" aria-label="More exercises"${sheet.n >= sheet.rows.length ? " disabled" : ""}>+</button></div>`}
+      <ul class="mkl">${l.map((e, i) => `<li>${pic(e.id)}<span><b>${esc(e.title)}</b><small>${setText(e.sets)}${sheet.w || done(e.id) ? "" : ". New to you"}</small></span>${!sheet.w && sheet.rows[i].ids.length > 1 ? `<button type="button" class="txt" id="nx-${i}" data-nextx="${i}">Swap<span class="sr"> ${esc(e.title)}</span></button>` : ""}</li>`).join("")}</ul>
+      ${sheet.bad ? `<p class="alert" role="alert">${sheet.bad}</p>` : ""}${fault()}
+      <div class="mkgo"><button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Saving to Hevy" : "Save to Hevy"}</button></div>` : '<p class="alert">Your Hevy exercise list hasn\'t loaded. Close this and try again in a moment.</p>'}
+      ${sheet.stand ? "" : sheet.w ? '<button type="button" class="more2" id="mr-new">Suggest a new one instead</button>' : sheet.old ? '<button type="button" class="more2" id="mr-old">Use my recent workout instead</button>' : ""}`;
+  }
+  async function saveRoutine() {
+    const { make, stand } = sheet, title = sheet.title.trim();
+    sheet.bad = !title ? "Give it a name first." : D.routines.some(r => !r.repeat && r.title.trim().toLowerCase() === title.toLowerCase()) ? "You already have a routine with that name in Hevy. Change the name first." : "";
+    if (sheet.bad) return drawSheet();
+    const list = chosen().map(({ id, sets }) => ({ id, sets }));
+    sending = true; wrong = ""; drawSheet();
+    while (running) await new Promise(r => setTimeout(r, 120));
+    running = true; let made = null;
+    try { made = await Hevy.create(title, list); D = await Hevy.keep(D, made); } catch (e) { made = null; wrong = e.code || "hevy"; }
+    running = sending = false;
+    if (wrong === "signed-out") { box.close(); await forget(); history.replaceState(null, "", "#connect-ended"); return draw(); }
+    if (!made) return drawSheet();
+    /* a stand-in's top sets carry over, because the exercises are the same */
+    if (stand && topsAll()[stand.id]) topsAll()[made.id] = topsAll()[stand.id];
+    setEditing(editing().map(d => d.id === make ? { ...d, routines: [...d.routines.filter(id => !stand || id !== stand.id), made.id] } : d));
+    save(); standIn(); madeFor = make; picking = null; shutSheet(); draw(true);
+  }
   function cards() {
     const L = editing(), all = D.routines.map(r => ({ r, n: used(r), own: L.find(d => d.routines.includes(r.id)) }));
     const free = all.filter(x => !x.own).map(x => x.r.title);
     return L.map((d, i) => {
       const mine = E.linked(d, D.routines), on = picking === d.id;
       const order = on ? [...all].sort((a, b) => (Split.guess(b.r, tpl) === d.id) - (Split.guess(a.r, tpl) === d.id) || b.n - a.n) : [];
-      const half = mine.length ? `<span class="lk">${mine.map(r => `<span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span>`).join("")}</span>` : `<span class="lk"><span><b>${D.routines.length ? "Link a routine" : "No routines yet"}</b><small>${D.routines.length ? "Not linked yet" : "Save one in Hevy"}</small></span></span>`;
+      const half = mine.length ? `<span class="lk">${mine.map(r => `<span><b>${esc(r.title)}</b><small>${plural(r.exercises.length, "exercise")}</small></span>`).join("")}</span>` : `<span class="lk"><span><b>${D.routines.length ? "Link a routine" : "No routines yet"}</b><small>Not linked yet</small></span></span>`;
       return `<section class="glass wo" id="w-${i}" style="--c:${d.color}"><div class="pair${mine.length ? " on" : ""}">
         <div class="day">${mark(d)}<h2>${esc(d.name)}</h2><button type="button" class="pen" id="e-${i}" data-edit="${i}" aria-label="Edit ${esc(d.name)}">${PEN}</button></div>
         <span class="chain">${CHAIN}</span>
         ${D.routines.length ? `<button type="button" class="rtn" id="p-${i}" data-pick="${i}" aria-expanded="${on}"><span class="sr">Hevy routine for ${esc(d.name)}: </span>${half}<span class="rtm">${on ? "Done" : mine.length ? "Change" : "Choose"}</span></button>` : `<div class="rtn">${half}</div>`}</div>
-      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}${!S.draft && mine.length ? topRow(d, i) : ""}</section>`;
+      ${on ? `<ul class="pickl">${order.map(x => `<li><label><input type="checkbox" id="l-${i}-${all.indexOf(x)}" data-link="${esc(x.r.id)}" data-to="${i}"${x.own === d ? " checked" : ""}><span><b>${esc(x.r.title)}</b><small>${x.own && x.own !== d ? "Linked to " + esc(x.own.name) + ". Ticking it moves it here." : x.n ? "Done " + plural(x.n, "time") : "Not done yet"}</small></span></label></li>`).join("")}</ul>` : ""}${offerRow(d, i)}${!S.draft && mine.length ? topRow(d, i) : ""}</section>`;
     }).join("") + (free.length && L.length ? `<p class="foot">${free.length > 6 ? free.length + " routines aren't linked." : "Not linked: " + esc(E.join(free)) + "."} You can leave them, or link them later.</p>` : "");
   }
 
@@ -898,8 +960,8 @@
       return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, "Step 3 of 3 · ")}${setPicker(L[q.day])}
         <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
     }
-    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you've repeated. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Save one there, then come back and link it here.", `<p class="step">Step 2 of 3</p>${cards()}
-      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
+    return page("Link your routines", D.routines.length ? (D.repeats ? "You have no saved routines in Hevy, so these are workouts you repeat. " : "") + "Gradatim+ uses these to plan each session. Check each match and change any that are wrong." : "You don't have any routines in Hevy yet. Gradatim+ can suggest one for each workout and save it there for you.", `<p class="step">Step 2 of 3</p>${cards()}
+      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : !D.routines.length ? '<button type="button" class="big" id="finish">Finish setup</button>' : '<p class="foot" role="status">Link or save at least one routine to finish.</p>'}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
   }
   /* make or change a workout: name, icon and colour */
   function editor() {
@@ -919,7 +981,7 @@
   /* ---------- settings ---------- */
   const inUnit = kg => kg ? num(S.unit === "lb" ? Math.round(kg * LB * 10) / 10 : kg) : "";
   /* what has been read from Hevy, and what to do about anything missing. Repeated workouts stand in for routines when none are saved. */
-  const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.repeats ? 0 : D.routines.length, D.repeats ? "None saved, so Gradatim+ uses workouts you repeat" : ""],
+  const loaded = () => [["Workouts", D.workouts.length], ["Routines", D.routines.filter(r => !r.repeat).length, D.repeats ? "None saved, so Gradatim+ uses workouts you repeat" : ""],
     D.bodyOff ? ["Body measurements", "Not shared", '<a href="/oauth/login">Sign in again to allow it</a>'] : ["Body measurements", (D.body || []).length, (D.body || []).length ? "Newest from " + day(D.body[0].date) : "Add them under Measures in Hevy"]];
   /* how long muscles take to be ready: one time for all, and any muscle can have its own */
   let openHours = false;
@@ -1140,7 +1202,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = ""; settleOpen(); ed = picking = tp = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
+    msg = bkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; calm(); if (sheet) shutSheet(); if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   view.addEventListener("click", e => {
@@ -1183,6 +1245,7 @@
     if (d.mark) return openSheet({ mark: d.mark, v: marksOf(d.mark).map(num) });
     if (b.id === "mk-reset") return openSheet({ wipe: true });
     if (b.id === "save-w") return openSheet({ save: true });
+    if (d.make) { madeFor = null; return openSheet(making(editing()[+d.make].id)); }
     if (d.swap) return openSheet({ m: M[+d.swap], q: "", x: null, mode: "manual", also: [] });
     if (d.putback) return void putBack(d.putback);
     if (d.unswap) { const id = b.id.replace("un-", "sw-"); put("swaps", swapsNow(), d.unswap, null); save(); draw(true); const to = document.getElementById(id); if (to) to.focus({ preventScroll: true }); return; }

@@ -130,3 +130,17 @@ test("a weight can go on only the top set, or only the back-off sets", async () 
   assert.deepEqual(kg([{ i: 0, id: "bench", kg: 70, sets: [1] }, { i: 0, id: "bench", kg: 80, sets: [2, 3] }]).slice(0, 3), [75, 70, 80]);
   assert.equal(kg([{ i: 0, id: "bench", kg: 70, sets: [0] }]), null); assert.equal(kg([{ i: 0, id: "bench", kg: 70, sets: [40] }]), null);
 });
+
+test("a new routine is checked, added and handed back", async () => {
+  const { run, seal } = await setup(), ck = { cookie: "__Host-primed=" + await seal(env, { a: "tok", r: "r", x: 9e15, u: "u" }) }, hit = [];
+  const post = (b, h = ck) => run("/api/routine", { method: "POST", headers: h, body: JSON.stringify(b) }), good = { title: " Push ", exercises: [{ id: "bench", sets: [{ type: "normal", weight_kg: 60, reps: 8 }] }] };
+  global.fetch = async (u, o = {}) => { hit.push([o.method || "GET", u]); return Response.json({ routine: [{ id: "new1", ...JSON.parse(o.body).routine }] }, { status: 201 }); };
+  const r = await post(good), o = await r.json(); assert.equal(r.status, 200); assert.equal(o.routine.id, "new1"); assert.equal(o.routine.title, "Push"); assert.equal(o.routine.folder_id, null); assert.equal(o.routine.exercises[0].sets[0].weight_kg, 60);
+  assert.deepEqual(hit, [["POST", "https://api.hevyapp.com/v1/routines"]]); hit.length = 0;
+  for (const bad of [{}, { ...good, title: " " }, { ...good, exercises: [] }, { title: "x", exercises: [{ id: "../x", sets: [{ type: "normal" }] }] }, { title: "x", exercises: [{ id: "a", sets: [{ type: "odd" }] }] }, { title: "x", exercises: [{ id: "a", sets: [{ type: "normal", reps: "8" }] }] }]) assert.equal((await post(bad)).status, 400);
+  assert.equal((await post(good, {})).status, 401); assert.equal(hit.length, 0);
+  global.fetch = async () => Response.json({ error: "routine-limit-exceeded" }, { status: 403 }); assert.equal((await (await post(good)).json()).error, "limit");
+  global.fetch = async () => Response.json({ error: "no" }, { status: 403 }); assert.equal((await (await post(good)).json()).error, "scope");
+  global.fetch = async (u, o = {}) => o.method === "POST" ? new Response("", { status: 201 }) : Response.json({ routines: [{ id: "old", title: "Push", created_at: "2026-01-01" }, { id: "new2", title: "Push", created_at: "2026-12-01" }] });
+  assert.equal((await (await post(good)).json()).routine.id, "new2");
+});

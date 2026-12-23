@@ -52,7 +52,14 @@ const Split = (() => {
 
   /* the ready-made workout a routine looks like, by its title and then by the muscles it trains, or null when it isn't clear */
   function guess(routine, tpl) {
-    const t = String(routine.title || "").toLowerCase(), has = id => READY_MADE.find(p => p.id === id).words.test(t);
+    const hit = named(routine.title); if (hit) return hit;
+    const vec = E.load(routine.exercises, tpl);
+    const near = READY_MADE.filter(p => p.muscles.length).map(p => [p.id, E.cosine(vec, Object.fromEntries(p.muscles.map(m => [m, 1])))]).sort((a, b) => b[1] - a[1])[0];
+    return near[1] >= 0.8 ? near[0] : null;
+  }
+  /* the same, by title alone */
+  function named(title) {
+    const t = String(title || "").toLowerCase(), has = id => READY_MADE.find(p => p.id === id).words.test(t);
     if (has("full")) return "full";
     if (has("quads") && has("hams")) return "legs";
     if (has("push") && has("pull")) return "upper";
@@ -60,11 +67,8 @@ const Split = (() => {
     const hit = ["quads", "hams", "push", "pull", "upper", "lower"].find(has);
     if (hit) return hit;
     /* otherwise whichever is named first, so "Chest and Triceps" is Chest */
-    const named = READY_MADE.map(p => [p.id, t.search(p.words)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1])[0];
-    if (named) return named[0];
-    const vec = E.load(routine.exercises, tpl);
-    const near = READY_MADE.filter(p => p.muscles.length).map(p => [p.id, E.cosine(vec, Object.fromEntries(p.muscles.map(m => [m, 1])))]).sort((a, b) => b[1] - a[1])[0];
-    return near[1] >= 0.8 ? near[0] : null;
+    const first = READY_MADE.map(p => [p.id, t.search(p.words)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1])[0];
+    return first ? first[0] : null;
   }
   /* a starting point for setup: ready-made workouts matching the routines this person uses, already linked */
   function start(workouts, routines, tpl, now = Date.now()) {
@@ -91,6 +95,57 @@ const Split = (() => {
       routines: (Array.isArray(d.routines) ? d.routines : d.routine ? [d.routine] : []).map(r => String(r).slice(0, 120)).filter(r => !used.has(r) && used.add(r)).slice(0, 30)
     }));
   }
-  return { MAX, ICONS, COLORS, READY_MADE, make, guess, start, link, clean };
+
+  /* ---------- a routine for a workout that has none ---------- */
+  /* What to suggest, most important first, so the first few make a balanced session on their own. Each line is one exercise, with others
+     that do the same job after it. Names are Hevy's own; any that aren't in the person's list are passed over. */
+  const PLANS = {
+    push: ["Bench Press (Barbell)|Bench Press (Dumbbell)|Chest Press (Machine)", "Shoulder Press (Dumbbell)|Overhead Press (Barbell)|Seated Shoulder Press (Machine)", "Triceps Pushdown|Triceps Rope Pushdown", "Lateral Raise (Dumbbell)|Lateral Raise (Cable)|Lateral Raise (Machine)", "Incline Bench Press (Dumbbell)|Incline Bench Press (Barbell)|Incline Chest Press (Machine)", "Overhead Triceps Extension (Cable)|Triceps Extension (Dumbbell)|Skullcrusher (Barbell)", "Chest Fly (Machine)|Cable Fly Crossovers|Chest Fly (Dumbbell)", "Chest Dip|Push Up"],
+    pull: ["Lat Pulldown (Cable)|Pull Up|Lat Pulldown (Machine)", "Bent Over Row (Barbell)|Dumbbell Row|Seated Row (Machine)", "Bicep Curl (Dumbbell)|Bicep Curl (Barbell)|Bicep Curl (Cable)", "Face Pull|Rear Delt Reverse Fly (Machine)|Rear Delt Reverse Fly (Dumbbell)", "Seated Cable Row - V Grip (Cable)|Iso-Lateral Row (Machine)|T Bar Row", "Hammer Curl (Dumbbell)|Preacher Curl (Barbell)|Preacher Curl (Machine)", "Straight Arm Lat Pulldown (Cable)|Pullover (Dumbbell)", "Shrug (Dumbbell)|Shrug (Barbell)"],
+    legs: ["Squat (Barbell)|Hack Squat (Machine)|Goblet Squat", "Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)", "Leg Press (Machine)|Leg Press Horizontal (Machine)", "Lying Leg Curl (Machine)|Seated Leg Curl (Machine)", "Standing Calf Raise (Machine)|Seated Calf Raise|Standing Calf Raise (Dumbbell)", "Leg Extension (Machine)", "Hip Thrust (Barbell)|Hip Thrust (Machine)|Glute Bridge", "Bulgarian Split Squat (Dumbbell)|Walking Lunge (Dumbbell)|Lunge (Dumbbell)"],
+    quads: ["Squat (Barbell)|Hack Squat (Machine)|Goblet Squat", "Leg Press (Machine)|Leg Press Horizontal (Machine)", "Leg Extension (Machine)", "Bulgarian Split Squat (Dumbbell)|Walking Lunge (Dumbbell)|Lunge (Dumbbell)", "Standing Calf Raise (Machine)|Seated Calf Raise|Standing Calf Raise (Dumbbell)", "Hip Thrust (Barbell)|Hip Thrust (Machine)|Glute Bridge", "Hip Adduction (Machine)", "Lying Leg Curl (Machine)|Seated Leg Curl (Machine)"],
+    hams: ["Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)", "Lying Leg Curl (Machine)|Seated Leg Curl (Machine)", "Hip Thrust (Barbell)|Hip Thrust (Machine)|Glute Bridge", "Back Extension (Hyperextension)|Good Morning (Barbell)", "Standing Calf Raise (Machine)|Seated Calf Raise|Standing Calf Raise (Dumbbell)", "Single Leg Romanian Deadlift (Dumbbell)|Nordic Hamstrings Curls", "Hip Abduction (Machine)", "Bulgarian Split Squat (Dumbbell)|Lunge (Dumbbell)"],
+    upper: ["Bench Press (Barbell)|Bench Press (Dumbbell)|Chest Press (Machine)", "Lat Pulldown (Cable)|Pull Up|Lat Pulldown (Machine)", "Shoulder Press (Dumbbell)|Overhead Press (Barbell)|Seated Shoulder Press (Machine)", "Bent Over Row (Barbell)|Seated Cable Row - V Grip (Cable)|Dumbbell Row", "Lateral Raise (Dumbbell)|Lateral Raise (Cable)|Lateral Raise (Machine)", "Bicep Curl (Dumbbell)|Bicep Curl (Barbell)|Bicep Curl (Cable)", "Triceps Pushdown|Triceps Rope Pushdown", "Incline Bench Press (Dumbbell)|Incline Chest Press (Machine)"],
+    full: ["Squat (Barbell)|Leg Press (Machine)|Goblet Squat", "Bench Press (Barbell)|Bench Press (Dumbbell)|Chest Press (Machine)", "Lat Pulldown (Cable)|Pull Up|Bent Over Row (Barbell)", "Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)", "Shoulder Press (Dumbbell)|Overhead Press (Barbell)|Seated Shoulder Press (Machine)", "Bicep Curl (Dumbbell)|Bicep Curl (Barbell)|Bicep Curl (Cable)", "Triceps Pushdown|Triceps Rope Pushdown", "Cable Crunch|Hanging Leg Raise|Crunch"],
+    chest: ["Bench Press (Barbell)|Bench Press (Dumbbell)|Chest Press (Machine)", "Incline Bench Press (Dumbbell)|Incline Bench Press (Barbell)|Incline Chest Press (Machine)", "Chest Fly (Machine)|Cable Fly Crossovers|Chest Fly (Dumbbell)", "Chest Dip|Push Up", "Decline Bench Press (Barbell)", "Incline Chest Fly (Dumbbell)"],
+    back: ["Lat Pulldown (Cable)|Pull Up|Lat Pulldown (Machine)", "Bent Over Row (Barbell)|Dumbbell Row|Seated Row (Machine)", "Seated Cable Row - V Grip (Cable)|Iso-Lateral Row (Machine)|T Bar Row", "Straight Arm Lat Pulldown (Cable)|Pullover (Dumbbell)", "Back Extension (Hyperextension)", "Chest Supported Incline Row (Dumbbell)|Bent Over Row (Dumbbell)", "Shrug (Dumbbell)|Shrug (Barbell)"],
+    shoulders: ["Shoulder Press (Dumbbell)|Overhead Press (Barbell)|Seated Shoulder Press (Machine)", "Lateral Raise (Dumbbell)|Lateral Raise (Machine)", "Rear Delt Reverse Fly (Machine)|Rear Delt Reverse Fly (Dumbbell)", "Face Pull", "Arnold Press (Dumbbell)|Shoulder Press (Machine Plates)", "Lateral Raise (Cable)", "Front Raise (Dumbbell)", "Shrug (Dumbbell)|Shrug (Barbell)"],
+    arms: ["Bicep Curl (Barbell)|EZ Bar Biceps Curl|Bicep Curl (Dumbbell)", "Triceps Pushdown|Triceps Rope Pushdown", "Hammer Curl (Dumbbell)", "Overhead Triceps Extension (Cable)|Triceps Extension (Dumbbell)", "Preacher Curl (Machine)|Preacher Curl (Barbell)|Concentration Curl", "Skullcrusher (Barbell)|Triceps Extension (Machine)", "Bicep Curl (Cable)|Seated Incline Curl (Dumbbell)", "Triceps Dip|Bench Press - Close Grip (Barbell)"],
+    glutes: ["Hip Thrust (Barbell)|Hip Thrust (Machine)|Glute Bridge", "Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)", "Bulgarian Split Squat (Dumbbell)|Walking Lunge (Dumbbell)|Lunge (Dumbbell)", "Hip Abduction (Machine)", "Glute Kickback (Machine)|Standing Cable Glute Kickbacks", "Leg Press (Machine)|Leg Press Horizontal (Machine)", "Back Extension (Hyperextension)", "Cable Pull Through"],
+    core: ["Cable Crunch|Crunch (Machine)|Crunch", "Hanging Leg Raise|Knee Raise Parallel Bars|Lying Leg Raise", "Plank", "Russian Twist (Weighted)|Cable Twist (Up to down)", "Ab Wheel", "Side Plank", "Decline Crunch", "Bicycle Crunch"],
+    cardio: ["Treadmill|Running", "Cycling|Spinning|Air Bike", "Rowing Machine", "Elliptical Trainer"]
+  };
+  PLANS.lower = PLANS.legs;
+  const COUNT = { min: 3, max: 8, usual: 5 };
+  /* which plan suits a workout, or null when its name doesn't say */
+  const planFor = d => PLANS[d.id] ? d.id : named(d.name);
+  /* The newest workout in the last 90 days that goes by this one's name and isn't already a saved routine. others: names of the rest of the split. */
+  function recent(d, workouts, routines, others = [], now = Date.now()) {
+    const low = t => String(t).trim().toLowerCase(), real = routines.filter(r => !r.repeat), ids = new Set(real.map(r => r.id)), names = new Set(real.map(r => low(r.title))), not = new Set(others.map(low)), key = planFor(d);
+    const l = E.newestFirst(workouts).filter(w => now - new Date(w.start_time) < 90 * 864e5 && w.exercises.some(e => e.sets.length) && !ids.has(w.routine_id) && !names.has(low(w.title)));
+    return l.find(w => low(w.title) === low(d.name)) || l.find(w => key && named(w.title) === key && !not.has(low(w.title))) || null;
+  }
+  /* Up to COUNT.max exercises for a workout: [[exercise ids, the one to use first]]. Ones this person has done come first, newest first. */
+  function suggest(d, workouts, tpl) {
+    const key = planFor(d) || "full", by = new Map(), used = new Set(), out = [], when = new Map();
+    Object.values(tpl).forEach(t => { const k = t.title.toLowerCase(); if (!by.has(k)) by.set(k, t.id); });
+    E.newestFirst(workouts).forEach((w, i) => w.exercises.forEach(e => when.has(e.exercise_template_id) || when.set(e.exercise_template_id, i)));
+    const order = id => when.has(id) ? when.get(id) : Infinity, alike = id => E.swaps({ exercise_template_id: id }, workouts, tpl).slice(0, 6).map(x => x.id);
+    const add = l => { const [id] = l.filter(x => !used.has(x)); if (!id || out.length >= COUNT.max) return; used.add(id); out.push([...new Set([id, ...l, ...alike(id)])]); };
+    PLANS[key].forEach(s => add(s.split("|").map(n => by.get(n.toLowerCase())).filter(Boolean).map((id, i) => [id, i]).sort((a, b) => (order(a[0]) === order(b[0]) ? a[1] - b[1] : order(a[0]) - order(b[0]))).map(x => x[0])));
+    /* a short plan is filled out with more for the same muscles */
+    if (key !== "cardio") for (let i = 0; i < out.length && out.length < COUNT.max; i++) { const more = out[i].find(id => !used.has(id)); if (more) add([more]); }
+    return { known: !!planFor(d), key, list: out };
+  }
+  /* The sets to start with: what this person did last time, or 3 sets of 8 for the first two exercises and 12 for the rest */
+  function setsFor(id, i, workouts, tpl) {
+    const t = tpl[id] || {}, set = o => ({ type: "normal", weight_kg: null, reps: null, ...o });
+    if (E.timed(t)) return t.primary_muscle_group === "cardio" ? [set({ duration_seconds: 1200 })] : [1, 2, 3].map(() => set({ duration_seconds: 45 }));
+    for (const w of E.newestFirst(workouts)) { const e = w.exercises.find(x => x.exercise_template_id === id), s = e ? E.work(e).slice(0, 4) : []; if (s.length) return s.map(q => set({ weight_kg: q.weight_kg || null, reps: q.reps })); }
+    return [1, 2, 3].map(() => set({ reps: i < 2 ? 8 : 12 }));
+  }
+  /* a past workout's exercises, as a routine has them */
+  const fromWorkout = w => w.exercises.filter(e => e.sets.length).map(e => ({ id: e.exercise_template_id, title: e.title, sets: e.sets.map(s => ({ type: ["warmup", "dropset", "failure"].includes(s.type) ? s.type : "normal", weight_kg: s.weight_kg > 0 ? s.weight_kg : null, reps: s.reps > 0 ? Math.round(s.reps) : null })) }));
+  return { PLANS, COUNT, named, recent, suggest, setsFor, fromWorkout, MAX, ICONS, COLORS, READY_MADE, make, guess, start, link, clean };
 })();
 if (typeof module !== "undefined") module.exports = Split;
