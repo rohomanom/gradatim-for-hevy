@@ -95,7 +95,7 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 @media(max-width:350px){.hrow{gap:10px}.chgb{padding:0 13px}.dys{gap:4px}.wb.wb{font-size:16px}}
 
 /* ---------- the blocks ---------- */
-.blks.blks{position:relative;display:block;margin:110px 0 0;min-height:calc(100vh - env(safe-area-inset-top,0px) - 76px)}
+.blks.blks{overflow-anchor:none;position:relative;display:block;margin:110px 0 0;min-height:calc(100vh - env(safe-area-inset-top,0px) - 76px)}
 /* a flick down from the first screen stops at the top of the details */
 .open{scroll-snap-type:y proximity}.open .blks::before{content:"";position:absolute;top:0;height:1px;scroll-snap-align:start;scroll-snap-stop:always}
 .blks>.glass.glass{max-width:520px;margin:0 auto;padding:26px 4px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column}.blks>.glass.glass:first-child{padding-top:4px;border-top:0}.blks>.glass>*{flex:none}
@@ -103,14 +103,17 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 .blks>.glass .lph{margin-top:0}
 .blks.exs>.glass.ex{display:block;max-width:440px;min-height:0;margin:0 auto 16px;padding:14px 16px 16px 20px;border:1px solid rgba(255,255,255,.18);border-radius:22px;background:var(--panel)}
 .blks .exh h3{font-size:18px}
-.art{--k:var(--c);position:relative;display:grid;place-items:center;height:clamp(96px,25vh,220px);margin:0 0 14px -4px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--c) 13%,var(--dusk))}.art>.body{width:auto;height:100%;overflow:hidden}.art .mus{fill:rgba(255,255,255,.12);stroke:none}.art .foc{fill:var(--k)}.art .sec{fill:color-mix(in srgb,var(--k) 42%,transparent)}
-.art .pic{position:absolute;inset:0;width:100%;height:100%;padding:6px;border-radius:0}
+/* pictures: small beside the name, or big across the top (.xl). The number sits on a small one's corner. */
+.exr{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:4px}.exr .exh{flex:1;min-width:0}.blks:not(.xl) .exh::before{position:absolute;z-index:1;left:-8px;top:-6px;width:24px;height:24px;margin:0}.xl .exr{display:block}
+.art{--k:var(--c);position:relative;flex:none;display:grid;place-items:center;width:76px;height:76px;padding:0;border:0;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--c) 13%,var(--dusk))}.art>.body{width:auto;height:100%;overflow:hidden}.art .mus{fill:rgba(255,255,255,.12);stroke:none}.art .foc{fill:var(--k)}.art .sec{fill:color-mix(in srgb,var(--k) 42%,transparent)}
+.xl .art{width:calc(100% + 4px);height:clamp(96px,25vh,220px);margin:0 0 14px -4px}.art .pic{position:absolute;inset:0;width:100%;height:100%;padding:3px;border-radius:0}.xl .art .pic{padding:6px}
+.siz{position:absolute;right:3px;bottom:3px;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:rgba(8,16,32,.72);color:#fff}.siz svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.xl .siz{right:8px;bottom:8px;width:32px;height:32px;border-radius:10px}.xl .siz svg{width:19px;height:19px}.xl .grow,.blks:not(.xl) .shrink{display:none}
 .tail{padding:14px 4px calc(var(--foot) + 100px)}.tail .sline{justify-content:center;gap:10px}
 .shd{position:fixed;z-index:5;left:0;right:0;top:0;max-width:620px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:calc(env(safe-area-inset-top,0px) + 6px) 24px 0;opacity:0}
 .shd::before{content:"";position:absolute;z-index:-1;inset:0 -50vw -34px;background:linear-gradient(color-mix(in srgb,var(--night) 96%,transparent) 55%,transparent);pointer-events:none}
 .shn{display:flex;align-items:center;gap:10px;min-width:0}.shn .ti{width:34px;height:34px}.shn b{font:600 19px var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shn small{flex:none}.shd #all-w{flex:none}.shd .txt{min-height:44px;font-size:15px}
 .svb{bottom:calc(var(--foot) + 84px)}
-@media(max-height:700px){.art{height:clamp(84px,19vh,120px)}}
+@media(max-height:700px){.xl .art{height:clamp(84px,19vh,120px)}}
 
 /* ---------- check-in ---------- */
 .stops button{background:var(--night)}

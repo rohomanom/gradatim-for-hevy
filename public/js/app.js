@@ -46,7 +46,7 @@
     D = data; KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     if (held) return standIn();
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [], reused: {}, go: [], pro: false, lost: {}, test: null };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [], reused: {}, go: [], pro: false, lost: {}, test: null, pics: null };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
     S.hours = E.cleanHours(S.hours); S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.marks = Backup.marks(onlyAdded(S.marks)); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.test = Strength.clean(S.test); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); if (!S.lost || typeof S.lost !== "object") S.lost = {}; notePhase();
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
@@ -314,12 +314,22 @@
   const ICO = (d, w = 2.4) => `<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:${w}"><path d="${d}"/></svg>`;
   const BULB = ICO("M9 18h6M10 21h4M8.5 15c0-1.5-2.5-3-2.5-6a6 6 0 0112 0c0 3-2.5 4.5-2.5 6z", 1.8), UP = ICO("M12 19V5M6 11l6-6 6 6"), DOWN = ICO("M12 5v14M6 13l6 6 6-6"), UNDO = ICO("M8 5L4 9l4 4M4 9h10a5 5 0 010 10H9"), TICK = ICO("M5 12.5l5 5 9-11"), SWAP = ICO("M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4", 1.9);
   const pic = id => tpl[id] && tpl[id].pic ? `<img class="pic" src="${esc(tpl[id].pic)}" alt="" width="60" height="60">` : "";
-  /* the top of an exercise on Today: Hevy's picture, over a close-up of the muscles it trains for when there isn't one or it won't load */
+  /* the top of an exercise on Today: Hevy's picture, over a close-up of the muscles it trains for when there isn't one or it won't load.
+     Small beside the name unless S.pics is "big". Tapping any of them switches them all. */
   const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
-  function art(id) {
-    const t = tpl[id] || {}, main = E.GROUP[t.primary_muscle_group], side = BACK.includes(main) ? "back" : "front"; if (!main) return pic(id) && `<div class="art">${pic(id)}</div>`;
+  const SIZE = `<i class="siz" aria-hidden="true">${ICO("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7").replace("<svg", '<svg class="grow"')}${ICO("M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7").replace("<svg", '<svg class="shrink"')}</i>`, sizeSays = () => S.pics === "big" ? "Make the pictures smaller" : "Make the pictures bigger";
+  function art(id, i) {
+    const box = inner => `<button type="button" class="art" id="pc-${i}" data-pics aria-label="${sizeSays()}">${inner}${SIZE}</button>`;
+    const t = tpl[id] || {}, main = E.GROUP[t.primary_muscle_group], side = BACK.includes(main) ? "back" : "front"; if (!main) return pic(id) && box(pic(id));
     let h = Body.draw(side, RESTED, { focus: [main] }); (t.secondary_muscle_groups || []).map(g => E.GROUP[g]).forEach(m => { if (m && m !== main) h = h.replace(new RegExp(`class="mus [^"]*" data-m="${m}"`), `class="mus sec" data-m="${m}"`); });
-    return `<div class="art" aria-hidden="true">${h.replace(/viewBox="[^"]*"/, `viewBox="${main === "Calves" ? "20 216 160 160" : ["Quads", "Glutes", "Hamstrings"].includes(main) ? "10 160 180 180" : "10 34 180 180"}"`).replace(/role="img" aria-label="[^"]*"/, "")}${pic(id)}</div>`;
+    return box(`${h.replace(/viewBox="[^"]*"/, `viewBox="${main === "Calves" ? "20 216 160 160" : ["Quads", "Glutes", "Hamstrings"].includes(main) ? "10 160 180 180" : "10 34 180 180"}"`).replace(/role="img" aria-label="[^"]*"/, 'aria-hidden="true"')}${pic(id)}`);
+  }
+  /* the picture that was tapped stays where it is on the screen while the rest change size around it */
+  function bigger(b) {
+    const y = b.getBoundingClientRect().top; S.pics = S.pics === "big" ? null : "big"; save();
+    $(".blks").classList.toggle("xl", S.pics === "big"); view.querySelectorAll(".art").forEach(a => a.setAttribute("aria-label", sizeSays()));
+    Scene.reel(); scrollTo({ top: Math.max(Scene.start(), scrollY + b.getBoundingClientRect().top - y), behavior: "instant" });
+    if (!still()) view.querySelectorAll(".art").forEach(a => a.animate([{ opacity: .3, transform: `scale(${S.pics ? .82 : 1.15})` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" }));
   }
   /* Everything a tile needs. plan: what the routine has now. base: the weight to start from. offer: the suggestion differs from the routine.
      can: the weight can be saved, so there is a real routine and a weight in it. */
@@ -408,13 +418,13 @@
     const lifted = m => `${lift(m)}${why(m)}${m.t.last ? `<p class="small">${lastTime(m.t)}</p>` : ""}`;
     const on = counting(), tiles = X.map(g => {
       const m = g[0], { slot: k, was, e, swapped, n: i } = m, undo = undoNow()[k];
-      return `<section class="glass ex">${art(e.exercise_template_id)}<div class="exh"><div><h3>${titled(on, e.title, i)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div>
+      return `<section class="glass ex"><div class="exr">${art(e.exercise_template_id, i)}<div class="exh"><div><h3>${titled(on, e.title, i)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div></div>
         ${g[1] ? `${tabs(g)}<div class="sides" data-sides="${i}">${g.map(q => `<div>${lifted(q)}</div>`).join("")}</div>` : `${m.part ? `<p class="only top1">${TOP}Top set</p>` : ""}${lifted(m)}`}
         ${undo ? `<p class="small">Replaced ${esc(undo.was)} in ${esc(E.join(undo.list.map(q => q.title)))}.</p>` : ""}
         <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
     }).join("");
     rolling = closing = null;
-    return rel({ cls: "exs", color: esc(at.day.color), cue: "Swipe up for your exercises", blocks: tiles, bar: `${mark(at.day)}<b>${esc(at.day.name)}</b>`, right: `<span id="all-w">${allBtn()}</span>`,
+    return rel({ cls: S.pics === "big" ? "exs xl" : "exs", color: esc(at.day.color), cue: "Swipe up for your exercises", blocks: tiles, bar: `${mark(at.day)}<b>${esc(at.day.name)}</b>`, right: `<span id="all-w">${allBtn()}</span>`,
       low: `<div class="hrow">${mark(at.day)}<div class="htx"><h1 tabindex="-1">${title}</h1><p><b class="tone ${pill[0]}">${pill[1]}</b> ${next || s.kind === "rest" ? esc(at.day.name) + ", " : ""}${plural(X.length, "exercise")}, ${Math.round(n * E.pace(D.workouts))} min</p></div>${s.list.length > 1 ? `<button type="button" class="chgb" id="chg" aria-expanded="${choosing}" aria-controls="chgp">${choosing ? "Close" : "Change"}</button>` : ""}</div>
         ${s.list.length > 1 ? `<div class="chgp" id="chgp"${choosing ? "" : " hidden"}><div class="wad" data-keep role="group" aria-label="Change workout">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div></div>` : ""}
         <p class="why">${esc(next ? "You've trained today. " + at.day.name + " is next. " + s.why : s.why)}</p>`,
@@ -1704,6 +1714,7 @@
       settle(w); if (was[k] === j) delete was[k]; else was[k] = j;
       topsAll()[r.id] = was; save(); return draw(true);
     }
+    if (d.pics != null) return bigger(b);
     if (d.arm || d.accept || d.back || d.tune || d.nudge || b.id === "all") {
       const m = M.find(q => q.k === (d.arm || d.accept || d.back || d.tune || d.nudge));
       if (d.arm) { closing = armed; armed = m.k; }

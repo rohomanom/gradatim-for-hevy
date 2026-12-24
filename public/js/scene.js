@@ -238,5 +238,5 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
   for (const k of ["touchend", "touchcancel"]) addEventListener(k, e => { held = e.touches.length > 0; wait(); }, { passive: true });
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
-  return { leave, page, reel, turn, nudge, wake: () => { wake(); stale = true; show(); }, swipe: f => { choose = f; } };
+  return { leave, page, reel, turn, start: () => span, nudge, wake: () => { wake(); stale = true; show(); }, swipe: f => { choose = f; } };
 })();
