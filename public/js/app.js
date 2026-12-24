@@ -185,26 +185,34 @@
     const own = s.kind === "pick", best = own ? E.suggest({ workouts: D.workouts, routines: D.routines, tpl, days: L, rec: s.rec, pick: null }) : s;
     return { s, list, own, best, at: list.findIndex(x => s.at && x.day === s.at.day), first: list.findIndex(x => best.at && x.day === best.at.day) };
   }
-  const tagOf = (c, i) => i === c.first ? { rest: ["low", "Rest or go light"], done: ["", "Next up"] }[c.best.kind] || ["gold", "Suggested"] : ["", i === c.at ? "Your pick" : ""];
+  const tagOf = (c, i) => i === c.first ? { rest: "Rest or go light", done: "Next up" }[c.best.kind] || "Suggested" : i === c.at ? "Your pick" : "";
+  const tagText = t => t ? `${t}, ` : "";
   function underCards(c) {
     if (c.own) return `<button type="button" class="txt" id="unpick">Back to ${c.best.kind === "go" ? "the suggestion, " : ""}${esc(c.best.at.day.name)}</button>`;
-    return c.s.kind === "rest" ? "Nothing in your split is fully ready yet" : c.s.kind === "done" ? "Done for today. Nice work." : c.list.length > 1 ? "Swipe to train something else" : "";
+    return c.s.kind === "rest" ? "Nothing in your split is fully ready yet" : c.s.kind === "done" ? "Done for today. Nice work." : "";
+  }
+  /* what a card says about its weights: those that change next time, or its exercises when none do */
+  function changes(x, rec) {
+    const X = x.routine.exercises, l = slots(x).flatMap(q => models(q, rec)).filter(m => m.t.go && m.t.last && m.t.last.weight > 0 && m.t.weight > 0 && wt(m.t.weight) !== wt(m.t.last.weight)).sort((a, b) => b.t.go - a.t.go);
+    const short = t => esc(t.replace(/\s*\([^)]*\)$/, "")), u = l.filter(m => m.t.go > 0).length, d = l.length - u, goes = n => n === 1 ? "goes" : "go";
+    if (!l.length) return `<ul>${X.slice(0, 3).map(e => `<li>${short(e.title)}</li>`).join("")}${X.length > 3 ? `<li class="many">and ${X.length - 3} more</li>` : ""}${X.length > 1 ? `<li class="few">and ${X.length - 1} more</li>` : ""}</ul>`;
+    return `<div class="ups"><h3>${u && d ? `${u} ${goes(u)} up, ${d} ${goes(d)} down` : `${plural(l.length, "weight")} ${goes(l.length)} ${u ? "up" : "down"}`}</h3><ul>${l.slice(0, 3).map(m => `<li class="${m.t.go > 0 ? "u" : "d"}"><span>${short(m.e.title)}${m.part ? `, ${PART[m.part].toLowerCase()}` : ""}</span><small>${wt(m.t.last.weight).replace(/ \w+$/, "")}</small>${ICO("M5 12h14M13 6l6 6-6 6", 2.2)}<span class="sr">to</span><b>${wt(m.t.weight)}${m.t.help ? " help" : ""}</b></li>`).join("")}</ul></div>`;
   }
   function home() {
-    const c = deal(), now = Date.now(), per = E.pace(D.workouts), todo = asks(), left = todo.filter(x => !x.said);
+    const c = deal(), rec = c.s.done && !c.own ? null : c.s.rec, now = Date.now(), per = E.pace(D.workouts), todo = asks(), left = todo.filter(x => !x.said);
     const on = new Set(D.workouts.map(w => E.ymd(w.start_time))), mon = E.monday(now), td = E.ymd(now), n = E.streak(D.workouts, now);
     const week = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return { d, k: E.ymd(d), name: d.toLocaleDateString("en-GB", { weekday: "long" }) }; }), did = week.filter(x => on.has(x.k));
     const card = (x, i) => {
       const X = x.routine.exercises, sets = X.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0), low = x.low.length, t = Math.max(...x.main.map(m => c.s.rec[m].ready || 0)), tag = tagOf(c, i);
-      return `<article class="wcard" style="--c:${esc(x.day.color)}" data-i="${i}"><div class="wcin"><span class="tag ${tag[0]}">${tag[1]}</span>${mark(x.day)}<h2>${esc(x.day.name)}</h2><p class="rdy${low ? " mid" : ""}">${low ? "Ready " + when(t) : "Ready now"}</p><p>${x.ago == null ? "Not logged yet" : "Last done " + (x.ago === 0 ? "today" : x.ago === 1 ? "yesterday" : x.ago + " days ago")}</p>
-        <ul>${X.slice(0, 3).map(e => `<li>${esc(e.title.replace(/\s*\([^)]*\)$/, ""))}</li>`).join("")}${X.length > 3 ? `<li class="many">and ${X.length - 3} more</li>` : ""}${X.length > 1 ? `<li class="few">and ${X.length - 1} more</li>` : ""}</ul>
-        <a href="#today" draggable="false">See workout, ${Math.round(sets * per)} min</a></div><i class="shade"></i><span class="peek l" aria-hidden="true">${mark(x.day)}</span><span class="peek r" aria-hidden="true">${mark(x.day)}</span><button type="button" class="side" data-card="${i}" aria-label="Choose ${esc(x.day.name)}"></button></article>`;
+      return `<article class="wcard" style="--c:${esc(x.day.color)}" data-i="${i}"><div class="wcin"><div class="who">${mark(x.day)}<h2>${esc(x.day.name)}</h2><p class="rdy${low ? " mid" : ""}"><span class="tag">${tagText(tag)}</span>${low ? "ready " + when(t) : "ready now"}</p><p>${x.ago == null ? "Not logged yet" : "Last done " + (x.ago === 0 ? "today" : x.ago === 1 ? "yesterday" : x.ago + " days ago")}</p></div>
+        ${changes(x, rec)}
+        <a class="big" href="#today" draggable="false">See workout, ${Math.round(sets * per)} min</a></div><i class="shade"></i><span class="peek l" aria-hidden="true">${mark(x.day)}<b>${esc(x.day.name)}</b></span><span class="peek r" aria-hidden="true">${mark(x.day)}<b>${esc(x.day.name)}</b></span><button type="button" class="side" data-card="${i}" aria-label="Choose ${esc(x.day.name)}"></button></article>`;
     };
     return `<div class="in home">${Recaps.tab()}${top()}<h1 tabindex="-1">${on.has(td) ? PRAISE[on.size % PRAISE.length] : hello()}${callMe() ? `, <span>${esc(callMe())}</span>` : ""}</h1>
       ${c.list.length ? `<section class="deck" aria-label="Today's workout">${c.list.map(card).join("")}</section><p class="under" id="under" role="status">${underCards(c)}</p>`
         : `<section class="deck none"><div class="glass"><h2>Nothing to go on yet</h2><p class="small">${D.routines.length ? "Link a Hevy routine to one of your workouts." : "Save a routine for each workout in your split."}</p><a class="big" href="#split">Go to my split</a></div></section>`}
       <a class="fires" href="#workouts" aria-label="${plural(n, "week")} in a row. ${did.length ? "Trained this week on " + E.join(did.map(x => x.name)) : "Not trained yet this week"}."><span class="wks">${n ? flame(n) : fire(false)}<span><b>${n}</b>${n === 1 ? "week" : "weeks"}</span></span><span class="dys">${week.map(x => `<span${x.k === td ? ' class="now"' : ""}>${fire(on.has(x.k))}${x.name[0]}</span>`).join("")}</span></a>
-      ${todo.length ? `<a class="big${left.length ? "" : " alt"}" id="check" href="#checkin">${left.length ? "Check in" : "Change today's check-in"}</a>` : '<p class="big alt idle">No sore spots to check today</p>'}</div>`;
+      ${todo.length ? `<a class="quiet" id="check" href="#checkin"><span>${left.length ? "Check in" : "Change today's check-in"}</span>${left.length ? `<small>${plural(left.length, "muscle")} to rate</small>` : ""}<i class="chev r" aria-hidden="true"></i></a>` : '<p class="quiet idle">No sore spots to check today</p>'}</div>`;
   }
 
   /* ---------- the cards on Home ---------- */
@@ -212,12 +220,12 @@
   const deckCards = () => [...view.querySelectorAll(".wcard")];
   /* put each card in its place: 0 is the front, whole numbers are places to the side, and a drag moves them all by part of a place */
   function lay(drag = 0, glide = true) {
-    const C = deckCards(), n = C.length, lim = Math.min(n / 2, 2.5);
+    const C = deckCards(), n = C.length, lim = Math.min(n / 2, 2.4);
     C.forEach((el, i) => {
       let p = ((i - deckAt) % n + n) % n; if (p > n / 2) p -= n;
       const front = p === 0; if (n === 2 && !front && drag > 0) p -= 2;
       p += drag; if (n > 2) { if (p > n / 2) p -= n; if (p < -n / 2) p += n; }
-      const a = Math.abs(p), was = +el.dataset.p || 0, x = Math.sign(p) * (a < 1 ? a * 30 : 30 + (a - 1) * 21);
+      const a = Math.abs(p), was = +el.dataset.p || 0, x = Math.sign(p) * (a < 1 ? a * 24.5 : 24.5 + (a - 1) * 10);
       el.classList.toggle("still", !glide || Math.abs(was - p) > 1.6); el.dataset.p = p;
       el.style.transform = `translateX(calc(-50% + ${x.toFixed(1)}%)) scale(${(1 - 0.14 * Math.min(a, 2.5)).toFixed(3)})`;
       el.style.opacity = n <= 2 ? 1 : Math.max(0, Math.min(1, (lim - a) * 3)).toFixed(2); el.style.zIndex = Math.round(20 - a * 6);
@@ -233,7 +241,7 @@
     if (i !== deckAt) {
       const c = deal(), id = c.list[i].day.id;
       S.pick = i === c.first ? null : { d: E.ymd(Date.now()), id, t: Date.now() }; calm(); save(); deckAt = i;
-      const to = deal(); deckCards().forEach((el, k) => { const t = tagOf(to, k), g = el.querySelector(".tag"); g.className = "tag " + t[0]; g.textContent = t[1]; });
+      const to = deal(); deckCards().forEach((el, k) => { el.querySelector(".tag").textContent = tagText(tagOf(to, k)); });
       $("#under").innerHTML = underCards(to);
     }
     lay(); if (focus) deckCards()[i].querySelector("a").focus({ preventScroll: true });
@@ -788,11 +796,14 @@
   }
 
   /* ---------- progress ---------- */
-  const SPANS = [[7, "Week"], [30, "Month"], [91, "3 months"], [365, "Year"]], spans = {}, shut = new Set();
+  const SPANS = [[7, "Week"], [30, "Month"], [91, "3 months"], [365, "Year"]], spans = {};
   /* opens on the shortest period with enough readings to be worth drawing */
   const spanOf = (k, pts) => spans[k] || (SPANS.slice(1).find(([d]) => T.within(pts, d).length >= 4) || [365])[0];
   const spanSeg = (k, on, list = SPANS) => `<div class="seg wide" role="group" aria-label="Period">${list.map(([d, n]) => `<button type="button" id="s-${k}-${d}" data-span="${k}" data-v="${d}" ${pressed(d === on)}>${n}</button>`).join("")}</div>`;
-  const fold = (name, body, side = "") => `<details class="glass fold" data-tile="${name}"${shut.has(name) ? "" : " open"}><summary><h2 class="label">${name}</h2>${side}<i class="chev" aria-hidden="true"></i></summary>${body}</details>`;
+  /* A row in a list that opens in place. lines holds the names of the open ones. side: what it says on the right. */
+  const lines = new Set(["Weight"]);
+  const line = (name, left, side, body, id = "") => `<details class="lrw" data-tile="${name}"${id && ` id="${id}"`}${lines.has(name) ? " open" : ""}><summary><span class="lnn">${left}</span>${side}<i class="chev" aria-hidden="true"></i></summary><div class="lnb">${body}</div></details>`;
+  const says = t => `<span class="lnv">${t}</span>`;
   /* good: 1 when up is good, -1 when down is, 0 when neither */
   const moved = (by, text, good = 0, flat = 0.05) => { const d = by > flat ? 1 : by < -flat ? -1 : 0; return `<span class="mv ${!d || !good ? "" : d === good ? "u" : "d"}">${d > 0 ? "↑" : d < 0 ? "↓" : "→"} ${d ? text(Math.abs(by)) : "No change"}</span>`; };
   /* ---------- what needs Hevy Pro ---------- */
@@ -804,61 +815,67 @@
   /* what each locked tile would show: name, what it's for, what to log, and the shape and colour of the example behind the frost */
   const PROS = {
     fat: ["Body fat", "your body fat % over time, and how much fat that is", "body fat %", "M0 14C40 20 60 40 100 38S170 66 210 62 270 84 320 82", "#d7a8ff"],
-    lean: ["Lean mass", "whether you're keeping or building lean mass", "body fat %", "M0 82C50 80 70 60 110 64S180 40 220 44 280 22 320 20", "#7ee0b0"],
-    mix: ["Fat and lean change", "how much of your weight change was fat and how much was lean", "body fat %", "M0 28H250M0 66H130", "#d7a8ff"],
+    lean: ["Lean mass", "whether you're keeping or building lean mass, and how much of your weight change was fat", "body fat %", "M0 82C50 80 70 60 110 64S180 40 220 44 280 22 320 20", "#7ee0b0"],
     tape: ["More tape measurements", "your chest, shoulders, arms, hips and legs over time", "them", "M0 74C40 70 80 72 120 52S200 48 240 30 290 28 320 18", "#ffb86b"]
   };
-  const proTile = k => { const [name, , , d, c] = PROS[k]; return `<section class="glass prt"><div class="lph"><h2 class="label">${name}</h2><button type="button" class="qm" id="pq-${k}" data-locked="${k}" aria-haspopup="dialog" aria-label="Why ${name.toLowerCase()} is locked">?</button></div>
-    <button type="button" class="frost" id="pf-${k}" data-locked="${k}" aria-haspopup="dialog"><svg class="eg" viewBox="0 0 320 96" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${c}" stroke-width="${k === "mix" ? 16 : 6}" stroke-linecap="round"/></svg><span class="fro">${LOCK}<b>Hevy Pro feature</b></span></button></section>`; };
+  /* a locked row: the example behind frost, a padlock, and a "?" that says what it needs */
+  const proLine = k => { const [name, , , d, c] = PROS[k]; return `<button type="button" class="lrw lkd" id="pf-${k}" data-locked="${k}" aria-haspopup="dialog"><span class="lnn">${name}<small>Hevy Pro feature</small></span><span class="frost"><svg class="eg" viewBox="0 0 320 96" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${c}" stroke-width="14" stroke-linecap="round"/></svg>${LOCK}</span><b class="qm" aria-hidden="true">?</b></button>`; };
   function lockSheet() {
     const [name, does, log] = PROS[sheet.locked];
     return `<div class="shh"><h2 id="sht">${name} needs Hevy Pro</h2>${CLOSE}</div><p class="small">This tile shows ${does}. Hevy's free plan only records your weight and waist.</p>
       <p class="small" style="margin-top:12px">With Hevy Pro, log ${log} under Measures in Hevy and it appears here.</p>${upgrade(true)}
       ${D.pro === false ? '<p class="small" style="margin-top:14px;text-align:center">Just upgraded? Refresh from the top of the page.</p>' : '<button type="button" class="big alt" id="pro-yes">I already have Pro</button>'}<button type="button" class="more2" data-x>Not now</button>`;
   }
-  /* a chart with its period buttons, and the change over that period */
-  function track(k, pts, { say, gap = say, good = 0, color, label, ref, refText }) {
-    const d = spanOf(k, pts), p = T.within(pts, d), name = SPANS.find(q => q[0] === d)[1].toLowerCase();
-    return `<p class="small">${p.length > 1 ? moved(p[p.length - 1].v - p[0].v, gap, good) + ` over the ${name === "3 months" ? "last 3 months" : "last " + name}, from ${p.length} readings` : "Not enough readings in this period."}</p>${spanSeg(k, d)}${p.length > 1 ? T.chart(p.map(q => ({ t: T.at(q.d), v: q.v })), { color, say, day: shortDay, label, ref, refText }) : ""}`;
-  }
   const shortDay = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const latest = p => p[p.length - 1], pc = v => num(Math.round(v * 10) / 10) + "%";
-  /* the top tile: what each metric says about the chosen phase */
-  function phaseTile(fat, lean) {
-    if (!S.phase) return `<section class="glass"><h2 class="label">How you're getting on</h2><div class="val">No phase set yet</div><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your ${hasPro() ? "weight, body fat, lean mass" : "weight"} and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`;
-    const name = PH[S.phase][0], { last, weeks } = pace(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(strength().lifts, level).change, workouts: D.workouts }), pro = hasPro(), miss = o.missing.filter(m => pro || !/fat|lean/.test(m));
-    const sign = v => v > 0 ? "+" : v < 0 ? "−" : "", fmt = { weight: v => sign(v) + mass(Math.abs(v), 2) + " a week", fat: (v, n) => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points in " + n + " weeks", lean: (v, n) => sign(v) + mass(Math.abs(v)) + " in " + n + " weeks", strength: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points on last month", training: v => num(Math.round(v * 10) / 10) + " sessions a week" };
-    const list = a => E.join(a.map(r => r.name.toLowerCase())), cap = t => t[0].toUpperCase() + t.slice(1), head = { "On track": `Your ${name.toLowerCase()} is on track`, "Mostly on track": `Your ${name.toLowerCase()} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name.toLowerCase()}`, "Not enough data yet": "Not enough data yet" };
+  /* a small line of the period, with no labels */
+  function spark(p, color) {
+    if (p.length < 2) return "";
+    const v = p.map(q => q.v), lo = Math.min(...v), hi = Math.max(...v), a = T.at(p[0].d), b = T.at(latest(p).d);
+    return `<svg class="spk" viewBox="0 0 62 30" aria-hidden="true"><path d="M${p.map(q => `${(3 + (T.at(q.d) - a) / ((b - a) || 1) * 56).toFixed(1)} ${(hi === lo ? 15 : 27 - (q.v - lo) / (hi - lo) * 24).toFixed(1)}`).join("L")}" stroke="${color}"/></svg>`;
+  }
+  /* One measurement in the list on Progress. d: the period in days. row: what T.overview says about it for the phase. none: what to log when there's nothing. */
+  function bodyLine(name, pts, { d, say, gap = say, color = "#7cc4ff", row, judged = "", ref, refText, none, key = name, top = "", notes = [], after = "" }) {
+    if (!pts.length) return line(key, name, says("<small>No readings</small>"), `<p class="small">${none}</p>`);
+    const p = T.within(pts, d), last = latest(pts), when = shortDay(T.at(last.d)), n = SPANS.find(q => q[0] === d)[1].toLowerCase(), change = p.length > 1 ? moved(latest(p).v - p[0].v, gap) : "";
+    return line(key, `${name}${row ? `<small class="${row.tone || "ok"}">${row.word}</small>` : ""}`, `${spark(p, color)}${says(`<b>${say(last.v)}</b><small>${change || "on " + when}</small>`)}`, `${top}<p class="small">${change ? `${change} over the last ${n}, from ${p.length} readings. Latest on ${when}.` : "Not enough readings in this period."}</p>
+      ${p.length > 1 ? T.chart(p.map(q => ({ t: T.at(q.d), v: q.v })), { color, say, day: shortDay, label: name, ref, refText }) : ""}${[judged, ...notes].filter(Boolean).map(t => `<p class="small">${t}</p>`).join("")}${after}`);
+  }
+  /* what the numbers say about the chosen phase, for the top of the page and the words beside each one */
+  function verdict(fat, lean) {
+    if (!S.phase) return null;
+    const name = PH[S.phase][0].toLowerCase(), o = T.overview({ phase: S.phase, weight: weights(), fat, lean, strength: T.strength(strength().lifts, level).change, workouts: D.workouts }), sign = v => v > 0 ? "+" : v < 0 ? "−" : "";
+    const list = a => { const t = E.join(a.map(r => r.name.toLowerCase())); return t[0].toUpperCase() + t.slice(1); }, are = a => a.length > 1 ? "are" : "is";
+    const head = { "On track": `Your ${name} is on track`, "Mostly on track": `Your ${name} is mostly on track`, Mixed: "Some good signs, some to watch", "Off track": `Your weight is going the wrong way for a ${name}`, "Not enough data yet": "Not enough data yet" };
     if (S.phase === "maintain") Object.assign(head, { "On track": "You're holding steady", "Mostly on track": "You're mostly holding steady" });
-    return fold("How you're getting on", `<div class="val">${head[o.sum[1]]}</div>
-      ${o.good.length || o.off.length ? `<p class="small">${o.good.length ? "Going well: " + list(o.good) + ". " : ""}${o.off.length ? "Worth watching: " + list(o.off) + "." : ""}</p>` : ""}
-      ${o.rows.map(r => `<div class="rm"><span>${r.name}<small>${fmt[r.key](r.by, r.weeks)}</small></span><b class="says"><i class="rq ${r.tone}"></i>${r.word}</b></div>`).join("")}${pro ? "" : `<div class="rm"><span>Body fat and lean mass</span><button type="button" class="prb" id="pb-fat" data-locked="fat" aria-haspopup="dialog">${LOCK}Hevy Pro</button></div>`}
-      ${miss.length ? `<p class="small">${cap(E.join(miss))} ${miss.length > 1 ? "need" : "needs"} more recent readings in Hevy before ${miss.length > 1 ? "they" : "it"} can be judged.</p>` : ""}
-      ${S.goal && last ? `<p class="small">${toGoal(last)}${weeks ? ", about " + plural(weeks, "week") + " away at this pace" : ""}.</p>` : ""}
-      <p class="small">${PH[S.phase][1]} <a href="#settings-phase">Change phase or goal</a></p>`, `<span class="pill ${o.sum[0]}">${name}</span>`);
+    const row = k => o.rows.find(r => r.key === k), miss = o.missing.filter(m => hasPro() || !/fat|lean/.test(m)), said = { fat: v => sign(v) + num(Math.abs(Math.round(v * 10) / 10)) + " points", lean: v => sign(v) + mass(Math.abs(v)) };
+    return { row, head: head[o.sum[1]], why: [o.good.length && `${list(o.good)} ${are(o.good)} going well.`, o.off.length && `${list(o.off)} ${are(o.off)} worth watching.`].filter(Boolean).join(" "),
+      judged: k => { const r = row(k); return !r ? "" : k === "weight" ? `You're ${Math.abs(r.by) < 0.05 ? "holding steady" : `${r.by > 0 ? "gaining" : "losing"} about ${mass(Math.abs(r.by), 2)} a week`}. ${PH[S.phase][1]}` : `${r.word}: ${said[k](r.by)} along the trend of the last ${plural(r.weeks, "week")}.`; },
+      miss: miss.length ? `${miss.join().replace(/^./, c => c.toUpperCase()).replace(/,(?=[^,]*$)/, " and ").replace(/,/g, ", ")} ${miss.length > 1 ? "need" : "needs"} more recent readings in Hevy before ${miss.length > 1 ? "they" : "it"} can be judged.` : "" };
   }
-  function madeOf() {
-    const list = SPANS.slice(1), n = spans.mix || (list.find(([d]) => T.split(D.body, d).fat != null) || [91])[0], m = T.split(D.body, n), seg = spanSeg("mix", n, list);
-    if (m.fat == null) return fold("Fat and lean change", `${seg}<p class="small">Needs at least three body fat readings, each within three days of a weigh-in, covering half of this period. Found ${m.n}${m.n > 1 ? ", covering " + plural(m.span, "day") : ""}.</p>`);
+  /* how much of a change in weight was fat, and how much lean */
+  function madeOf(d) {
+    const n = Math.max(30, d), m = T.split(D.body, n), name = SPANS.find(q => q[0] === n)[1].toLowerCase(), top = `<h3 class="label">Fat and lean change, last ${name}</h3>`;
+    if (m.fat == null) return `${top}<p class="small">Needs at least three body fat readings, each within three days of a weigh-in, covering half of this period. Found ${m.n}${m.n > 1 ? ", covering " + plural(m.span, "day") : ""}.</p>`;
     const mx = Math.max(Math.abs(m.fat), Math.abs(m.lean), 0.1), row = (t, v, good, c) => `<div class="mix"><span>${t}</span><span class="bar"><i style="width:${Math.abs(v) / mx * 100}%;background:${c}"></i></span><b>${moved(v, x => mass(x), good)}</b></div>`;
-    return fold("Fat and lean change", `<div class="val">${m.share == null ? (m.fat < -0.05 && m.lean > 0.05 ? "Fat down, lean up" : m.fat > 0.05 && m.lean < -0.05 ? "Fat up, lean down" : "Little overall change") : m.total < 0 ? m.share + "% of the loss was fat" : 100 - m.share + "% of the gain was lean"}</div>${seg}${row("Fat", m.fat, -1, "#d7a8ff")}${row("Lean", m.lean, 1, "#7ee0b0")}
-      <p class="small">Worked out from your weight and body fat % over ${plural(m.span, "day")}. Lean includes water, and body fat readings are rough, so trust longer periods more.</p>`);
+    return `${top}<div class="val">${m.share == null ? (m.fat < -0.05 && m.lean > 0.05 ? "Fat down, lean up" : m.fat > 0.05 && m.lean < -0.05 ? "Fat up, lean down" : "Little overall change") : m.total < 0 ? m.share + "% of the loss was fat" : 100 - m.share + "% of the gain was lean"}</div>${row("Fat", m.fat, -1, "#d7a8ff")}${row("Lean", m.lean, 1, "#7ee0b0")}
+      <p class="small">Worked out from your weight and body fat % over ${plural(m.span, "day")}. Lean includes water, and body fat readings are rough, so trust longer periods more.</p>`;
   }
-  function strengthTile() {
+  const wordOf = r => r ? `<span class="wrd ${r.tone || "ok"}">${r.word}</span>` : "";
+  function strengthTile(row) {
     const { lifts, bests } = strength(), s = T.strength(lifts, level), seen = new Set(), pbs = bests.filter(b => Date.now() - new Date(b.t) < 90 * 864e5 && !seen.has(b.id) && seen.add(b.id)).slice(0, 4);
-    return fold("Strength", `${s.score != null ? `<div class="score"><b>${s.score}</b><p class="small">out of 100, averaged across your ${s.main.length === 1 ? "main lift" : s.main.length + " main lifts"} against your bodyweight.${s.change != null ? " " + moved(s.change, x => num(Math.round(x * 10) / 10) + " points", 1, 0.5) + " on the month before." : ""}</p></div>` : bodyweight() ? '<p class="small">A score appears once you\'ve logged a main lift such as bench, squat, deadlift or row.</p>' : '<p class="small">Log your weight in Hevy, or <a href="#settings">add it in Settings</a>, to get a strength score.</p>'}
+    return `<section class="glass list" id="strength"><div class="score">${s.score != null ? `<b>${s.score}</b>` : ""}<div><div class="hdr"><h2>Strength</h2>${wordOf(row)}</div>${s.score != null ? `<p class="small">${s.change != null ? moved(s.change, x => num(Math.round(x * 10) / 10) + " points", 1, 0.5) + " on the month before. " : ""}Out of 100, across your ${s.main.length === 1 ? "main lift" : s.main.length + " main lifts"} for your bodyweight.</p>` : bodyweight() ? '<p class="small">A score appears once you\'ve logged a main lift such as bench, squat, deadlift or row.</p>' : '<p class="small">Log your weight in Hevy, or <a href="#settings-you">add it in Settings</a>, to get a strength score.</p>'}</div></div>
       ${s.movers.length ? `<h3 class="label">Biggest movers, 30 days</h3>${s.movers.map(m => `<div class="rm"><span>${esc(m.title)}</span><b>${moved(m.by, x => m.reps1 ? plural(x, "rep") : mass(x), 1, m.reps1 ? 0 : 1)}</b></div>`).join("")}` : ""}
-      <h3 class="label">Recent bests, estimated one-rep max</h3>${pbs.map(b => `<div class="rm"><span>${esc(b.title)}<small>${date(b.t)}${b.weight ? `, ${wt(b.weight)} × ${b.reps}` : ""}</small></span><b>${b.reps1 ? plural(b.v, "rep") : (Standards.adds(b.title) ? "+" : "") + mass(b.v)}</b></div>`).join("") || '<p class="small">None in the last 90 days.</p>'}`);
+      ${line("Recent bests", "Recent bests", says(`<small>${pbs.length ? shortDay(pbs[0].t) : "None yet"}</small>`), `<p class="small">Estimated one-rep max, last 90 days.</p>${pbs.map(b => `<div class="rm"><span>${esc(b.title)}<small>${date(b.t)}${b.weight ? `, ${wt(b.weight)} × ${b.reps}` : ""}</small></span><b>${b.reps1 ? plural(b.v, "rep") : (Standards.adds(b.title) ? "+" : "") + mass(b.v)}</b></div>`).join("") || '<p class="small">None in the last 90 days.</p>'}`)}</section>`;
   }
-  function consistencyTile() {
+  function consistencyTile(row) {
     const now = Date.now(), m = E.monday(now), key = t => E.ymd(E.monday(t)), weeks = [...Array(12)].map((_, i) => { const d = new Date(m); d.setDate(d.getDate() - 7 * (11 - i)); return E.ymd(d); });
     const L = days(), recent = D.workouts.filter(w => key(w.start_time) >= weeks[0]).map(w => ({ k: key(w.start_time), day: E.dayOf(w, L, D.routines, tpl) })), n = weeks.map(k => recent.filter(w => w.k === k).length), mx = Math.max(5, ...n), n0 = E.streak(D.workouts, now);
-    const say = i => (i === 11 ? "This week" : "Week of " + day(weeks[i])) + ": " + plural(n[i], "session"), top = E.newestFirst(D.workouts);
-    return fold("Consistency", `<p class="small">Sessions a week over the last 12 weeks, ${num(Math.round(n.reduce((a, b) => a + b, 0) / 12 * 10) / 10)} on average.</p>
-      <svg class="line" viewBox="0 0 320 118" role="img" aria-label="Sessions a week, oldest first: ${n.join(", ")}" data-pts="${esc(JSON.stringify(n.map((c, i) => [22.5 + i * 25, 92 - c / mx * 74, say(i)])))}">${n.map((c, i) => `<rect x="${14 + i * 25}" y="${92 - Math.max(2, c / mx * 74)}" width="17" height="${Math.max(2, c / mx * 74)}" rx="4" fill="${i === 11 ? "#fff" : "#7cc4ff"}" opacity=".85"/><text x="${22.5 + i * 25}" y="${86 - c / mx * 74}" text-anchor="middle">${c}</text>`).join("")}<text x="14" y="112">${day(weeks[0])}</text><text x="306" y="112" text-anchor="end">This week</text></svg>
-      ${L.length ? `<h3 class="label">By workout</h3>${L.map(d => {
-        const last = top.find(w => E.dayOf(w, L, D.routines, tpl) === d), a = last ? E.daysAgo(last.start_time, now) : null, c = weeks.map(k => recent.some(w => w.k === k && w.day === d)), st = a == null ? ["none", "Not done yet"] : a > 21 ? ["low", "Neglected"] : a > 7 ? ["mid", "Slipping"] : ["", "On track"];
-        return `<div class="cr">${mark(d)}<div><b>${esc(d.name)}</b><small>${plural(recent.filter(w => w.day === d).length, "session")}${last ? ", last " + ago(last.start_time) : ""}</small></div><span class="pill ${st[0]}">${st[1]}</span><span class="cw" aria-hidden="true">${c.map(x => `<i${x ? ` style="background:${d.color}"` : ""}></i>`).join("")}</span></div>`; }).join("")}` : ""}`, n0 ? `<span class="pill mid">${plural(n0, "week")} in a row</span>` : "");
+    const say = i => (i === 11 ? "This week" : "Week of " + day(weeks[i])) + ": " + plural(n[i], "session"), top = E.newestFirst(D.workouts), avg = Math.round(n.reduce((a, b) => a + b, 0) / 12 * 10) / 10;
+    const by = L.map(d => { const last = top.find(w => E.dayOf(w, L, D.routines, tpl) === d), a = last ? E.daysAgo(last.start_time, now) : null; return { d, last, st: a == null ? ["none", "Not done yet"] : a > 21 ? ["low", "Neglected"] : a > 7 ? ["mid", "Slipping"] : ["", "On track"] }; }), off = by.filter(x => x.st[0]).length;
+    return `<section class="glass list" id="consistency"><div class="hdr"><h2>${num(avg)} ${avg === 1 ? "session" : "sessions"} a week</h2>${wordOf(row)}</div><p class="small">Last 12 weeks${n0 ? `, ${plural(n0, "week")} in a row` : ""}</p>
+      <svg class="line" viewBox="0 0 320 118" role="img" aria-label="Sessions a week, oldest first: ${n.join(", ")}" data-pts="${esc(JSON.stringify(n.map((c, i) => [22.5 + i * 25, 92 - c / mx * 74, say(i)])))}">${n.map((c, i) => `<rect x="${14 + i * 25}" y="${92 - Math.max(2, c / mx * 74)}" width="17" height="${Math.max(2, c / mx * 74)}" rx="4" fill="${i === 11 ? "#d7a8ff" : "#7cc4ff"}"/><text x="${22.5 + i * 25}" y="${86 - c / mx * 74}" text-anchor="middle">${c}</text>`).join("")}<text x="14" y="112">${day(weeks[0])}</text><text x="306" y="112" text-anchor="end">This week</text></svg>
+      ${L.length ? line("By workout", "By workout", says(`<small>${off ? `${off} to catch up on` : "All on track"}</small>`), by.map(({ d, last, st }) => `<div class="cr">${mark(d)}<div><b>${esc(d.name)}</b><small>${plural(recent.filter(w => w.day === d).length, "session")}${last ? ", last " + ago(last.start_time) : ""}</small></div><span class="pill ${st[0]}">${st[1]}</span><span class="cw" aria-hidden="true">${weeks.map(k => `<i${recent.some(w => w.k === k && w.day === d) ? ` style="background:${d.color}"` : ""}></i>`).join("")}</span></div>`).join("")) : ""}</section>`;
   }
   let tape = null, rtm = null;
   /* how long each muscle really takes, whether that's changing, and the workouts behind it */
@@ -875,23 +892,26 @@
     /* the line under it: the dot is the default, and 36 hours away from it reaches the end */
     const far = Math.abs(t.off), dir = t.off < 0 ? "u" : "d", from = t.way == null ? "" : `${t.rest ? "Next time" : "Lately"}, ${far ? `${plural(far, "hour")} ${t.off < 0 ? "quicker" : "slower"} than` : "the same as"} your default${t.rest ? "" : ` for ${plural(t.lateSets, "set")}`}`;
     const go = t.way == null ? "" : `<b class="${t.way < 0 ? "u" : t.way ? "d" : ""}">${t.way > 0 ? "Going up" : t.way ? "Going down" : "Staying the same"}.</b> `;
-    return fold("Recovery times", `<div class="chips" role="group" aria-label="Muscle">${E.MUSCLES.map(k => `<button type="button" class="chip" id="rt-${k}" data-rtm="${k}" ${pressed(k === m)}>${k}${all[k].way == null ? "" : ` <span aria-hidden="true">${all[k].way > 0 ? "↑" : all[k].way ? "↓" : "→"}</span>`}</button>`).join("")}</div>
+    const known = E.MUSCLES.filter(k => all[k].way != null).length;
+    return line("Recovery times", "Recovery times", says(`<small>${known ? `${known} of ${E.MUSCLES.length} muscles` : "Still calculating"}</small>`), `<div class="chips" role="group" aria-label="Muscle">${E.MUSCLES.map(k => `<button type="button" class="chip" id="rt-${k}" data-rtm="${k}" ${pressed(k === m)}>${k}${all[k].way == null ? "" : ` <span aria-hidden="true">${all[k].way > 0 ? "↑" : all[k].way ? "↓" : "→"}</span>`}</button>`).join("")}</div>
       ${t.way == null ? `<div class="val">Still calculating…</div><p class="small">${why}</p>` : `<div class="rtt"><div><b>${t.avg}<abbr title="hours">h</abbr></b><small>average of ${x.rows.length} workouts</small></div><p>${go}${why}</p></div>
       <div class="rtl" aria-hidden="true">${far ? `<i class="${dir}" style="width:${Math.max(4, Math.min(50, far / 36 * 50))}%"></i>` : ""}</div><p class="rtc">${from}</p>`}
       <p class="small"><a href="#recovery-progress">Recovery time</a></p>`);
   }
   function progress() {
-    const pro = hasPro(), B = measures(), W = weights(), F = T.series(B, "fat_percent"), G = T.series(B, "lean_mass_kg"), P = T.parts(B), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G, good = { cut: -1, bulk: 1 }[S.phase] || 0;
-    const tapes = Object.keys(PARTS).filter(k => !/fat|lean/.test(k) && T.series(B, k).length), k = tapes.includes(tape) ? tape : tapes[0], M = k ? T.series(B, k) : [];
-    const off = D.bodyOff ? '<p class="small">Hevy isn\'t sharing your measurements yet. <a href="/oauth/login">Sign in again to allow it</a>.</p>' : null, none = t => off || `<p class="small">${t}</p>`, on = p => `<small>${shortDay(T.at(latest(p).d))}</small>`;
-    return page("Progress", "", `${phaseTile(F, lean)}
-      ${fold("Weight", W.length ? `<div class="val">${mass(latest(W).v, 2)}${on(W)}</div>${S.goal ? `<p class="small">${toGoal(latest(W).v)}</p>` : ""}${track("w", W, { say: v => mass(v, 2), gap: v => mass(v), good, label: "Weight", ref: S.goal, refText: S.goal ? "Goal " + mass(S.goal) : "" })}` : none("Log your weight under Measures in Hevy and it will be charted here."))}
-      ${!pro ? proTile("fat") : fold("Body fat", F.length ? `<div class="val">${pc(latest(F).v)}${on(F)}</div>${P.length ? `<p class="small">About ${mass(latest(P).fat)} of fat, from your weight and body fat %.</p>` : ""}${track("f", F, { say: pc, gap: v => num(Math.round(v * 10) / 10) + " points", good: -1, color: "#d7a8ff", label: "Body fat" })}` : none("Log your body fat % under Measures in Hevy and it will be charted here."))}
-      ${!pro ? proTile("lean") : fold("Lean mass", lean.length ? `<div class="val">${mass(latest(lean).v)}${on(lean)}</div><p class="small">${est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."}</p>${track("l", lean, { say: v => mass(v), good: 1, color: "#7ee0b0", label: "Lean mass" })}` : none("Needs lean mass, or a weight and body fat % close together, in Hevy."))}
-      ${!pro ? proTile("mix") : W.length && F.length ? madeOf() : ""}
-      ${k ? fold("Tape measurements", `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div><div class="val">${length(latest(M).v)}${on(M)}</div>${track("t", M, { say: length, label: PARTS[k][0], color: "#ffb86b" })}`) : ""}${pro ? "" : proTile("tape")}
-      ${recoveryTrends()}${strengthTile()}${consistencyTile()}
-      ${fold("Past recaps", Recaps.past())}
+    const pro = hasPro(), B = measures(), W = weights(), F = T.series(B, "fat_percent"), G = T.series(B, "lean_mass_kg"), P = T.parts(B), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G;
+    const tapes = Object.keys(PARTS).filter(k => !/fat|lean/.test(k) && T.series(B, k).length), k = tapes.includes(tape) ? tape : tapes[0], M = k ? T.series(B, k) : []; /* waist comes first */
+    const d = spanOf("all", W.length > 1 ? W : F), v = verdict(F, lean), row = k => v && v.row(k), judged = k => v ? v.judged(k) : "", weeks = pace().weeks, kg = W.length && latest(W).v;
+    const goal = S.goal && kg ? `${toGoal(kg)}${weeks ? ", about " + plural(weeks, "week") + " away at this pace" : ""}.` : "", none = !W.length && !F.length && !G.length && !k;
+    return page(v ? v.head : "Progress", v ? v.why : "", `${v ? `<div class="phl">${v.miss ? `<p class="small">${v.miss}</p>` : ""}${goal ? `<p class="small">${goal}</p>` : ""}<p>Your phase: <b>${PH[S.phase][0]}</b><a href="#settings-phase" aria-label="Change your phase">Change</a></p></div>`
+        : `<section class="glass"><h2>No phase set yet</h2><p class="small">Tell Gradatim+ whether you're cutting, maintaining or bulking, and this will show what your ${pro ? "weight, body fat, lean mass" : "weight"} and strength say about it.</p><a class="big" href="#settings-phase">Choose a phase in Settings</a></section>`}
+      ${D.bodyOff && none ? '<section class="glass" id="body"><h2>Body measurements</h2><p class="small">Hevy isn\'t sharing your measurements yet. <a href="/oauth/login">Sign in again to allow it</a>.</p></section>' : `${none ? "" : spanSeg("all", d)}<section class="glass list" id="body" aria-label="Body">
+      ${bodyLine("Weight", W, { d, say: v => mass(v, 2), gap: v => mass(v), row: row("weight"), judged: judged("weight"), ref: S.goal, refText: S.goal ? "Goal " + mass(S.goal) : "", none: "Log your weight under Measures in Hevy and it will be charted here.", notes: [!v && goal] })}
+      ${!pro ? proLine("fat") : bodyLine("Body fat", F, { d, say: pc, gap: v => num(Math.round(v * 10) / 10) + " points", color: "#d7a8ff", row: row("fat"), judged: judged("fat"), none: "Log your body fat % under Measures in Hevy and it will be charted here.", notes: [P.length && `About ${mass(latest(P).fat)} of fat, from your weight and body fat %.`] })}
+      ${!pro ? proLine("lean") : bodyLine("Lean mass", lean, { d, say: v => mass(v), color: "#7ee0b0", row: row("lean"), judged: judged("lean"), none: "Needs lean mass, or a weight and body fat % close together, in Hevy.", notes: [est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."], after: W.length && F.length ? madeOf(d) : "" })}
+      ${k ? bodyLine(PARTS[k][0], M, { key: "Tape", d, say: length, color: "#ffb86b", top: tapes.length > 1 ? `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div>` : "" }) : ""}${pro ? "" : proLine("tape")}</section>`}
+      ${strengthTile(row("strength"))}${consistencyTile(row("training"))}
+      <section class="glass list">${recoveryTrends()}${line("Past recaps", "Past recaps", says(`<small>${Recaps.newest() || "None yet"}</small>`), Recaps.past())}</section>
       <p class="foot">Tap or slide along a chart to read a value. These are training estimates, not medical advice.</p>`);
   }
 
@@ -1205,10 +1225,10 @@
   const TOPWHY = "Some people start an exercise with one heavy set, called a top set, then do lighter ones. If you do, tap the heavy one. If not, just carry on. The pencil changes the sets.";
   function topSets() {
     const L = topDays(), d = L[tp.i], next = tp.walk && L[tp.i + 1];
-    return page(tp.walk ? "Pick your top sets" : esc(d.name) + " top sets", TOPWHY, `${tp.walk ? walked(tp.i, L.length, "") : ""}${setPicker(d)}
+    return page(tp.walk ? "Pick your top sets" : esc(d.name) + " top sets", TOPWHY, `${tp.walk ? walked(tp.i, L.length) : ""}${setPicker(d)}
       <button type="button" class="big" id="tp-next">${next ? "Next: " + esc(next.name) : "Done"}</button>${tp.walk && tp.i ? `<button type="button" class="big alt" id="tp-prev">Back to ${esc(L[tp.i - 1].name)}</button>` : ""}`, tp.walk ? "" : '<button type="button" class="back" id="tp-out">My split</button>');
   }
-  const walked = (i, n, step) => `<p class="step">${step}Day ${i + 1} of ${n}</p><div class="walk" aria-hidden="true">${Array.from({ length: n }, (_, j) => `<i${j <= i ? ' class="on"' : ""}></i>`).join("")}</div>`;
+  const walked = (i, n) => `<p class="step">Day ${i + 1} of ${n}</p><div class="walk" aria-hidden="true">${Array.from({ length: n }, (_, j) => `<i${j <= i ? ' class="on"' : ""}></i>`).join("")}</div>`;
 
   /* ---------- setup: three questions about the person (S.draft.ask), then 1. pick workouts, 2. link routines, 3. pick top sets (S.draft.step) ---------- */
   /* The questions are only for someone new. Answers go straight into S, as in Settings; the draft only remembers "Rather not say" (nosex) and a style picked by hand (own). */
@@ -1232,34 +1252,38 @@
   const YEARS = () => { const y = new Date().getFullYear(); return [y - 100, y - 13]; }, HEAVY = [30, 300];
   /* the way on from About you, or what's still missing. typed: what's in the boxes, to explain an answer that can't be right. */
   function askGo(typed = {}) {
-    const [a, b] = YEARS(), lim = HEAVY.map(kg => Math.round(kg * (S.unit === "lb" ? LB : 1))), lack = [S.sex || S.draft.nosex ? "" : "male or female", S.born ? "" : "your year of birth", bodyweight() ? "" : "your bodyweight"].filter(Boolean);
-    return !lack.length ? '<button type="button" class="big" id="next">Next: your goal</button>' : `<p class="foot" role="status">${!S.born && String(typed.born || "").length > 3 ? `Your year of birth needs to be between ${a} and ${b}.` : !bodyweight() && typed.bw && S.born ? `Your bodyweight needs to be between ${lim[0]} and ${lim[1]} ${S.unit}.` : `Add ${E.join(lack)} to carry on.`}</p>`;
+    const [a, b] = YEARS(), lim = HEAVY.map(kg => Math.round(kg * (S.unit === "lb" ? LB : 1))), lack = [S.sex || S.draft.nosex ? "" : "Choose who to compare with", S.born ? "" : "Add your year of birth", bodyweight() ? "" : "Add your bodyweight"].filter(Boolean);
+    const hint = !lack.length ? "" : !S.born && String(typed.born || "").length > 3 ? `Your year of birth needs to be between ${a} and ${b}.` : !bodyweight() && typed.bw && S.born ? `Your bodyweight needs to be between ${lim[0]} and ${lim[1]} ${S.unit}.` : `${lack[0]} to carry on.`;
+    return onward("Next: your goal", hint);
   }
-  const full = (title, body, back = "") => page(title, "", body, `${back}<p class="step">Step ${S.draft.ask} of 6</p>`).replace('class="in"', 'class="in full"');
+  /* Every step of setup: how far along it is, the step itself, and the way on, which stays in view at the bottom.
+     hint: what's missing, which greys the button out. */
+  const onward = (label, hint = "", id = "next") => `${hint ? `<p class="nxh" role="status">${hint}</p>` : ""}<button type="button" class="big" id="${id}"${hint ? " disabled" : ""}>${label}</button>`;
+  const stage = (i, n, title, why, body, foot, { back = "", cls = "", id = "" } = {}) => `<div class="in stg ${cls}"><div class="prog">${back ? `<button type="button" class="prv" id="prev" aria-label="Back to ${back}">${ICO("M15 5l-7 7 7 7", 2)}</button>` : ""}<div class="walk" aria-hidden="true">${Array.from({ length: n }, (_, j) => `<i${j < i ? ' class="on"' : ""}></i>`).join("")}</div><span class="step"><span class="sr">Step </span>${i} of ${n}</span>${D.synced ? helpButton() : ""}</div>${alertBar()}
+    <header class="hd"><h1 tabindex="-1">${title}</h1>${why ? `<p class="why">${why}</p>` : ""}</header>${body}<div class="nx"${id && ` id="${id}"`}>${foot}</div></div>`;
   function ask() {
     const q = S.draft;
     if (q.ask === 1) {
       const kg = weighed(), sex = S.sex || (q.nosex ? "x" : null);
-      return page("About you", "This sets your strength levels, so your lifts are compared with people like you.", `<p class="step">Step 1 of 6</p>
-        <section class="glass"><h2>Units</h2><div class="seg wide" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
-        <section class="glass"><h2>Male or female</h2><p class="small">Levels are different for each.${sex === "x" ? " Yours will sit halfway between the two." : ""}</p><div class="seg wide" role="group" aria-label="Male or female">${[["m", "Male"], ["f", "Female"], ["x", "Rather not say"]].map(([k, n]) => `<button type="button" id="sex-${k}" data-sex="${k}" ${pressed(sex === k)}>${n}</button>`).join("")}</div></section>
-        <section class="glass"><div class="bw"><label for="born">Year you were born<small>Adjusts levels for your age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="e.g. 1990"></div></section>
-        <section class="glass"><div class="bw">${kg ? `<span>Bodyweight<small>Your latest in Hevy</small></span><b>${mass(kg)}</b>` : `<label for="bw">Bodyweight, ${S.unit}<small>Used until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="e.g. ${S.unit === "lb" ? 165 : 75}">`}</div></section>
-        <p class="foot">Kept in this browser only. You can change any of it in Settings.</p>
-        <div id="ask-go">${askGo()}</div><button type="button" class="big alt" id="bk-in">Import settings from a file</button>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}<button type="button" class="plain" id="leave">Sign out</button>`);
+      return stage(1, 6, "About you", "This sets your strength levels, so your lifts are compared with people like you.", `<section class="glass list you">
+        <div class="lrw col"><h2>Compare me with</h2><div class="seg wide" role="group" aria-label="Compare me with">${[["m", "Men"], ["f", "Women"], ["x", "Rather not say"]].map(([k, n]) => `<button type="button" id="sex-${k}" data-sex="${k}" ${pressed(sex === k)}>${n}</button>`).join("")}</div>${sex === "x" ? '<p class="small">Your levels will sit halfway between the two.</p>' : ""}</div>
+        <div class="lrw"><label class="lnn" for="born">Year you were born<small>Four digits, like 1990</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}"></div>
+        <div class="lrw"><span class="lnn">Units</span><div class="seg" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></div>
+        <div class="lrw">${kg ? `<span class="lnn">Bodyweight<small>Your latest in Hevy</small></span>${says(`<b>${mass(kg)}</b>`)}` : `<label class="lnn" for="bw">Bodyweight, ${S.unit}<small>Used until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}">`}</div></section>
+        <p class="foot">Kept in this browser only. Change it any time in Settings.</p>
+        <div class="alts"><button type="button" class="plain" id="bk-in">Import settings from a file</button><button type="button" class="plain" id="leave">Sign out</button></div>${bkSay ? `<p class="alert" id="bk-say" role="alert">${esc(bkSay)}</p>` : ""}`, askGo(), { id: "ask-go" });
     }
     if (q.ask === 2) {
       const ph = S.phase || "maintain", [head, lead, list] = GOALS[ph];
-      return full("Your goal", `${choices3("Phase", "phase", Object.entries(PH).map(([k, [n]]) => [k, n]), ph)}
+      return stage(2, 6, "Your goal", "", `${choices3("Phase", "phase", Object.entries(PH).map(([k, [n]]) => [k, n]), ph)}
         <div class="say"><div role="status"><h2>${head}</h2><p class="lead">${lead}</p></div>${aims(list().map(([i, ...t]) => [ICO(AIM[i], 2), ...t]))}
         ${ph === "maintain" ? "" : `<div class="bw"><label for="goal">Goal weight, ${S.unit}<small>Optional</small></label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>`}</div>
-        <button type="button" class="big" id="next">Next: progression style</button><button type="button" class="plain" id="unsure">Not sure? Choose later</button>`, '<button type="button" class="back" id="prev">About you</button>');
+`, `${onward("Next: progression style")}<button type="button" class="plain" id="unsure">Not sure? Choose later</button>`, { back: "About you", cls: "full" });
     }
     const fit = FITS[S.phase], [head, up, down] = BRIEF[S.style];
-    return full("Progression style", `${choices3("Progression style", "style", Object.entries(STYLE).map(([k, x]) => [k, x.name]), S.style, fit && fit[0])}
+    return stage(3, 6, "Progression style", "", `${choices3("Progression style", "style", Object.entries(STYLE).map(([k, x]) => [k, x.name]), S.style, fit && fit[0])}
       <div class="say"><div role="status"><h2>${head}</h2><p class="lead">${STYLE[S.style].say}</p></div>${aims([[UP, ...up], [DOWN, ...down]])}
-      ${fit ? `<p class="sug">${BULB}<span><b>${STYLE[fit[0]].name} is suggested while you're ${fit[1]}.</b> ${fit[2]}</span></p>` : ""}</div>
-      <button type="button" class="big" id="next">Next: choose workouts</button><button type="button" class="plain" id="prev">Back to your goal</button>`);
+      ${fit ? `<p class="sug">${BULB}<span><b>${STYLE[fit[0]].name} is suggested while you're ${fit[1]}.</b> ${fit[2]}</span></p>` : ""}</div>`, onward("Next: choose workouts"), { back: "your goal", cls: "full" });
   }
   /* until someone picks a style by hand, it follows the phase */
   const fitStyle = () => { if (!S.draft.own) S.style = S.phase ? FITS[S.phase][0] : "balanced"; };
@@ -1285,27 +1309,23 @@
   function setup() {
     if (!S.draft) S.draft = { step: 1, days: Split.start(D.workouts, D.routines, tpl), off: [], again: false, day: 0, tops: {}, ask: 1, nosex: false, own: false };
     if (S.draft.ask) return ask();
-    const q = S.draft, at = i => q.again ? `Step ${i} of 3` : `Step ${i + 3} of 6`, n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
+    const q = S.draft, at = q.again ? [q.step, 3] : [q.step + 3, 6], n = q.days.length, extra = `<button type="button" class="plain" id="${q.again ? "stop" : "leave"}">${q.again ? "Cancel" : "Sign out"}</button>`;
     if (q.step === 1) {
       const own = [...q.days, ...q.off].filter(d => !Split.READY_MADE.some(p => p.id === d.id)).sort((a, b) => a.id < b.id ? -1 : 1);
       const tiles = [...Split.READY_MADE.map(p => q.days.find(d => d.id === p.id) || q.off.find(d => d.id === p.id) || p), ...own];
-      return page("Which workouts do you do?", `Your split is the set of workouts you rotate through. Tap each one you do.${n && !q.again && D.routines.length ? " We've ticked the ones you already have in Hevy." : ""}`, `<p class="step">${at(1)}</p>
-        ${n ? "" : '<button type="button" class="big alt" style="margin-top:0" id="starter">Not sure? Start with Push, Pull and Legs</button>'}
+      return stage(...at, "Which workouts do you do?", `Your split is the set of workouts you rotate through. Tap each one you do.${n && !q.again && D.routines.length ? " We've ticked the ones you already have in Hevy." : ""}`, `${n ? "" : '<button type="button" class="big alt" style="margin-top:0" id="starter">Not sure? Start with Push, Pull and Legs</button>'}
         <div class="grid">${tiles.map(d => { const on = q.days.some(x => x.id === d.id); return `<button type="button" class="pk" id="k-${esc(d.id)}" data-toggle="${esc(d.id)}" style="--c:${d.color}" ${pressed(on)}${!on && n >= Split.MAX ? " disabled" : ""}>${mark(d)}<span>${esc(d.name)}${ABOUT[d.id] ? `<small>${ABOUT[d.id]}</small>` : ""}</span></button>`; }).join("")}
         <button type="button" class="pk new" id="new"${n >= Split.MAX ? " disabled" : ""}><span class="ti" style="--c:#fff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Make your own</span></button></div>
-        <p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : n ? plural(n, "workout") + " picked" : "Pick at least one to carry on."}</p>
-        ${n ? '<button type="button" class="big" id="next">Next: choose routines</button>' : ""}${q.again ? "" : '<button type="button" class="big alt" id="prev">Back to progression style</button>'}${extra}`);
+        ${n ? `<p class="foot" role="status">${n >= Split.MAX ? Split.MAX + " workouts is the most a split can have." : plural(n, "workout") + " picked"}</p>` : ""}${extra}`, onward("Next: choose routines", n ? "" : "Pick at least one to carry on."), { back: q.again ? "" : "progression style" });
     }
     const L = topDays(), lack = bare(q.days), ready = L.length > 0 && !lack.length;
     if (q.step === 3 && !ready) { q.step = 2; q.day = 0; } /* a routine has gone from Hevy since */
     if (q.step === 3) {
       q.day = Math.min(q.day, L.length - 1);
       const next = L[q.day + 1];
-      return page("Pick your top sets", TOPWHY, `${walked(q.day, L.length, at(3) + " · ")}${setPicker(L[q.day])}
-        <button type="button" class="big" id="${next ? "next" : "finish"}">${next ? "Next: " + esc(next.name) : "Finish setup"}</button><button type="button" class="big alt" id="prev">Back to ${q.day ? esc(L[q.day - 1].name) : "routines"}</button>${extra}`);
+      return stage(...at, "Pick your top sets", TOPWHY, `${L.length > 1 ? `<p class="step">Day ${q.day + 1} of ${L.length}</p>` : ""}${setPicker(L[q.day])}${extra}`, onward(next ? "Next: " + esc(next.name) : "Finish setup", "", next ? "next" : "finish"), { back: q.day ? esc(L[q.day - 1].name) : "routines" });
     }
-    return page("Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Tap the pencil on the right to change what's in one."}`, `<p class="step">${at(2)}</p>${cards()}
-      ${ready ? '<button type="button" class="big" id="next">Next: pick your top sets</button>' : `<p class="foot" role="status">${lack.length ? needs(lack) + " Make or choose one to carry on." : ""}</p>`}<button type="button" class="big alt" id="prev">Back to workouts</button>${extra}`);
+    return stage(...at, "Choose your routines", `A routine is the list of exercises you do in a workout, saved in Hevy. Each workout needs one.${lack.length ? " We can make any that are missing." : " Yours are all set. Tap the pencil on the right to change what's in one."}`, `${cards()}${extra}`, onward("Next: pick your top sets", ready ? "" : (lack.length ? needs(lack) + " " : "") + "Make or choose one to carry on."), { back: "workouts" });
   }
   /* make or change a workout: name, icon and colour */
   function editor() {
@@ -1405,6 +1425,7 @@
   });
   /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
   const VERSION = "1.3", isBeta = () => "version" in document.documentElement.dataset;
+  const versionText = () => isBeta() ? `Version ${esc(document.documentElement.dataset.version)} beta` : `Version ${VERSION}`;
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
   /* ---------- progression style ---------- */
   /* The rules are STYLES in engine.js. up and down explain them, and the second of each is for people who don't log RPE. */
@@ -1432,40 +1453,45 @@
   }
   function styleTile() {
     const q = STYLE[S.style], fit = FITS[S.phase], n = noRpe ? 1 : 0;
-    return `<section class="glass" id="style"><h2>Progression style</h2><p class="small">How quickly Gradatim+ suggests adding or dropping weight.</p>
+    return `<p class="small">How quickly Gradatim+ suggests adding or dropping weight.</p>
         <div class="seg wide sty" role="group" aria-label="Progression style">${Object.entries(STYLE).map(([k, x]) => { const f = !!fit && fit[0] === k; return `<button type="button" id="st-${k}" data-style="${k}" ${pressed(S.style === k)}>${f ? BULB : ""}${x.name}${f ? '<span class="sr">, suggested</span>' : ""}</button>`; }).join("")}</div>
-        <p class="sug">${BULB}<span>${fit ? `<b>${STYLE[fit[0]].name} is suggested while you're ${fit[1]}.</b> ${fit[2]}` : "Choose a phase above and one of these will be suggested."}</span></p>
+        <p class="sug">${BULB}<span>${fit ? `<b>${STYLE[fit[0]].name} is suggested while you're ${fit[1]}.</b> ${fit[2]}` : "Choose a phase and one of these will be suggested."}</span></p>
         <div class="exp"><div role="status"><div class="val">${q.name}</div><p class="small">${q.say}</p></div>
           <ul class="ud"><li><span class="u">${UP}</span><span><b>Goes up after</b>${q.up[n]}</span></li><li><span class="d">${DOWN}</span><span><b>Goes down after</b>${q.down[n]}</span></li></ul>
           <button type="button" class="txt" id="no-rpe">${noRpe ? "Show the rules with RPE" : "Don't log RPE?"}</button></div>
         ${styleNext()}
-        <p class="note">On every style, weights change by one small step, a rep range set in Hevy is used instead of these reps, a top set keeps its weight at 4 or more reps, and a muscle that hasn't recovered holds the weight or brings it down.</p></section>`;
+        <p class="note">On every style, weights change by one small step, a rep range set in Hevy is used instead of these reps, a top set keeps its weight at 4 or more reps, and a muscle that hasn't recovered holds the weight or brings it down.</p>`;
   }
+  /* the rows in Settings start shut each visit, apart from one that a link elsewhere asks for */
+  const ROWS = { phase: "Phase", style: "Progression style", you: "Compared with" }, asked = () => location.hash.startsWith("#settings-") ? location.hash.slice(10) : "";
+  function shutRows() { ["Phase", "Goal weight", "Progression style", "Compared with", "Name", "Background", "Hevy account", "Back up or restore"].forEach(k => lines.delete(k)); if (Object.hasOwn(ROWS, asked())) lines.add(ROWS[asked()]); }
+  shutRows();
   function settings() {
     const L = days();
-    return page("Settings", "", `<section class="glass"><label class="f">What should Gradatim+ call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label></section>
-      <a class="glass go2" href="#split"><h2>My split</h2><small>${L.length ? esc(E.join(L.map(d => d.name))) : "No workouts yet"}</small><span class="marks" aria-hidden="true">${L.map(mark).join("")}</span></a>
-      <section class="glass" id="phase"><h2>Phase and goal</h2>${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>
-        <div class="bw"><label for="goal">Goal weight, ${S.unit}</label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>
-        </section>
-      ${styleTile()}
-      <section class="glass"><h2>Strength levels</h2><p class="small">${S.sex ? "Your lifts are compared with " + (S.sex === "m" ? "male" : "female") + " levels at your bodyweight." : "Until you choose, levels sit halfway between male and female."}</p><div class="chips" role="group" aria-label="Male or female levels">${[["m", "Male"], ["f", "Female"]].map(([k, n]) => `<button type="button" class="chip" id="sex-${k}" data-sex="${k}" ${pressed(S.sex === k)}>${n}</button>`).join("")}</div>
+    const val = t => says(`<em>${t}</em>`), goes = (href, name, side) => `<a class="lrw" href="${href}"><span class="lnn">${name}</span>${side}<i class="chev r" aria-hidden="true"></i></a>`, group = (name, rows) => `<section class="grp"><h2>${name}</h2><div class="glass list">${rows}</div></section>`;
+    const marks = Object.keys(S.marks || {}).length, who4 = [S.sex ? S.sex === "m" ? "Men" : "Women" : "", S.born ? "born in " + S.born : ""].filter(Boolean).join(" ").replace(/^b/, "B"), swatch = `<span class="bgs one" data-bg="${bg}" aria-hidden="true"><i></i></span>`;
+    return page("Settings", "", `${group("Training", `${goes("#split", "My split", says(L.length ? `<span class="marks">${L.slice(0, 5).map(mark).join("")}${L.length > 5 ? `<em>+${L.length - 5}</em>` : ""}</span><span class="sr">${esc(E.join(L.map(d => d.name)))}</span>` : "<em>No workouts yet</em>"))}
+      ${line("Phase", "Phase", val(S.phase ? PH[S.phase][0] : "Not set"), `${phaseSeg()}<p class="small">${S.phase ? PH[S.phase][1] : "Pick one to see how you're getting on in Progress."}</p>`, "phase")}
+      ${line("Goal weight", "Goal weight", val(S.goal ? mass(S.goal) : "None"), `<div class="bw"><label for="goal">Goal weight, ${S.unit}<small>Leave it empty for none</small></label><input id="goal" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.goal)}" placeholder="None"></div>`)}
+      ${line("Progression style", "Progression style", val(STYLE[S.style].name), styleTile(), "style")}
+      ${goes("#recovery", "Recovery time", val(`${S.hours.all} hours${S.hours.learn ? ", learning" : ""}`))}`)}
+      ${group("Strength levels", `${line("Compared with", "Compared with", val(who4 || "Not set"), `<p class="small">${S.sex ? "Your lifts are compared with " + (S.sex === "m" ? "men" : "women") + " at your bodyweight." : "Until you choose, levels sit halfway between men and women."}</p><div class="seg wide" role="group" aria-label="Compare me with">${[["m", "Men"], ["f", "Women"]].map(([k, n]) => `<button type="button" id="sex-${k}" data-sex="${k}" ${pressed(S.sex === k)}>${n}</button>`).join("")}</div>
         <div class="bw"><label for="born">Year you were born<small>Optional. Adjusts levels for age</small></label><input id="born" type="number" inputmode="numeric" step="1" value="${S.born || ""}" placeholder="None"></div>
-        ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>Until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}</section>
-      <a class="glass go2" href="#values"><h2>Level values</h2><small>${Object.keys(S.marks || {}).length ? plural(Object.keys(S.marks).length, "lift") + " set to your own values" : "Use your own weights for each level, or import someone else's"}</small></a>
-      <a class="glass go2" href="#recovery"><h2>Recovery time</h2><small>${S.hours.all} hours${Object.keys(S.hours.by).length ? ", with some muscles set separately" : " for all muscles"}. Learning from check-ins is ${S.hours.learn ? "on" : "off"}.</small></a>
-      <section class="glass"><h2>Units</h2><div class="chips" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" class="chip" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></section>
-      <section class="glass"><h2>Background</h2><div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div></section>
-      ${isBeta() ? `<section class="glass"><h2>Level up screens</h2><p class="small">Shown on Workouts when a muscle group moves up or down a level. The preview doesn't change your levels.</p><button type="button" class="big alt" id="levels">Preview</button></section>
-      <section class="glass"><div class="swr"><h2 id="as-free-t">See it without Hevy Pro</h2><button type="button" class="switch" id="as-free" role="switch" aria-checked="${asFree}" aria-labelledby="as-free-t"></button></div><p class="small">Shows Progress and the monthly and annual recaps as someone on Hevy's free plan sees them, until you close the app.</p></section>` : ""}
-      <section class="glass"><h2>Help suggestions</h2><p class="small">The "First time? Start here" bubbles that point to each page's help video.</p><button type="button" class="big alt" id="hints">Reset suggestions</button><p class="note" role="status">${esc(msg)}</p></section>
-      <section class="glass"><h2>Back up your settings</h2><p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p></section>
-      <section class="glass"><h2>Your Hevy account</h2><p class="note" style="margin-top:6px">Signed in as ${esc(who.name || "you")}, last checked at ${clock(D.synced)}. What's read is kept in this browser only.</p>
-        ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}
-        <button type="button" class="big alt" id="sync">Check for new workouts</button><button type="button" class="big alt" id="leave">Sign out and delete my data</button>
-        <p class="note">This removes your workouts and choices from this browser, so export your settings first if you want to keep them. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p></section>
-      <a class="glass go2" href="#about"><h2>About Gradatim+</h2><small>What it's for and what the name means</small></a>
-      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>${version()}`, location.hash === "#settings-phase" ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-style" ? '<a class="back" href="#today">Today</a>' : '<a class="back" href="#home">Home</a>');
+        ${weighed() ? "" : `<div class="bw"><label for="bw">Bodyweight, ${S.unit}<small>Until you log it in Hevy</small></label><input id="bw" type="number" inputmode="decimal" step="0.1" value="${inUnit(S.bw)}" placeholder="None"></div>`}`, "you")}
+      ${goes("#values", "Level values", val(marks ? plural(marks, "lift") + " changed" : "Standard"))}`)}
+      ${group("App", `${line("Name", "Name", val(esc(callMe() || "Not set")), `<label class="f">What should Gradatim+ call you?<input id="call" maxlength="30" autocomplete="given-name" placeholder="${esc(who.name || "Your name")}" value="${esc(S.call || "")}"></label>`)}
+      <div class="lrw"><span class="lnn">Units</span><div class="seg" role="group" aria-label="Units">${["kg", "lb"].map(u => `<button type="button" id="u-${u}" data-unit="${u}" ${pressed(S.unit === u)}>${u}</button>`).join("")}</div></div>
+      ${line("Background", "Background", val(BGS[bg]) + swatch, `<div class="bgs" role="group" aria-label="Background">${Object.entries(BGS).map(([k, n]) => `<button type="button" id="bg-${k}" data-bg="${k}" ${pressed(bg === k)}><i></i>${n}</button>`).join("")}</div>`)}
+      <button type="button" class="lrw" id="hints"><span class="lnn">Help suggestions<small role="status">${esc(msg)}</small></span>${val("Show again")}<i class="chev r" aria-hidden="true"></i></button>
+      ${isBeta() ? `<button type="button" class="lrw" id="levels"><span class="lnn">Level up screens<small>Beta only. Doesn't change your levels</small></span>${val("Preview")}<i class="chev r" aria-hidden="true"></i></button>
+      <div class="lrw"><span class="lnn"><span id="as-free-t">See it without Hevy Pro</span><small>Beta only, until you close the app</small></span><button type="button" class="switch" id="as-free" role="switch" aria-checked="${asFree}" aria-labelledby="as-free-t"></button></div>` : ""}`)}
+      ${group("Your data", `${line("Hevy account", `Hevy account<small>Last checked ${clock(D.synced)}</small>`, val(plural(D.workouts.length, "workout")), `<p class="small">Signed in as ${esc(who.name || "you")}. What's read is kept in this browser only.</p>
+        ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}<button type="button" class="big alt" id="sync">Check for new workouts</button>`)}
+      ${line("Back up or restore", "Back up or restore", "", `<p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p>`)}
+      ${goes("#about", "About and privacy", val(versionText()))}`)}
+      <button type="button" class="quiet out" id="leave">Sign out and delete my data</button>
+      <p class="foot">Signing out removes your workouts and choices from this browser, so export your settings first if you want to keep them. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p>
+      <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>${version()}`, /^#settings-(phase|you)$/.test(location.hash) ? '<a class="back" href="#progress">Progress</a>' : location.hash === "#settings-style" ? '<a class="back" href="#today">Today</a>' : '<a class="back" href="#home">Home</a>');
   }
 
   const about = () => page("About Gradatim+", "Lift a little more, step by step.", `<section class="glass"><h2>What it's for</h2>
@@ -1564,7 +1590,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = mkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && location.hash === "#settings-phase" && $("#phase")) $("#phase").scrollIntoView({ block: "center" }); if (who && location.hash === "#settings-style" && $("#style")) $("#style").scrollIntoView({ block: "start" }); });
+    msg = bkSay = mkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); shutRows(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && asked() && $("#" + asked())) $("#" + asked()).scrollIntoView({ block: asked() === "style" ? "start" : "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   /* dragging the pill in setup's sliders. It follows the finger, then settles on the nearest choice. */
@@ -1741,7 +1767,7 @@
     else if (e.target.id === "born") { const y = Math.round(+e.target.value), a = new Date().getFullYear() - y; S.born = a >= 13 && a <= 100 ? y : null; S.levels = null; save(); draw(true); }
     else if (e.target.id === "call") { S.call = e.target.value.trim(); save(); }
   });
-  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.marks; if (q.lift) openLift = e.target.open ? q.lift : openLift === q.lift ? null : openLift; else if (q.tile) shut[e.target.open ? "delete" : "add"](q.tile); else if (e.target.id === "mlifts") liftsOpen = e.target.open; else if (k) openMarks = e.target.open ? k : openMarks === k ? null : openMarks; else if (e.target.className === "hrs") openHours = e.target.open; }, true);
+  view.addEventListener("toggle", e => { const q = e.target.dataset || {}, k = q.marks; if (q.lift) openLift = e.target.open ? q.lift : openLift === q.lift ? null : openLift; else if (q.tile) lines[e.target.open ? "add" : "delete"](q.tile); else if (e.target.id === "mlifts") liftsOpen = e.target.open; else if (k) openMarks = e.target.open ? k : openMarks === k ? null : openMarks; else if (e.target.className === "hrs") openHours = e.target.open; }, true);
   view.addEventListener("scroll", e => { if (e.target.id === "wkd") weekLabel(); else if (e.target.className === "wad") spin(); else if (e.target.className === "sides") slid(e.target); }, { capture: true, passive: true });
   addEventListener("keydown", e => { if (e.key === "Escape") disarm(); });
   let wide = innerWidth;

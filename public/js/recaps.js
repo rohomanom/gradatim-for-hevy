@@ -66,6 +66,8 @@ const Recaps = (() => {
     const b = document.querySelector(".rcb"), r = cur(); opened = v; if (!b || !r) return;
     b.classList.toggle("op", v); const h = b.querySelector(".rch"); h.setAttribute("aria-expanded", v); h.setAttribute("aria-label", v ? "Tuck away" : r.title + " Show"); room();
   }
+  /* the newest one's name, for its row on Progress */
+  const newest = () => { const L = app ? list(app.dates()) : []; return L.length ? L[0].name : ""; };
   /* Progress: every recap so far, newest first */
   function past() {
     const L = app ? list(app.dates()) : [];
@@ -131,6 +133,6 @@ const Recaps = (() => {
     /* 8pm can come round while the page is open */
     setInterval(() => { if (document.hidden || at || !document.querySelector(".home")) return; const r = cur(); if ((r ? r.id : "") !== shown) app.draw(); }, 60000);
   }
-  return { list, pick, start, tab, room, past, update, close, forget };
+  return { list, pick, start, tab, room, past, newest, update, close, forget };
 })();
 if (typeof module !== "undefined") module.exports = Recaps;
