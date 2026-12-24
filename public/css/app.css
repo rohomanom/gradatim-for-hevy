@@ -4,29 +4,22 @@
 :root{color-scheme:dark;--ink:#f4f7ff;--mute:rgba(235,242,255,.9);--glass:rgba(255,255,255,.12);--edge:rgba(255,255,255,.28);--hair:rgba(255,255,255,.14);
   --good:#7ee0b0;--mid:#ffb86b;--low:#ff9aa2;--blue:#7cc4ff;--lilac:#d7a8ff;
   --display:Sora,system-ui,sans-serif;--text:"DM Sans",system-ui,sans-serif}
-/* Backgrounds, chosen in Settings: three glows over a dark slope that ends in --night, which the bottom strip and address bar also use.
-   The other seven are the same as Ben's health hub, with each glow darkened until small text on glass stays readable. A swatch carries its own data-bg. */
-:root,[data-bg=aurora]{--night:#0b1630;--dusk:#13294f;--bar:rgba(34,45,88,.74);--g1:#2a50b8;--g2:#6638ae;--g3:#0b645c;--p1:15% 8%;--p2:95% 38%;--p3:20% 82%}
-/* the moving scene in scene.js has its own colours; these are for popups and anything drawn without it */
-[data-bg=mountain]{--night:#081020;--dusk:#14203a;--bar:rgba(20,32,56,.72);--g1:#2b4a80;--g2:#3a3f6e;--g3:#1c3a58}
-[data-bg=ocean]{--night:#06142a;--dusk:#0b2240;--bar:rgba(22,48,84,.74);--g1:#105a89;--g2:#1752ab;--g3:#056063;--p1:85% 6%;--p2:5% 45%;--p3:80% 82%}
-[data-bg=sunset]{--night:#140a1f;--dusk:#2a1236;--bar:rgba(62,34,72,.74);--g1:#962f53;--g2:#834517;--g3:#6d33bb}
-[data-bg=forest]{--night:#061713;--dusk:#0c2a24;--bar:rgba(26,58,50,.74);--g1:#0e6242;--g2:#1e5c71;--g3:#395f16}
-[data-bg=ember]{--night:#150806;--dusk:#2a1210;--bar:rgba(66,34,28,.74);--g1:#9d2e21;--g2:#9f2b19;--g3:#744e0b;--p1:85% 8%;--p2:5% 45%;--p3:75% 82%}
-[data-bg=midnight]{--night:#04060c;--dusk:#0c1222;--bar:rgba(28,34,54,.74);--g1:#213b7f;--g2:#36235d;--g3:transparent}
-[data-bg=mono]{--night:#0b0d12;--dusk:#1a1e27;--bar:rgba(46,51,63,.74);--g1:#4a5468;--g2:#2f3646;--g3:transparent;--p1:20% 8%;--p2:90% 60%}
+/* The six scenes, chosen in Settings: --night is the dark tone each fades into, which the bottom strip and address bar also use (six digits, scene.js reads it),
+   --dusk its buttons and tabs, --sky the colour above the picture, --pic a still of it. The glows are for setup, which shows no scene. A swatch carries its own data-bg. */
+:root,[data-bg=mountain]{--night:#081020;--dusk:#14203a;--sky:#3a5684;--g1:#33568f;--g2:#4a4478;--g3:#1c3a58;--pic:url(../img/mountain.jpg)}
+[data-bg=coast]{--night:#070f18;--dusk:#142432;--sky:#2c4a5f;--g1:#2c5f78;--g2:#7a5140;--g3:#16384a;--pic:url(../img/coast.jpg)}
+[data-bg=forest]{--night:#060f0e;--dusk:#162825;--sky:#44504f;--g1:#2c6152;--g2:#5b5a35;--g3:#173c36;--pic:url(../img/forest.jpg)}
+[data-bg=desert]{--night:#180b10;--dusk:#3a2026;--sky:#5f495b;--g1:#8a4636;--g2:#69345a;--g3:#4a2230;--pic:url(../img/desert.jpg)}
+[data-bg=arctic]{--night:#040e14;--dusk:#0e262e;--sky:#091a26;--g1:#1c6a66;--g2:#31508a;--g3:#113c48;--pic:url(../img/arctic.jpg)}
+[data-bg=autumn]{--night:#170a0d;--dusk:#381e20;--sky:#5e3b42;--g1:#8a3f34;--g2:#7a5528;--g3:#4a2028;--pic:url(../img/autumn.jpg)}
+:root{--bar:color-mix(in srgb,var(--dusk) 72%,transparent)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{background:var(--night);--foot:max(14px,calc(env(safe-area-inset-bottom,0px) - 12px))}
 body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.45 var(--text);font-variant-numeric:tabular-nums;overflow-x:clip}
 /* the colour field stays still while the glass scrolls over it */
 body::before{content:"";position:fixed;inset:0;z-index:-1}
-body::before,.intro i,.lg .fld{background:
-  linear-gradient(to top,var(--night),transparent 150px),
-  radial-gradient(max(420px,48vw) max(320px,44vh) at var(--p1),var(--g1) 0,transparent 70%),
-  radial-gradient(max(380px,44vw) max(360px,50vh) at var(--p2),var(--g2) 0,transparent 70%),
-  radial-gradient(max(360px,42vw) max(300px,42vh) at var(--p3),var(--g3) 0,transparent 70%),
-  linear-gradient(160deg,var(--dusk),var(--night))}
+body::before{background:radial-gradient(120vw 46vh at 12% -6%,color-mix(in srgb,var(--g1) 72%,transparent),transparent 72%),radial-gradient(90vw 40vh at 108% 22%,color-mix(in srgb,var(--g2) 46%,transparent),transparent 72%),linear-gradient(var(--dusk),var(--night) 62%)}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 h1{font:600 clamp(28px,8vw,36px)/1.12 var(--display);letter-spacing:-.015em;text-wrap:balance}
 h2{font:600 18px/1.25 var(--display)}
@@ -114,9 +107,10 @@ input[type=checkbox]{flex:none;width:24px;min-height:0;height:24px;margin:0;acce
 .ofr{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--hair)}.ofr p{flex:1;font-size:14px;line-height:1.4}.ofr .mini{flex:none;max-width:50%}.ofr.ok{color:var(--good);font-size:14px}
 .mkl li{display:flex;align-items:center;gap:12px;min-height:62px;padding:8px 0;border-top:1px solid var(--hair)}.mkl li>span{flex:1;min-width:0}.mkl b,.mkl small{display:block;overflow-wrap:anywhere}.mkl b{font-weight:600}.mkl small{color:var(--mute);font-size:14px}.mkl .pic{flex:none}.stp button:disabled{opacity:.4}
 .mkgo{position:sticky;bottom:0;padding:10px 0 4px;background:var(--dusk)}.mkgo .big{margin-top:0}
-/* background picker */
-.bgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px;margin-top:14px}.bgs button{display:grid;gap:6px;justify-items:center;padding:0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:500}
-.bgs i{width:100%;aspect-ratio:3/4;border-radius:14px;border:2px solid rgba(255,255,255,.2);background:radial-gradient(110% 62% at var(--p1),var(--g1),transparent 72%),radial-gradient(100% 70% at var(--p2),var(--g2),transparent 72%),radial-gradient(95% 58% at var(--p3),var(--g3),transparent 72%),linear-gradient(160deg,var(--dusk),var(--night))}
+/* background picker, with small copies of the pictures so opening Settings doesn't load all six */
+.bgs[data-bg=mountain],.bgs [data-bg=mountain]{--sm:url(../img/mountain-s.jpg)}.bgs[data-bg=coast],.bgs [data-bg=coast]{--sm:url(../img/coast-s.jpg)}.bgs[data-bg=forest],.bgs [data-bg=forest]{--sm:url(../img/forest-s.jpg)}.bgs[data-bg=desert],.bgs [data-bg=desert]{--sm:url(../img/desert-s.jpg)}.bgs[data-bg=arctic],.bgs [data-bg=arctic]{--sm:url(../img/arctic-s.jpg)}.bgs[data-bg=autumn],.bgs [data-bg=autumn]{--sm:url(../img/autumn-s.jpg)}
+.bgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;margin-top:14px}.bgs button{display:grid;gap:6px;justify-items:center;padding:0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:500}
+.bgs i{width:100%;aspect-ratio:3/4;border-radius:14px;border:2px solid rgba(255,255,255,.2);background:var(--sm,var(--dusk)) center/cover}
 .bgs [aria-pressed=true]{color:#fff;font-weight:600}.bgs [aria-pressed=true] i{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 
 .back{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:500}.back::before,.go2::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
@@ -235,13 +229,13 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .walk{display:flex;gap:6px}.walk i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.2)}.walk .on{background:#fff}
 .tprow{display:flex;align-items:center;gap:9px;width:100%;min-height:52px;margin:14px 0 -10px;padding:6px 0 0;border:0;border-top:1px solid var(--hair);background:none;font-size:15px;text-align:left}.tprow b{flex:1;font-weight:500}button.back{padding:0;border:0;background:none}
 /* the popups */
-#sheet{width:100%;max-width:480px;max-height:92vh;max-height:92dvh;margin:auto auto 0;padding:0;border:1px solid var(--edge);border-bottom:0;border-radius:28px 28px 0 0;color:var(--ink);background:linear-gradient(170deg,color-mix(in srgb,var(--g1) 55%,var(--dusk)),var(--dusk) 60%);overflow-y:auto;overscroll-behavior:contain}#sheet.mid{width:calc(100% - 32px);max-width:420px;margin:auto;border-bottom:1px solid var(--edge);border-radius:26px}#sheet::backdrop{background:rgba(4,8,20,.72)}
+#sheet{width:100%;max-width:480px;max-height:92vh;max-height:92dvh;margin:auto auto 0;padding:0;border:1px solid rgba(255,255,255,.16);border-bottom:0;border-radius:28px 28px 0 0;color:var(--ink);background:var(--dusk);overflow-y:auto;overscroll-behavior:contain}#sheet.mid{width:calc(100% - 32px);max-width:420px;margin:auto;border-bottom:1px solid rgba(255,255,255,.16);border-radius:26px}#sheet::backdrop{background:color-mix(in srgb,var(--night) 74%,transparent)}
 @media (prefers-reduced-motion:no-preference){#sheet[open]{animation:sheet .28s cubic-bezier(.22,1,.36,1)}}@keyframes sheet{from{transform:translateY(60px);opacity:0}}
-.shi{padding:14px 18px calc(16px + env(safe-area-inset-bottom,0px))}.mid .shi{padding-bottom:8px}.shh{display:flex;align-items:center;justify-content:space-between}.shh h2{font:600 20px/1.25 var(--display)}.shx{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;border:0;background:none}.shx svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round}.shi>.small{margin-top:0}.shi .alert{margin-top:14px}
+.shi{padding:16px 22px calc(18px + env(safe-area-inset-bottom,0px))}.mid .shi{padding-bottom:8px}.shh{display:flex;align-items:center;justify-content:space-between}.shh h2{font:600 24px/1.2 var(--display);letter-spacing:-.01em}.shx{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;border:0;background:none}.shx svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round}.shi>.small{margin-top:0}.shi .alert{margin-top:14px}
 #find{margin-top:12px}#opts{height:56vh;height:56dvh;overflow-y:auto;overscroll-behavior:contain}#opts .label{margin:14px 0 4px}.opts li,.chg li{border-top:1px solid var(--hair)}.opts button{display:flex;align-items:center;gap:12px;width:100%;min-height:74px;padding:6px 0;border:0;background:none;text-align:left}.opts b,.opts small,.cho b,.cho small,.way b,.way small{display:block;overflow-wrap:anywhere}.opts b,.way b{font-weight:600}.opts small,.cho small,.way small{color:var(--mute);font-size:14px;font-weight:400}
 .cho{display:flex;align-items:center;gap:12px;margin:12px 0 14px;padding:12px 0;border:solid var(--hair);border-width:1px 0}.cho>span{flex:1;min-width:0}.cho b{font-weight:600;font-size:17px;line-height:1.3}.cho .pic{width:76px;height:76px}
-.way{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-top:8px;padding:9px 14px;border-radius:16px;border:1px solid var(--edge);background:rgba(255,255,255,.09);line-height:1.35;text-align:left}.way[aria-pressed=true]{border-color:#ffb86b}.dot{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--mute)}.dot.on{border:7px solid #ffb86b}
-.tick{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 15px;font-weight:500;font-size:15px}.tick input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:#ffb86b}
+.way{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-top:8px;padding:9px 14px;border-radius:16px;border:1px solid var(--edge);background:rgba(255,255,255,.09);line-height:1.35;text-align:left}.way[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.14)}.dot{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--mute)}.dot.on{border:7px solid #fff}
+.tick{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 15px;font-weight:500;font-size:15px}.tick input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:var(--good)}
 .chg{margin-top:10px}.chg li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;line-height:1.3}.chg b{flex:none;font-weight:600}
 /* editing a routine: the pencil at a tile's top right, then the exercises, then one exercise's sets */
 .pair{position:relative}.pen.r{left:auto;right:-10px;z-index:1}.ex>.pen.r{top:4px;right:4px}.hp .exh{padding-right:32px}
@@ -340,17 +334,12 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 /* the opening animation covers everything, then hands its name over to the sign-in page's */
 .intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background-color:var(--night);touch-action:none}.intro i{position:absolute;inset:0;background-color:var(--night)}
 .lock{position:relative;font-size:clamp(40px,12.5vw,60px)}.logotype .w{display:inline-block}.logotype svg{overflow:visible}
-[data-intro=out] .intro{background:none}[data-intro] .brand{visibility:hidden}[data-intro=play] .splash .mus{animation:none}
-.splash .body{height:clamp(190px,35dvh,330px);filter:drop-shadow(0 0 22px rgba(126,224,176,.28))}
-.splash .glass{padding:22px 20px 14px}
+[data-intro=out] .intro{background:none}[data-intro] .brand{visibility:hidden}
 .splash details{margin-top:6px}.splash .ro{margin-top:10px;text-align:center;font-size:14px;color:var(--mute)}
 .splash summary{display:grid;place-items:center;min-height:44px;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .wait{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;margin-top:16px;color:var(--mute)}
 .wait::before{content:"";width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-/* the one flourish: muscles recover from red to green as the page opens */
-@media (prefers-reduced-motion:no-preference){.splash .mus{animation:heal 1.5s calc(.3s + var(--n)*.16s) ease-out backwards}}
-@keyframes heal{from{fill:rgba(255,122,134,.85)}45%{fill:rgba(255,184,107,.85)}}
 
 .doc .glass h2{margin:22px 0 6px}.doc .glass h2:first-child{margin-top:0}.doc .glass p,.doc .glass li{margin-bottom:9px}.doc .glass ul{list-style:disc;padding-left:20px}
 .doc{padding-bottom:40px}

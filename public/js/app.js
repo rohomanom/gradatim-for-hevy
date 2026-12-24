@@ -8,8 +8,8 @@
   const BASE = "primed-v1";
   let D, tpl, KEY;
   /* The background belongs to this browser rather than the account, so it's already right while the sign-in is being checked.
-     Its key starts with BASE, so signing out clears it with everything else. The colours are in app.css. Mountain is the moving scene in scene.js. */
-  const BGS = { mountain: "Mountain", aurora: "Aurora", ocean: "Ocean", sunset: "Sunset", forest: "Forest", ember: "Ember", midnight: "Midnight", mono: "Graphite" }, BG = BASE + "-scene";
+     Its key starts with BASE, so signing out clears it with everything else. The colours are in app.css. Each is a moving scene in scene.js. */
+  const BGS = { mountain: "Mountains", coast: "Coast", forest: "Forest", desert: "Desert", arctic: "Northern lights", autumn: "Autumn hills" }, BG = BASE + "-scene";
   let bg = "mountain";
   function paint(k) {
     bg = Object.hasOwn(BGS, k) ? k : "mountain"; document.documentElement.dataset.bg = bg; Scene.wake();
@@ -319,6 +319,7 @@
   const BULB = ICO("M9 18h6M10 21h4M8.5 15c0-1.5-2.5-3-2.5-6a6 6 0 0112 0c0 3-2.5 4.5-2.5 6z", 1.8), UP = ICO("M12 19V5M6 11l6-6 6 6"), DOWN = ICO("M12 5v14M6 13l6 6 6-6"), UNDO = ICO("M8 5L4 9l4 4M4 9h10a5 5 0 010 10H9"), TICK = ICO("M5 12.5l5 5 9-11"), SWAP = ICO("M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4", 1.9);
   const pic = id => tpl[id] && tpl[id].pic ? `<img class="pic" src="${esc(tpl[id].pic)}" alt="" width="60" height="60">` : "";
   /* the top of an exercise on Today: Hevy's picture, over a close-up of the muscles it trains for when there isn't one or it won't load */
+  const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
   function art(id) {
     const t = tpl[id] || {}, main = E.GROUP[t.primary_muscle_group], side = BACK.includes(main) ? "back" : "front"; if (!main) return pic(id) && `<div class="art">${pic(id)}</div>`;
     let h = Body.draw(side, RESTED, { focus: [main] }); (t.secondary_muscle_groups || []).map(g => E.GROUP[g]).forEach(m => { if (m && m !== main) h = h.replace(new RegExp(`class="mus [^"]*" data-m="${m}"`), `class="mus sec" data-m="${m}"`); });
@@ -1522,18 +1523,16 @@
 
   /* ---------- sign in ---------- */
   const WHY = { declined: "You chose not to connect, so nothing was shared.", expired: "That sign-in took too long or started in another tab. Please try again.", failed: "Hevy didn't finish the sign-in. Please try again in a minute.", ended: "Your Hevy connection has ended, so your workouts were deleted from this browser." };
-  const RESTED = Object.fromEntries(E.MUSCLES.map(m => [m, { pct: 100 }]));
   function splash() {
     const why = trouble || bye || WHY[location.hash.split("-")[1]];
     return `<div class="in splash"><div class="brand">${Intro.LOCKUP}</div>
-      <div class="bodies" aria-hidden="true">${Body.draw("front", RESTED, { tier })}${Body.draw("back", RESTED, { tier })}</div>
-      <section class="glass"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
+      <section class="sgn"><h1>Lift a little more, step by step</h1><p class="why">Gradatim+ reads your Hevy workouts and measurements to pick your next session, tell you when to add weight, and show how your body and strength are changing.</p>
       ${why ? `<p class="alert" role="status" style="margin-top:14px">${esc(why)}</p>` : ""}
       ${{ checking: '<p class="wait" role="status">Checking your sign-in</p>', ready: `<a class="big" id="signin" href="/oauth/login${PHONE === "ios" && offerAdd() ? "?add=1" : ""}">Sign in with Hevy</a>${PHONE === "ios" && inApp() ? '<p class="note">If Hevy sends you to Safari, sign in there instead, then copy the sign-in link it shows and paste it here.</p><button type="button" class="big alt" id="add-paste">Paste sign-in link</button>' : ""}`, retry: '<button type="button" class="big" id="again">Try again</button>', closed: '<p class="note">Sign-in isn\'t available here yet.</p>' }[gate]}
       <p class="ro">It only changes a routine when you tap to save or replace. It never changes your workouts.</p>
       <details><summary>What Gradatim+ reads and where it goes</summary><ul class="reads"><li><b>Workouts</b><small>For your next session, strength, personal bests and streaks</small></li><li><b>Routines</b><small>To match your workouts to your split, and to put in the weights and exercises you choose to save</small></li><li><b>Exercises</b><small>To know which muscles each one trains</small></li><li><b>Body measurements</b><small>To chart your weight, body fat and measurements, and work out strength levels</small></li><li><b>Username</b><small>To show whose account is signed in. Hevy also sends a profile picture, which isn't used or kept.</small></li><li><b>Hevy Pro</b><small>Whether you have it, to know which measurements you can log</small></li></ul>
-      <p class="note">Your workouts pass through Gradatim+'s server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details></section>
-      <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></div>`;
+      <p class="note">Your workouts pass through Gradatim+'s server on Cloudflare and are kept only in this browser. There's no database, no adverts and no AI. You can sign out and delete everything from Settings.</p></details>
+      <p class="foot">An independent companion for Hevy, not made or endorsed by Hevy. For ages 16 and over. <a href="privacy.html">Privacy notice</a></p></section></div>`;
   }
   /* signed in, but nothing has been read yet */
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
@@ -1543,16 +1542,16 @@
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = savedFor = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
-  const pageKey = () => adding || !who ? "splash" : !D.synced || ed || inSetup() ? "setup" : here();
+  const pageKey = () => adding ? "setup" : !who ? "splash" : !D.synced || inSetup() ? "setup" : ed ? "split" : here();
   /* centre the workout strip on the chosen one */
   const midStrip = () => { const p = $(".wad [aria-pressed=true]"); if (p) p.parentNode.scrollLeft = p.offsetLeft - (p.parentNode.clientWidth - p.offsetWidth) / 2 + turnW * LOOPS / 2; spin(); };
   function draw(keep) {
     const key = pageKey();
     const id = document.activeElement && document.activeElement.id, scr = [...view.querySelectorAll(".chips, [data-keep]")].map(c => c.scrollLeft), y = scrollY;
-    /* on the sign-in page only the tile changes, so the figures don't start their animation again */
-    const tile = !who && !adding && $(".splash .glass");
+    /* on the sign-in page only what's under the name changes, because the opening animation is flying to the name */
+    const tile = !who && !adding && $(".splash .sgn");
     Scene.leave(key);
-    if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".glass")); }
+    if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".sgn")); }
     else view.innerHTML = adding ? addStep() : !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : tp && here() === "split" && topDays()[tp.i] ? topSets() : VIEWS[here()]();
     if (who && !adding && !S.set) greet();
     unlit();

@@ -6,9 +6,10 @@
 /* the tiny rounding stops Chrome drawing the bottom strip (.dock) at the top of the screen */
 #scene{border-radius:1px;position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s}#scene.on{opacity:1}
 /* a still of it, for before it has loaded and phones that can't draw it */
-[data-bg=mountain] body::before{height:100vh;height:100lvh;background:linear-gradient(rgba(8,16,32,.4),transparent 22%,transparent 52%,rgba(8,16,32,.84) 84%,var(--night) 97%),url(../img/scene.jpg) 50% 9.6vh/max(66vh,100vw) auto no-repeat,#385580}
-[data-bg=mountain]:is([data-pg=setup],[data-pg=checkin],[data-pg=workout],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about]) body::before{filter:brightness(.5)}
-.bgs [data-bg=mountain] i,.bgs[data-bg=mountain] i{background:url(../img/scene.jpg) 50% 34%/cover}
+html:not([data-pg=setup]) body::before{height:100vh;height:100lvh;background:linear-gradient(color-mix(in srgb,var(--night) 40%,transparent),transparent 22%,transparent 52%,color-mix(in srgb,var(--night) 84%,transparent) 84%,var(--night) 97%),var(--pic) 50% 9.6vh/max(66vh,100vw) auto no-repeat,var(--sky)}
+:is([data-pg=checkin],[data-pg=workout],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about]) body::before{filter:brightness(.5)}
+/* finishing setup uncovers it */
+.dawn #scene{transition-duration:1.5s}@media(prefers-reduced-motion:no-preference){.dawn body::before{animation:dawn 1.5s ease-out}}@keyframes dawn{from{opacity:0}}
 /* the workout's name behind the peaks on Today, when the scene can't draw it */
 #bigw{position:fixed;z-index:-1;left:-.045em;top:calc(41.8vh - .87em);font:600 min(84vw,41vh,560px)/1 var(--display);letter-spacing:-.02em;white-space:nowrap;color:rgba(255,255,255,.2);pointer-events:none;display:none;-webkit-mask:linear-gradient(#000 50%,transparent 88%);mask:linear-gradient(#000 50%,transparent 88%)}#bigw.on{display:block}
 html,body{overflow-x:clip}
@@ -79,7 +80,7 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 .chgp .wad{margin:0 -24px;padding:4px 24px;gap:4px}.chgp .wat{flex-basis:88px;padding:4px;border:0;border-radius:14px;background:none;box-shadow:none;opacity:.78}.chgp .wat::after{display:none}.chgp .wat .ti{width:52px;height:52px;margin:6px 0 3px;background:color-mix(in srgb,var(--c) 26%,var(--night))}.chgp .wat[aria-pressed=true]{opacity:1}.chgp .wat[aria-pressed=true] .ti{box-shadow:0 0 0 3px var(--night),0 0 0 5px #fff}.chgp .wat.rec small{color:#ffd98a}
 #cue span{display:flex;align-items:center;justify-content:center;gap:12px}#cue i{width:9px;height:9px;border:solid;border-width:0 2.4px 2.4px 0;transform:translateY(-2px) rotate(45deg)}
 @media(prefers-reduced-motion:no-preference){#cue i{animation:nod 1.8s ease-in-out infinite}}@keyframes nod{50%{transform:translateY(3px) rotate(45deg)}}
-.hero .wk{margin-top:4px;padding:0}.hero h2#wkl{font:600 15px/1.3 var(--text)}.hero .wkd{padding:0}.hero .wc{gap:3px}.hero .wc,.hero #wkc{color:#fff}.hero .wc .ti{width:38px;height:38px;background:color-mix(in srgb,var(--c,#fff) 30%,var(--dusk))}.hero .wc .ti.off{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5)}
+.hero .wk{margin-top:4px;padding:0}.hero h2#wkl{font:600 15px/1.3 var(--text)}.hero .wkd{padding:0}.hero .wc{gap:3px}.hero .wc,.hero #wkc,.hero .wc.now>span:first-child,.hero .wc.now b{color:#fff}.hero .wc.now>span:first-child,.hero .wc.now b{font-weight:700}.hero .ti.td{border-color:#fff}.hero .wc .ti{width:38px;height:38px;background:color-mix(in srgb,var(--c,#fff) 30%,var(--dusk))}.hero .wc .ti.off{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5)}
 .phl.up{display:flex;align-items:center;gap:6px;margin:0;min-height:44px}.phl.goal{margin:0}.phl.goal p{margin:0}.says{font:600 clamp(28px,8.6vw,34px)/1.1 var(--display);letter-spacing:-.02em;text-wrap:balance}.low .big.alt{margin:0}
 .hero .alert{margin-top:12px}
 @media(max-height:700px){.htx h1,.says{font-size:28px}.hrow .ti{width:50px;height:50px}.low{gap:10px}.low .why{font-size:15px}.phl.goal .small+.small{display:none}}
@@ -102,5 +103,32 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 .svb{bottom:calc(var(--foot) + 84px)}
 @media(max-height:700px){.art{height:clamp(84px,19vh,120px)}}
 
-/* ---------- check-in and setup: the same view, darkened ---------- */
+/* ---------- check-in ---------- */
 .stops button{background:var(--night)}
+
+/* ---------- setup ---------- */
+/* no scene until setup is over: only its colours. Same headings, thin lines and white button as the rest. */
+.in.stg{padding-inline:max(24px,env(safe-area-inset-left,0px));gap:16px}.stg .hd h1,.addh .hd h1{font-size:clamp(30px,9vw,38px);line-height:1.1;letter-spacing:-.02em}.stg .hd .why{font-size:16px}
+.stg .glass{padding:16px 0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.stg .hd+.glass{border-top:0;padding-top:0}
+.stg .lk{gap:0}.stg .grid{gap:14px 8px}
+.stg .pk{align-content:start;gap:9px;min-height:120px;padding:8px 2px;border:0;border-radius:18px;background:none;box-shadow:none}.stg .pk .ti{width:68px;height:68px;border-width:2px;background:color-mix(in srgb,var(--c) 14%,var(--night));transition:background .2s,box-shadow .2s}
+.stg .pk[aria-pressed=true] .ti{background:color-mix(in srgb,var(--c) 42%,var(--night));color:#fff;box-shadow:0 0 0 3px var(--night),0 0 0 5px var(--c)}.stg .pk[aria-pressed=true]::after{top:3px;right:calc(50% - 41px);width:25px;height:25px;border:2px solid var(--night)}.stg .pk.new .ti{border-style:dashed}
+.stg .nx .big:disabled{background:color-mix(in srgb,var(--dusk) 82%,#fff);color:var(--mute)}
+.stg input,#sheet :is(input:not([type=checkbox]),textarea),.in:not(.stg,.splash) :is(input:not([type=checkbox],[type=range]),textarea){border-color:rgba(255,255,255,.3);background:color-mix(in srgb,var(--night) 45%,transparent)}
+.addh .glass{border-top:0!important}
+
+.stg .exs .ex{overflow:visible}.stg .exs .ex::before{display:none}.stg .exs{gap:4px}
+
+/* ---------- sign-in ---------- */
+.in.splash{max-width:520px;min-height:100vh;min-height:100svh;justify-content:flex-start;gap:0;padding:calc(max(34px,7.5vh) + env(safe-area-inset-top,0px)) 24px calc(14px + env(safe-area-inset-bottom,0px))}.splash .brand p{color:#fff}
+.sgn{position:relative;margin-top:auto;padding-top:34vh}.sgn h1{font-size:clamp(30px,9vw,40px);letter-spacing:-.02em}.sgn .why{color:rgba(255,255,255,.92)}
+/* dark behind the words however far they're scrolled */
+.sgn::before{content:"";position:absolute;z-index:-1;inset:26vh -50vw -20px;background:linear-gradient(transparent,color-mix(in srgb,var(--night) 80%,transparent) 190px,var(--night) 420px)}
+.sgn .big{min-height:56px;margin-top:20px;font-size:17px}.sgn .ro{margin-top:12px;font-size:14px;text-align:center}.sgn .foot{margin:2px 0 0}
+@media(max-height:640px){.sgn{padding-top:20vh}.sgn .big{margin-top:14px}}
+
+/* ---------- popups and the level change ---------- */
+#sheet .label{font:600 16px/1.3 var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}
+.lg .fld{background:linear-gradient(color-mix(in srgb,var(--night) 62%,transparent),color-mix(in srgb,var(--night) 80%,transparent) 55%,var(--night) 96%),var(--pic) 50% 0/cover var(--night)}
+/* the opening animation plays over the scene, darkened */
+.intro.intro{background:none}.intro i{background:color-mix(in srgb,var(--night) 66%,transparent)}[data-intro=play] :is(#view,nav,.lid,.dock,#bigw){visibility:hidden}

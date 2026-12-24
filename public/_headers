@@ -5,7 +5,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 
-# The mountain pictures never change either: give a new one a new name
+# The scenes' pictures never change either: give a new one a new name
 /img/*
   Cache-Control: public, max-age=31536000, immutable
 
