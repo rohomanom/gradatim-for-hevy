@@ -1,0 +1,106 @@
+/* The mountain look: the scene behind every page, pages without tiles, Home, and the first screen plus blocks of Today, Workouts and Progress.
+   scene.js moves it all. Loaded after app.css, whose tiles are still used in setup, on the sign-in page and in popups. */
+:root{--head:calc(clamp(8px,2vh,22px) + env(safe-area-inset-top,0px) + 6px);--panel:color-mix(in srgb,var(--night) 84%,transparent)}
+
+/* ---------- the scene ---------- */
+/* the tiny rounding stops Chrome drawing the bottom strip (.dock) at the top of the screen */
+#scene{border-radius:1px;position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s}#scene.on{opacity:1}
+/* a still of it, for before it has loaded and phones that can't draw it */
+[data-bg=mountain] body::before{height:100vh;height:100lvh;background:linear-gradient(rgba(8,16,32,.4),transparent 22%,transparent 52%,rgba(8,16,32,.84) 84%,var(--night) 97%),url(../img/scene.jpg) 50% 9.6vh/max(66vh,100vw) auto no-repeat,#385580}
+[data-bg=mountain]:is([data-pg=setup],[data-pg=checkin],[data-pg=workout],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about]) body::before{filter:brightness(.5)}
+.bgs [data-bg=mountain] i,.bgs[data-bg=mountain] i{background:url(../img/scene.jpg) 50% 34%/cover}
+/* the workout's name behind the peaks on Today, when the scene can't draw it */
+#bigw{position:fixed;z-index:-1;left:-.045em;top:calc(41.8vh - .87em);font:600 min(84vw,41vh,560px)/1 var(--display);letter-spacing:-.02em;white-space:nowrap;color:rgba(255,255,255,.2);pointer-events:none;display:none;-webkit-mask:linear-gradient(#000 50%,transparent 88%);mask:linear-gradient(#000 50%,transparent 88%)}#bigw.on{display:block}
+html,body{overflow-x:clip}
+/* the page that's sliding away */
+#ghost{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}#ghost>.in{position:absolute;left:0;right:0}#ghost>.home{position:fixed}#ghost *{animation:none!important}
+
+/* ---------- edges ---------- */
+/* No frosting over the moving picture: it's slow, and Chrome drew a black strip at the top. The top edge goes solid once something scrolls under it. */
+.dock{--up:calc(var(--foot) + 74px)}.dock::before{display:none}:is([data-pg=home],[data-pg=checkin]) .dock::after{display:none}
+.lid{background-color:transparent;transition:background-color .2s}.lid::after{opacity:0;transition:opacity .2s}.down .lid{background-color:var(--night)}.down .lid::after{opacity:1}
+nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--dusk) 95%,transparent);border-color:rgba(255,255,255,.14);box-shadow:none}
+.big:not(.alt){background:#fff;color:#0d1a30;box-shadow:none}
+
+/* ---------- pages ---------- */
+/* The header is in exactly the same place on every page, so nothing about it changes from one to the next. */
+.in:not(.ci,.splash,.stg){padding:var(--head) max(20px,env(safe-area-inset-right,0px)) calc(var(--foot) + 102px) max(20px,env(safe-area-inset-left,0px));gap:14px}
+.in:not(.ci,.splash,.stg)>.top,.hero>.top{margin-inline:4px;min-height:24px}
+.in:not(.stg)>.hd{padding:22px 0 6px}.in:not(.stg)>.hd h1{font-size:clamp(34px,11vw,46px);line-height:1.08;letter-spacing:-.02em;overflow-wrap:anywhere}
+/* sections with a thin line between them, in place of tiles */
+.in:not(.splash,.stg) .glass{padding:22px 0 8px;border:0;border-top:1px solid rgba(255,255,255,.14);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.in:not(.splash,.stg) .hd+.glass{border-top:0;padding-top:4px}.in:not(.stg) .grp .glass{padding:0}
+.in:not(.splash,.stg) :is(h2,h3).label{font:600 18px/1.25 var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}.in:not(.splash,.stg) h3.label{font-size:16px}
+.grp{gap:4px}.grp+.grp{margin-top:18px}.grp>h2{padding:0 0 6px}.nudge{padding:0;border:0;background:none;color:var(--mid)}
+.t3 .glass,.t3 .glass:first-child{border-top:0!important;padding:4px 0!important}.t3 h2.label{font:400 14px/1.3 var(--text)!important;color:var(--mute)!important}
+.in:not(.rel,.stg) .exs{gap:0}.in:not(.rel,.stg) .exs>.label{padding:10px 0 6px}.in:not(.rel,.stg) .exs .ex{padding:18px 0 14px;overflow:visible}.in:not(.rel,.stg) .exs .ex::before{display:none}
+.pbt.pbt{margin:4px 0;padding:18px 16px!important;border:1px solid rgba(255,207,58,.5)!important;border-radius:20px!important;background:color-mix(in srgb,#ffcf3a 13%,var(--panel))!important}
+
+/* ---------- home ---------- */
+/* pinned between the top of the screen and the tabs, so nothing here depends on how tall the browser says the page is */
+.in.home.home{position:fixed;inset:0 0 calc(var(--foot) + 88px);gap:0;padding-inline:max(24px,env(safe-area-inset-left,0px));padding-bottom:0;z-index:4;-webkit-user-select:none;user-select:none}
+.home>.top.top{margin-inline:0}
+/* iPhone Safari bounces and hides its bar even when a page fits, so Home takes no up and down drags */
+html:has(#view>.home),body:has(#view>.home){overflow:hidden;overscroll-behavior:none}body:has(#view>.home),body:has(#view>.home) *{touch-action:pinch-zoom}
+.home>*{flex:none}.home h1,.hero>h1{margin:16px 0 0;font:600 30px/1.15 var(--display);letter-spacing:-.015em;overflow-wrap:anywhere}
+.fires{display:flex;align-items:center;gap:14px;min-height:44px;margin-top:4px;text-decoration:none;font-size:14px}.wks b{font-family:var(--display)}
+.dys{display:flex;gap:9px;font-size:12px}.dys>span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%}.dys .did{background:#fff;color:#12203a;font-weight:700}.dys .now:not(.did){box-shadow:inset 0 0 0 1.5px #fff}
+.act{display:flex;align-items:center;gap:12px;min-height:58px;margin-top:6px;padding:7px 16px 7px 8px;border:1px solid rgba(255,255,255,.42);border-radius:99px;background:color-mix(in srgb,var(--dusk) 62%,transparent);text-decoration:none}
+.act em{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffb86b;color:#2b1504;font:700 19px var(--display)}.act em svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.act.ok em{background:var(--good);color:#06281a}
+.act>span{flex:1;font:600 17px/1.2 var(--text)}.act small{display:block;margin-top:2px;font:400 13.5px/1.3 var(--text)}.act.idle{min-height:44px;justify-content:center;border-style:dashed;border-color:rgba(255,255,255,.3);background:none;padding:4px 16px;font-size:15px}
+.pick{display:flex;flex-direction:column;margin-top:auto;padding-top:12px}.pick .ups,.rdy{font-size:16px;line-height:1.45}.rdy{font-weight:600}.rdy.mid{color:#ffd7a6}.pick .ups{color:rgba(255,255,255,.86)}.pick.none{gap:6px}
+/* the name's size follows its length, so a long one still fits */
+.nmz{--s:clamp(20px,min(58px,11vh,(100vw - 100px)/(var(--n)*.6)),58px);display:flex;align-items:baseline;gap:22px;margin:0 -24px 2px 0;overflow:hidden;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 76px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 76px),transparent);cursor:grab}
+.nmz button{flex:none;min-height:min(64px,12vh);padding:0;border:0;background:none;font:600 var(--s)/1.1 var(--display);letter-spacing:-.02em;color:rgba(255,255,255,.36);white-space:nowrap}.nmz .on{max-width:calc(100% - 74px);overflow:hidden;text-overflow:ellipsis;color:#fff}.nmz :focus-visible{outline-offset:-3px;border-radius:12px}
+.pick .wb{margin-top:16px}.under{margin-top:4px;font-size:15px}.under:empty{display:none}.under .txt{min-height:44px;margin-bottom:-10px;padding:0;color:#ffd98a}
+.wb.wb{flex:none;min-height:56px;margin:0;font:600 17px var(--display);touch-action:manipulation}
+/* the recap tab, under the header where it can't move it */
+.home .rct{position:static;z-index:auto;margin:12px 0 -4px}.home .rcb{width:100%;max-width:none;border-top:1px solid rgba(255,255,255,.28);border-radius:20px;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}.home .rcb.op{border-radius:22px}.home .rch{grid-auto-flow:column;justify-content:center;align-content:center;align-items:center}
+@media(max-height:740px){.home h1,.hero>h1{margin-top:10px;font-size:27px}.home:has(.op) :is(.fires,.ups){display:none}}
+@media(max-height:600px){.act{min-height:50px;margin-top:2px}.act em{width:36px;height:36px}.pick .wb{margin-top:10px}.home:has(.rct) .pick .ups{display:none}.home:has(.op) :is(.rdy,.under){display:none}.home:has(.op) h1{margin-top:8px;font-size:22px}}
+@media(max-height:500px){.home:has(.rct) .fires,.pick .ups{display:none}}
+@media(max-height:470px) and (orientation:portrait){.home h1{margin-top:6px;font-size:22px}.home .act{min-height:44px;padding-block:3px}.act small{display:none}.home .rct{margin-top:6px}.home .pick{padding-top:2px}.home .nmz{--s:min(34px,(100vw - 100px)/(var(--n)*.6))}.nmz button{min-height:44px}.home .wb{min-height:48px;margin-top:6px}}
+/* sideways: the workout beside everything else */
+@media(max-height:460px) and (orientation:landscape){.in.home.home{display:grid;grid-template:auto auto auto 1fr/1fr 1fr;column-gap:36px;max-width:900px}.home .top,.home .rct{grid-column:1/-1}.home h1,.home .fires,.home .act{grid-column:1;align-self:start}.home .pick{grid-area:2/2/5/3;margin:0;align-self:end;width:100%}.nmz{--s:min(38px,(50vw - 60px)/(var(--n)*.6))}.home .rct~.pick{grid-row:3/6}}
+@media(max-height:300px){.in.home.home{overflow-y:auto}body:has(#view>.home) .home,body:has(#view>.home) .home *{touch-action:pan-y pinch-zoom}}
+
+/* ---------- the first screen ---------- */
+html:is([data-pg=today],[data-pg=workouts],[data-pg=progress]):has(.blks){scroll-snap-type:y mandatory;scroll-padding:calc(env(safe-area-inset-top,0px) + 76px) 0 calc(var(--foot) + 84px)}
+html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) + 152px)}
+.in.rel.rel{padding-top:0;padding-bottom:0;gap:0}
+.hero{display:flex;flex-direction:column;min-height:100vh;min-height:100svh;padding:var(--head) 4px calc(var(--foot) + 88px);position:relative;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none}
+/* only its very top is a stop, or it could rest part way up. One too tall for the screen (.tall) has to scroll. */
+.hero:not(.tall)::before{content:"";position:absolute;top:0;height:1px;scroll-snap-align:start}.hero.tall{scroll-snap-align:start}.going .hero.hero::before{scroll-snap-align:none}
+.hero *{touch-action:pan-y pinch-zoom}.hero :is(.wkd,.wkd *,.wad,.wad *){touch-action:auto}.hero>*{flex:none}.hero>.top.top{margin-inline:0}
+.low{display:flex;flex-direction:column;gap:14px;margin-top:auto;padding-top:20px}.low .why{margin:0;font-size:16px;line-height:1.45;color:rgba(255,255,255,.92)}
+.hrow{display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none}.hrow .ti{width:60px;height:60px;background:color-mix(in srgb,var(--c) 24%,var(--night))}.htx{flex:1}
+.htx h1,.htx h2{margin:0;font:600 clamp(28px,8.6vw,38px)/1.08 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}.htx h2{font-size:clamp(24px,7.6vw,32px)}.htx p{margin-top:4px;font-size:15px;color:rgba(255,255,255,.9)}.tone{display:block;color:var(--good)}.tone.mid{color:var(--mid)}.tone.low{display:inline;color:#ffb3ba}
+.chgb{flex:none;min-height:44px;padding:0 18px;border:1px solid rgba(255,255,255,.34);border-radius:99px;background:color-mix(in srgb,var(--dusk) 55%,transparent);font-weight:600;font-size:15px}
+.chgp .wad{margin:0 -24px;padding:4px 24px;gap:4px}.chgp .wat{flex-basis:88px;padding:4px;border:0;border-radius:14px;background:none;box-shadow:none;opacity:.78}.chgp .wat::after{display:none}.chgp .wat .ti{width:52px;height:52px;margin:6px 0 3px;background:color-mix(in srgb,var(--c) 26%,var(--night))}.chgp .wat[aria-pressed=true]{opacity:1}.chgp .wat[aria-pressed=true] .ti{box-shadow:0 0 0 3px var(--night),0 0 0 5px #fff}.chgp .wat.rec small{color:#ffd98a}
+#cue span{display:flex;align-items:center;justify-content:center;gap:12px}#cue i{width:9px;height:9px;border:solid;border-width:0 2.4px 2.4px 0;transform:translateY(-2px) rotate(45deg)}
+@media(prefers-reduced-motion:no-preference){#cue i{animation:nod 1.8s ease-in-out infinite}}@keyframes nod{50%{transform:translateY(3px) rotate(45deg)}}
+.hero .wk{margin-top:4px;padding:0}.hero h2#wkl{font:600 15px/1.3 var(--text)}.hero .wkd{padding:0}.hero .wc{gap:3px}.hero .wc,.hero #wkc{color:#fff}.hero .wc .ti{width:38px;height:38px;background:color-mix(in srgb,var(--c,#fff) 30%,var(--dusk))}.hero .wc .ti.off{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5)}
+.phl.up{display:flex;align-items:center;gap:6px;margin:0;min-height:44px}.phl.goal{margin:0}.phl.goal p{margin:0}.says{font:600 clamp(28px,8.6vw,34px)/1.1 var(--display);letter-spacing:-.02em;text-wrap:balance}.low .big.alt{margin:0}
+.hero .alert{margin-top:12px}
+@media(max-height:700px){.htx h1,.says{font-size:28px}.hrow .ti{width:50px;height:50px}.low{gap:10px}.low .why{font-size:15px}.phl.goal .small+.small{display:none}}
+@media(max-height:600px){.rel .low>.why:not(.says+.why),.phl.goal{display:none}}
+@media(max-width:350px){.hrow{gap:10px}.chgb{padding:0 13px}.dys{gap:4px}.wb.wb{font-size:16px}}
+
+/* ---------- the blocks ---------- */
+.blks.blks{display:block;margin:110px 0 0}
+.blks>.glass.glass{max-width:520px;margin:0 auto 44px;padding:0 4px;border:0;min-height:min(300px,40vh);display:flex;flex-direction:column;justify-content:center;scroll-snap-align:center}.blks>.glass>*{flex:none}
+.blks>.glass>.label.label,.blks>.glass>:is(.lph,.rh) h2.label,.blks>.glass h2{font:600 26px/1.15 var(--display)!important;letter-spacing:-.01em!important}.blks>.glass>.label{margin-bottom:8px}.blks>.glass>.seg{margin:0 0 12px}
+.blks>.glass .lph{margin-top:0}
+.blks.exs>.glass.ex{display:block;max-width:440px;min-height:0;margin:0 auto 16px;padding:14px 16px 16px 20px;border:1px solid rgba(255,255,255,.18);border-radius:22px;background:var(--panel)}
+.blks .exh h3{font-size:18px}
+.art{--k:var(--c);position:relative;display:grid;place-items:center;height:clamp(96px,25vh,220px);margin:0 0 14px -4px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--c) 13%,var(--dusk))}.art>.body{width:auto;height:100%;overflow:hidden}.art .mus{fill:rgba(255,255,255,.12);stroke:none}.art .foc{fill:var(--k)}.art .sec{fill:color-mix(in srgb,var(--k) 42%,transparent)}
+.art .pic{position:absolute;inset:0;width:100%;height:100%;padding:6px;border-radius:0}
+.tail{min-height:calc(50vh - 120px);padding:6px 4px calc(var(--foot) + 100px)}.tail .sline{justify-content:center;gap:10px}
+.shd{position:fixed;z-index:5;left:0;right:0;top:0;max-width:620px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:calc(env(safe-area-inset-top,0px) + 6px) 24px 0;opacity:0}
+.shd::before{content:"";position:absolute;z-index:-1;inset:0 -50vw -34px;background:linear-gradient(color-mix(in srgb,var(--night) 96%,transparent) 55%,transparent);pointer-events:none}
+.shn{display:flex;align-items:center;gap:10px;min-width:0}.shn .ti{width:34px;height:34px}.shn b{font:600 19px var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shn small{flex:none}.shd #all-w{flex:none}.shd .txt{min-height:44px;font-size:15px}
+.svb{bottom:calc(var(--foot) + 84px)}
+@media(max-height:700px){.art{height:clamp(84px,19vh,120px)}}
+
+/* ---------- check-in and setup: the same view, darkened ---------- */
+.stops button{background:var(--night)}

@@ -579,6 +579,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { power, find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
+  return { GROUP, power, find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

@@ -56,15 +56,9 @@ const Recaps = (() => {
     warm(r);
     return `<div class="rct ${cl(r)}${fresh ? " new" : ""}"><div class="rcb${opened ? " op" : ""}"><div class="rcr">${ic(r)}<div class="rcx"><b>${r.title}</b><small>${r.sub}</small></div><button class="rcgo" type="button" id="rc-go" data-recap="${r.id}">View</button><button class="rccl" type="button" id="rc-off" aria-label="Remove from Home">×</button></div><button class="rch" type="button" id="rc-tab" aria-expanded="${opened}" aria-label="${opened ? "Tuck away" : r.title + " Show"}"><span>${r.title}</span><i aria-hidden="true"></i></button></div></div>`;
   }
-  /* slide Home down only as far as the tab needs */
-  function room() {
-    const home = document.querySelector(".home"), t = home && home.querySelector(".rcb"); if (!home) return;
-    home.style.paddingTop = ""; if (!t) return;
-    const p = parseFloat(getComputedStyle(home).paddingTop) || 0, need = t.offsetHeight + (innerHeight > 500 ? 8 : 2); if (need > p) home.style.paddingTop = need + "px";
-  }
   function setOpen(v) {
     const b = document.querySelector(".rcb"), r = cur(); opened = v; if (!b || !r) return;
-    b.classList.toggle("op", v); const h = b.querySelector(".rch"); h.setAttribute("aria-expanded", v); h.setAttribute("aria-label", v ? "Tuck away" : r.title + " Show"); room();
+    b.classList.toggle("op", v); const h = b.querySelector(".rch"); h.setAttribute("aria-expanded", v); h.setAttribute("aria-label", v ? "Tuck away" : r.title + " Show");
   }
   /* the newest one's name, for its row on Progress */
   const newest = () => { const L = app ? list(app.dates()) : []; return L.length ? L[0].name : ""; };
@@ -129,10 +123,10 @@ const Recaps = (() => {
       else if (b.id === "rc-off") app.remove(cur().id);
       else { const n = 5; all = true; app.draw(); const f = document.querySelectorAll(".rcl")[n]; if (f) f.focus({ preventScroll: true }); }
     });
-    addEventListener("resize", room); addEventListener("hashchange", close);
+    addEventListener("hashchange", close);
     /* 8pm can come round while the page is open */
     setInterval(() => { if (document.hidden || at || !document.querySelector(".home")) return; const r = cur(); if ((r ? r.id : "") !== shown) app.draw(); }, 60000);
   }
-  return { list, pick, start, tab, room, past, newest, update, close, forget };
+  return { list, pick, start, tab, past, newest, update, close, forget };
 })();
 if (typeof module !== "undefined") module.exports = Recaps;

@@ -3,7 +3,7 @@
 .rct{position:absolute;z-index:6;top:0;left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}.rct.new{animation:rcdrop .5s cubic-bezier(.2,.9,.3,1.1) .25s both}
 @keyframes rcdrop{from{transform:translateY(-110%)}}
 .rcb{pointer-events:auto;max-width:596px;border:1px solid rgba(255,255,255,.28);border-top:0;border-radius:0 0 20px 20px;background:linear-gradient(110deg,var(--g),rgba(60,70,130,.55) 65%),color-mix(in srgb,var(--night) 55%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.35);padding-top:env(safe-area-inset-top,0px);overflow:hidden}
-body:has(.home) .rcb,body:has(.home) .rcb *{touch-action:none}
+.rcb,.rcb *{touch-action:none}
 .rcb.op{width:100%;border-radius:0 0 26px 26px}
 .rch{display:grid;justify-items:center;align-content:end;gap:6px;width:100%;min-height:44px;padding:9px 18px 7px;border:0;background:none;font:600 13px var(--display);white-space:nowrap}.rch i{display:block;width:34px;height:4px;border-radius:9px;background:rgba(255,255,255,.55)}
 .rcb.op .rch{min-height:28px;padding:8px 0}.rcb.op .rch span{display:none}
@@ -13,6 +13,3 @@ body:has(.home) .rcb,body:has(.home) .rcb *{touch-action:none}
 .rcgo{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.92);color:#0b1530;font-weight:600;font-size:14px}.rccl{flex:none;width:40px;height:44px;border:0;background:none;font-size:22px;line-height:1}
 .rcl{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:7px 0;border:0;background:none}.rcl+.rcl{border-top:1px solid var(--hair)}.rcl .rci{width:38px;height:38px;border-radius:12px;font-size:12px}.rcl .rcx b{font-size:15px}.rcl>i{color:var(--mute);font-style:normal;font-size:20px}.rcall{justify-content:center;font-weight:600;font-size:14px}
 #recap{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#05080f;overflow:hidden}#recap::backdrop{background:#05080f}
-/* very short screens: a slimmer tab, so the workout card keeps its room */
-@media(max-height:500px){.rcb:not(.op) .rch{min-height:0;padding:2px 16px 3px;font-size:12px}.rcb:not(.op) .rch i{display:none}}
-@media(max-height:440px){.home:has(.rct) .under{display:none}}

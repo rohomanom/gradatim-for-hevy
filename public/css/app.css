@@ -5,8 +5,10 @@
   --good:#7ee0b0;--mid:#ffb86b;--low:#ff9aa2;--blue:#7cc4ff;--lilac:#d7a8ff;
   --display:Sora,system-ui,sans-serif;--text:"DM Sans",system-ui,sans-serif}
 /* Backgrounds, chosen in Settings: three glows over a dark slope that ends in --night, which the bottom strip and address bar also use.
-   Same seven as Ben's health hub, with each glow darkened until small text on glass stays readable. A swatch carries its own data-bg. */
+   The other seven are the same as Ben's health hub, with each glow darkened until small text on glass stays readable. A swatch carries its own data-bg. */
 :root,[data-bg=aurora]{--night:#0b1630;--dusk:#13294f;--bar:rgba(34,45,88,.74);--g1:#2a50b8;--g2:#6638ae;--g3:#0b645c;--p1:15% 8%;--p2:95% 38%;--p3:20% 82%}
+/* the moving scene in scene.js has its own colours; these are for popups and anything drawn without it */
+[data-bg=mountain]{--night:#081020;--dusk:#14203a;--bar:rgba(20,32,56,.72);--g1:#2b4a80;--g2:#3a3f6e;--g3:#1c3a58}
 [data-bg=ocean]{--night:#06142a;--dusk:#0b2240;--bar:rgba(22,48,84,.74);--g1:#105a89;--g2:#1752ab;--g3:#056063;--p1:85% 6%;--p2:5% 45%;--p3:80% 82%}
 [data-bg=sunset]{--night:#140a1f;--dusk:#2a1236;--bar:rgba(62,34,72,.74);--g1:#962f53;--g2:#834517;--g3:#6d33bb}
 [data-bg=forest]{--night:#061713;--dusk:#0c2a24;--bar:rgba(26,58,50,.74);--g1:#0e6242;--g2:#1e5c71;--g3:#395f16}
@@ -360,46 +362,6 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .swr{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px}.swr h2{margin:0}
 .switch{position:relative;flex:none;width:58px;height:44px;padding:0;border:0;background:none}.switch::before,.switch::after{content:"";position:absolute;border-radius:99px;transition:background .2s,transform .2s}.switch::before{inset:6px 0;border:1px solid var(--edge);background:rgba(255,255,255,.14)}.switch::after{left:4px;top:10px;width:24px;height:24px;background:#fff}.switch[aria-checked=true]::before{background:var(--good)}.switch[aria-checked=true]::after{transform:translateX(26px);background:var(--night)}
 @media (prefers-reduced-motion:reduce){.switch::before,.switch::after{transition:none}}
-
-/* home: one screen, no scrolling. It is pinned between the top of the screen and the tabs (68px tall), and its parts are sized
-   from the room that leaves (cqh), so nothing here depends on how tall the browser says the page is. */
-.home{position:fixed;inset:0 0 calc(var(--foot) + 80px);container-type:size;justify-content:space-between;gap:clamp(4px,1.4vh,14px);padding-top:calc(clamp(8px,2vh,22px) + env(safe-area-inset-top,0px));padding-bottom:0}
-/* iPhone Safari bounces and hides its bar even when a page fits, so Home takes no up and down drags */
-html:has(.home),body:has(.home){overflow:hidden;overscroll-behavior:none}body:has(.home),body:has(.home) *{touch-action:pinch-zoom}
-.home>*{flex:none}.home h1{margin:0;text-align:center;font-size:clamp(22px,min(8cqw,5.6cqh),46px);line-height:1.15;overflow-wrap:anywhere}
-.home .deck{flex:1}.deck{position:relative;isolation:isolate;container:deck/size;min-height:0;max-height:640px;margin:0 -16px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}
-.wcard{position:absolute;left:50%;top:0;width:clamp(200px,min(71cqw,96cqh),400px);height:100%;overflow:hidden;border-radius:28px;border:1px solid rgba(255,255,255,.34);background:linear-gradient(165deg,color-mix(in srgb,var(--c) 42%,var(--dusk)),color-mix(in srgb,var(--c) 12%,var(--dusk)) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .38s}
-.wcin{height:100%;padding:clamp(8px,3.4cqh,20px) clamp(12px,3.6cqh,20px);display:flex;flex-direction:column;gap:clamp(4px,2.4cqh,14px);text-align:center;font-size:clamp(13px,3.2cqh,17px);line-height:1.4;opacity:var(--in,1);transition:opacity .3s}
-.wcin>*{flex:none}.who{flex:1 0 auto!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.who h2{font-size:clamp(20px,min(7.4cqh,8.4cqw),40px);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who .ti{width:clamp(34px,14.5cqh,84px);height:clamp(34px,14.5cqh,84px);margin-bottom:clamp(1px,1cqh,6px)}
-.rdy{font-weight:600;color:#a6f0cb}.rdy::first-letter{text-transform:uppercase}.rdy.mid{color:#ffd7a6}
-.wcin>ul{flex:0 1 auto;line-height:1.55}.wcin li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wcin .few{display:none}
-.ups{text-align:left}.ups h3{font:600 clamp(14px,3.2cqh,17px)/1.3 var(--display);margin-bottom:clamp(2px,1cqh,6px)}.ups li{display:flex;align-items:center;gap:7px;min-height:clamp(26px,7.6cqh,42px);border-top:1px solid rgba(255,255,255,.16);font-size:14px}.ups li>span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}.ups li small{flex:none;font-size:14px}.ups li b{flex:none;font:600 15px var(--display)}
-.ups svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;color:var(--good)}.ups .d svg{color:var(--mid)}
-.wcin .big{margin:0;padding-inline:8px;white-space:nowrap;min-height:clamp(44px,10.4cqh,56px);padding-block:0;font-size:clamp(14px,3.2cqh,16px)}
-.shade{position:absolute;inset:0;background:var(--night);opacity:var(--dim,0);pointer-events:none;transition:opacity .38s}
-.peek{position:absolute;top:0;bottom:0;left:0;width:20%;display:grid;place-content:center;justify-items:center;gap:6px;opacity:var(--l,0);pointer-events:none;transition:opacity .3s}.peek.r{left:auto;right:0;opacity:var(--r,0)}.peek .ti{width:36px;height:36px}.peek b{max-width:100%;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;font-size:13px}
-.side{position:absolute;top:0;bottom:0;right:0;width:22%;min-width:48px;border:0;background:none}.side.lt{right:auto;left:0}.side:focus-visible{outline-offset:-4px;border-radius:24px}
-.still,.still *{transition:none}
-.deck.none{display:grid;align-content:center;padding:0 16px;cursor:auto;text-align:center}
-.under{display:grid;place-items:center;min-height:clamp(18px,2.8cqh,24px);font-size:clamp(13px,2.4cqh,16px);color:var(--mute);text-align:center}.under .txt{min-height:44px;margin:-12px 0;color:#ffd98a}
-.fires{display:flex;align-items:center;justify-content:space-between;gap:14px;text-decoration:none}.wks{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.15}.wks svg{width:auto;height:clamp(26px,6.4cqh,48px);fill:none}.wks b{display:block;font:600 clamp(17px,3.3cqh,24px)/1.1 var(--display)}
-.dys{flex:1;max-width:clamp(220px,64cqw,340px);display:flex;justify-content:space-between;font-size:12px;line-height:1.3;color:var(--mute)}.dys>span{display:grid;justify-items:center}.dys .now{color:#fff;font-weight:700}.dys svg{width:clamp(20px,min(4.6cqh,7.4cqw),36px);height:auto}
-.fires svg:not([style]) path{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.45);stroke-width:1.3;stroke-linejoin:round}.fires .lit path{fill:#ff9a4d!important;stroke:#ffd98a!important}.fires .lit .core{fill:#ffe9a8!important;stroke:none!important}
-.home>.quiet{min-height:clamp(44px,7.4cqh,56px)}.idle{justify-content:center;font-weight:500;color:var(--mute);background:none;border-style:dashed}
-/* a shorter card lists fewer changes, then none, then drops its picture */
-@container deck (max-height:430px){.ups li:nth-child(n+3),.wcin>ul li:nth-child(n+2){display:none}.wcin .few{display:block!important}}
-@container deck (max-height:370px){.ups li:nth-child(n+2){display:none}}
-@container deck (max-height:300px){.wcin ul{display:none}.wcin{gap:4px}}
-@container deck (max-height:230px){.who .ti,.rdy+p{display:none}}
-@container deck (max-height:160px){.ups{display:none}}
-/* sideways: cards on the left, everything else beside them */
-@media (max-height:520px) and (orientation:landscape){.home{display:grid;grid-template:auto repeat(4,auto)/1fr 1fr;align-content:stretch;align-items:center;column-gap:28px;max-width:900px}
-.home .top{grid-column:1/-1}.home .deck{grid-area:2/1/6/2;height:100%;margin:0}.home h1,.home>.under,.home>.fires,.home>.quiet{grid-column:2}}
-/* too short for even that, so let it scroll */
-@media (max-height:300px){.home{overflow-y:auto}.home .deck{min-height:120px}body:has(.home) .home,body:has(.home) .home *{touch-action:pan-y pinch-zoom}}
-
-/* nothing scrolls behind the tabs here, so no fade over the buttons above them */
-body:has(.home,.ci)>.dock::before,body:has(.home,.ci)>.dock::after{display:none}
 
 /* check-in: the muscle map fills the screen above the question */
 .ci{min-height:100vh;min-height:100svh;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}

@@ -11,8 +11,10 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/league.css">
 <link rel="stylesheet" href="css/recaps.css">
+<link rel="stylesheet" href="css/mountain.css">
 </head>
 <body>
+<canvas id="scene" aria-hidden="true"></canvas><div id="bigw" aria-hidden="true"></div>
 <div class="lid" aria-hidden="true"></div>
 <main id="view"><noscript><div class="in splash"><p class="glass">Gradatim+ needs JavaScript to run.</p></div></noscript></main>
 <nav aria-label="Main" hidden>
@@ -22,6 +24,7 @@
 <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Progress</a>
 </nav>
 <div class="dock" aria-hidden="true"></div>
+<div id="ghost" aria-hidden="true"></div>
 <script src="js/intro.js"></script>
 <script src="js/standards.js"></script>
 <script src="js/engine.js"></script>
@@ -35,6 +38,7 @@
 <script src="js/league.js"></script>
 <script src="js/wheel.js"></script>
 <script src="js/recaps.js"></script>
+<script src="js/scene.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
