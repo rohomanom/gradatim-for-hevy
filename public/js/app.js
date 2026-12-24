@@ -869,7 +869,7 @@
       <svg class="line" viewBox="0 0 320 118" role="img" aria-label="Sessions a week, oldest first: ${n.join(", ")}" data-pts="${esc(JSON.stringify(n.map((c, i) => [22.5 + i * 25, 92 - c / mx * 74, say(i)])))}">${n.map((c, i) => `<rect x="${14 + i * 25}" y="${92 - Math.max(2, c / mx * 74)}" width="17" height="${Math.max(2, c / mx * 74)}" rx="4" fill="${i === 11 ? "#d7a8ff" : "#7cc4ff"}"/><text x="${22.5 + i * 25}" y="${86 - c / mx * 74}" text-anchor="middle">${c}</text>`).join("")}<text x="14" y="112">${day(weeks[0])}</text><text x="306" y="112" text-anchor="end">This week</text></svg>
       ${L.length ? line("By workout", "By workout", says(`<small>${off ? `${off} to catch up on` : "All on track"}</small>`), by.map(({ d, last, st }) => `<div class="cr">${mark(d)}<div><b>${esc(d.name)}</b><small>${plural(recent.filter(w => w.day === d).length, "session")}${last ? ", last " + ago(last.start_time) : ""}</small></div><span class="pill ${st[0]}">${st[1]}</span><span class="cw" aria-hidden="true">${weeks.map(k => `<i${recent.some(w => w.k === k && w.day === d) ? ` style="background:${d.color}"` : ""}></i>`).join("")}</span></div>`).join("")) : ""}</section>`;
   }
-  let tape = null, rtm = null, rtSeen = false;
+  let tape = null, rtm = null;
   /* how long each muscle really takes, whether that's changing, and the workouts behind it */
   function recoveryTrends() {
     const L = E.LEARN, got = E.learned(D.workouts, tpl, S.sore, Date.now(), S.hours), all = Object.fromEntries(E.MUSCLES.map(m => [m, E.recoveryTrend(got[m])]));
@@ -884,13 +884,10 @@
     /* the line under it: the dot is the default, and 36 hours away from it reaches the end */
     const far = Math.abs(t.off), dir = t.off < 0 ? "u" : "d", from = t.way == null ? "" : `${t.rest ? "Next time" : "Lately"}, ${far ? `${plural(far, "hour")} ${t.off < 0 ? "quicker" : "slower"} than` : "the same as"} your default${t.rest ? "" : ` for ${plural(t.lateSets, "set")}`}`;
     const go = t.way == null ? "" : `<b class="${t.way < 0 ? "u" : t.way ? "d" : ""}">${t.way > 0 ? "Going up" : t.way ? "Going down" : "Staying the same"}.</b> `;
-    const known = E.MUSCLES.filter(k => all[k].way != null).length;
-    /* open from the first time there is something to show, until it is shut by hand */
-    if (known && !rtSeen) { rtSeen = true; lines.add("Recovery times"); }
-    return line("Recovery times", "By muscle", says(`<small>${known ? `${known} of ${E.MUSCLES.length} muscles` : "Still calculating"}</small>`), `<div class="chips" role="group" aria-label="Muscle">${E.MUSCLES.map(k => `<button type="button" class="chip" id="rt-${k}" data-rtm="${k}" ${pressed(k === m)}>${k}${all[k].way == null ? "" : ` <span aria-hidden="true">${all[k].way > 0 ? "↑" : all[k].way ? "↓" : "→"}</span>`}</button>`).join("")}</div>
+    return `<div class="chips" role="group" aria-label="Muscle">${E.MUSCLES.map(k => `<button type="button" class="chip" id="rt-${k}" data-rtm="${k}" ${pressed(k === m)}>${k}${all[k].way == null ? "" : ` <span aria-hidden="true">${all[k].way > 0 ? "↑" : all[k].way ? "↓" : "→"}</span>`}</button>`).join("")}</div>
       ${t.way == null ? `<div class="val">Still calculating…</div><p class="small">${why}</p>` : `<div class="rtt"><div><b>${t.avg}<abbr title="hours">h</abbr></b><small>average of ${x.rows.length} workouts</small></div><p>${go}${why}</p></div>
       <div class="rtl" aria-hidden="true">${far ? `<i class="${dir}" style="width:${Math.max(4, Math.min(50, far / 36 * 50))}%"></i>` : ""}</div><p class="rtc">${from}</p>`}
-      <p class="small"><a href="#recovery-progress">Recovery time</a></p>`);
+      <p class="small"><a href="#recovery-progress">Recovery time</a></p>`;
   }
   function progress() {
     const pro = hasPro(), B = measures(), W = weights(), F = T.series(B, "fat_percent"), G = T.series(B, "lean_mass_kg"), P = T.parts(B), est = !G.length, lean = est ? P.map(p => ({ d: p.d, v: p.lean })) : G;
@@ -907,7 +904,7 @@
       ${!pro ? proLine("lean") : bodyLine("Lean mass", lean, { d, say: v => mass(v), color: "#7ee0b0", row: row("lean"), judged: judged("lean"), none: "Needs lean mass, or a weight and body fat % close together, in Hevy.", notes: [est ? "Estimated from your weight and body fat %. Log lean mass in Hevy to use that instead." : "As logged in Hevy. It includes water and bone as well as muscle."], after: W.length && F.length ? madeOf(d) : "" })}
       ${k ? bodyLine(PARTS[k][0], M, { key: "Tape", d, say: length, color: "#ffb86b", top: tapes.length > 1 ? `<div class="chips" role="group" aria-label="Measurement">${tapes.map(q => `<button type="button" class="chip" id="q-${q}" data-tape="${q}" ${pressed(q === k)}>${PARTS[q][0]}</button>`).join("")}</div>` : "" }) : ""}${pro ? "" : proLine("tape")}</section>`}
       ${strengthTile(row("strength"))}${consistencyTile(row("training"))}
-      <section class="glass list"><h2>Recovery times</h2>${recoveryTrends()}</section>
+      <section class="glass list" id="rtimes"><h2>Recovery times</h2>${recoveryTrends()}</section>
       <section class="glass list"><h2>Recaps</h2>${line("Past recaps", "Past recaps", says(`<small>${Recaps.newest() || "None yet"}</small>`), Recaps.past())}</section>`,
       tail: '<p class="foot">Tap or slide along a chart to read a value. These are training estimates, not medical advice.</p>' });
   }
