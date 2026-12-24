@@ -1,5 +1,5 @@
 /* The scene behind the app (mountains or one of five others, chosen in Settings) and the way pages move over it: the camera, the big word behind the skyline, pages sliding in and out,
-   swiping between tabs, and the first screen plus one-at-a-time blocks on Today, Workouts and Progress (class .rel).
+   swiping between tabs, and the first screen above the scrolling details on Today, Workouts and Progress (class .rel).
    app.js draws the pages. Around each draw it calls leave() with where it's going, then page() with where it is. */
 const Scene = (() => {
   const root = document.documentElement, $ = s => document.querySelector(s), view = $("#view"), cv = $("#scene"), ghost = $("#ghost"), plain = $("#bigw");
@@ -113,34 +113,20 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     last = now; stale = false; draw(now);
   }
 
-  /* ---------- the first screen, then blocks that snap past one at a time ---------- */
-  /* stops: where the page may rest, as [from, to]. Only something taller than the screen has any distance between them. */
-  let items = [], mids = [], stops = [], mid = 0, room = 1, span = 1;
+  /* ---------- the first screen, then the details, one page that scrolls as usual ---------- */
+  /* span: how far down the details start. over: how much of the first screen doesn't fit, on a small phone. */
+  let list = null, over = 0, span = 1;
   const RO = new ResizeObserver(() => measure());
-  function reel() { const l = [...view.querySelectorAll(".blks>.glass")]; if (l.length !== items.length || l.some((x, i) => x !== items[i])) { RO.disconnect(); items = l; items.forEach(x => RO.observe(x)); } measure(); }
-  /* loose: the block a finger is pulling away from. The phone would pull it back, so it stops snapping until the page is at rest again. */
-  let loose = -1;
-  const snaps = () => items.forEach((x, i) => x.style.scrollSnapAlign = i && i !== loose && x.offsetHeight <= room ? "center" : "none");
+  function reel() { const l = view.querySelector(".blks"); if (l !== list) { RO.disconnect(); list = l; if (l) { RO.observe(l); RO.observe(view.querySelector(".hero")); } } measure(); }
   function measure() {
-    if (!items.length) { span = 1; return; }
-    const c = getComputedStyle(root), a = parseFloat(c.scrollPaddingTop) || 0, b = parseFloat(c.scrollPaddingBottom) || 0; mid = (a + innerHeight - b) / 2; room = innerHeight - a - b;
-    const over = view.querySelector(".hero").offsetHeight - innerHeight;
-    snaps();
-    mids = items.map(x => { let y = 0, e = x; while (e) { y += e.offsetTop; e = e.offsetParent; } return y + x.offsetHeight / 2; });
-    const most = root.scrollHeight - innerHeight;
-    stops = [[0, over > 4 ? over : 0], ...items.map((x, i) => { const g = Math.max(0, x.offsetHeight - room) / 2; return [mids[i] - mid - g, mids[i] - mid + g].map(y => Math.min(y, most)); })];
-    span = Math.max(1, items[0].offsetHeight > room ? mids[0] - items[0].offsetHeight / 2 - a : mids[0] - mid); turn();
+    if (!list) { span = 1; return; }
+    over = view.querySelector(".hero").offsetHeight - innerHeight; if (over < 5) over = 0;
+    span = Math.max(1, Math.round(list.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(root).scrollPaddingTop))); turn();
   }
   function turn() {
-    root.classList.toggle("down", scrollY > 8); if (!items.length) return;
-    let k = 0, best = 1e9; const flat = still();
-    items.forEach((x, i) => {
-      const g = mids[i] - scrollY - mid, d = Math.sign(g) * Math.max(0, Math.abs(g) - Math.max(0, (x.offsetHeight - room) / 2)) / x.offsetHeight, a = Math.abs(d); if (a < best) { best = a; k = i; }
-      x.style.transform = flat || a < .002 ? "" : `perspective(900px) rotateX(${(-Math.max(-1, Math.min(1, d)) * 14).toFixed(2)}deg) scale(${(1 - .1 * Math.min(1, a)).toFixed(3)})`; x.style.opacity = (1 - .62 * Math.min(1, a)).toFixed(2);
-    });
-    const s = Math.min(1, scrollY / span), bar = view.querySelector(".shd"), hero = view.querySelector(".hero"), nth = view.querySelector("#nth"); if (!bar) return;
-    bar.style.opacity = step(.6, 1, s); bar.inert = s < .6; const t = `${k + 1} of ${items.length}`; if (nth.textContent !== t) nth.textContent = t;
-    hero.style.opacity = (1 - step(.15, .75, s)).toFixed(2); plain.style.opacity = 1 - step(.2, .9, s);
+    root.classList.toggle("down", scrollY > 8); const bar = list && view.querySelector(".shd"); if (!bar) return;
+    const s = Math.min(1, scrollY / span); bar.style.opacity = step(.6, 1, s); bar.inert = s < .6;
+    view.querySelector(".hero").style.opacity = (1 - step(.15, .75, s)).toFixed(2); plain.style.opacity = 1 - step(.2, .9, s);
   }
   const deep = () => scrollY > 40;
   addEventListener("scroll", turn, { passive: true });
@@ -237,21 +223,18 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     if (e.target.closest("#cue")) scrollTo({ top: span, ...soft });
     else { const a = e.target.closest("nav a[aria-current]"); if (a && a.hash === location.hash && scrollY) scrollTo({ top: 0, ...soft }); }
   });
-  /* Coming to rest. Phones snap short blocks into place themselves. The first screen, the first block and any block taller than the screen are left to
-     settle(): the first two are too far apart for the phone's own snapping, which always fell back, and a tall block has to scroll freely. */
+  /* The page never rests between the first screen and the details: it carries on the way it was going. Below that it scrolls freely.
+     .open puts a stop at the top of the details (mountain.css), so a flick from the first screen doesn't run past it. */
   let held = false, base = 0, idle = 0;
-  const wait = () => { clearTimeout(idle); if (!held && items.length) idle = setTimeout(rest, 130); };
+  const wait = () => { clearTimeout(idle); if (!held && list) idle = setTimeout(rest, 130); };
   function rest() {
-    const y = scrollY, S = stops, i = S.findIndex(s => y <= s[1] + 2), hi = S[i], lo = S[i - 1], from = base; base = y;
-    if (held || !items.length) return;
-    if (!hi || !lo || y >= hi[0] - 2) { loose = -1; return snaps(); }
-    if ($("dialog[open]")) return;
-    /* a clear move goes on to the next stop. Someone who was part way through a tall block has to go further, so running past its last line isn't leaving it. */
-    const need = (s, edge) => s[1] > s[0] && Math.abs(from - edge) > 8 ? Math.min(160, (hi[0] - lo[1]) / 2) : 50, on = y > from ? y - lo[1] > need(lo, lo[1]) : hi[0] - y <= need(hi, hi[0]);
-    base = on ? hi[0] : lo[1]; scrollTo({ top: base, behavior: still() ? "auto" : "smooth" });
+    const y = scrollY, from = base; base = y; if (held || !list || y <= over + 2 || y >= span - 2 || $("dialog[open]")) return;
+    /* someone reading further down has to go further past the top, so running on a little isn't leaving */
+    const down = y > from ? y - over > 50 : span - y <= (from > span + 8 ? 160 : 50);
+    base = down ? span : over; scrollTo({ top: base, behavior: still() ? "auto" : "smooth" });
   }
   addEventListener("scroll", wait, { passive: true });
-  addEventListener("touchstart", () => { held = true; clearTimeout(idle); base = scrollY; loose = stops.findIndex(s => base >= s[0] - 2 && base <= s[1] + 2) - 1; if (loose > 0) snaps(); }, { passive: true });
+  addEventListener("touchstart", () => { held = true; clearTimeout(idle); base = scrollY; root.classList.toggle("open", !!list && base < span - 8); }, { passive: true });
   for (const k of ["touchend", "touchcancel"]) addEventListener(k, e => { held = e.touches.length > 0; wait(); }, { passive: true });
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
