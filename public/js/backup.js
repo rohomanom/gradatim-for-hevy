@@ -36,7 +36,7 @@ const Backup = (() => {
     return {
       made: Date.parse(o.made) || null, bg: typeof o.bg === "string" ? o.bg : null, hints: (Array.isArray(o.hints) ? o.hints : []).filter(h => /^[a-z]{1,20}$/.test(h)).slice(0, 30),
       settings: { split: log(s.split), call: typeof s.call === "string" ? s.call.trim().slice(0, 30) : "", unit: s.unit === "lb" ? "lb" : "kg", phase: Object.hasOwn(T.PHASES, s.phase) ? s.phase : null, goal: heavy(s.goal), bw: heavy(s.bw),
-        sex: s.sex === "m" || s.sex === "f" ? s.sex : null, born: Number.isInteger(s.born) && age >= 13 && age <= 100 ? s.born : null, marks: marks(s.marks), hours: E.cleanHours(s.hours), sore: E.cleanFeel(s.sore, now), tops: E.cleanTops(s.tops), style: E.cleanStyle(s.style), phases: phases(s.phases), recaps: recaps(s.recaps), reused: reused(s.reused), test: Test.clean(s.test), pics: s.pics === "big" ? "big" : null }
+        sex: s.sex === "m" || s.sex === "f" ? s.sex : null, born: Number.isInteger(s.born) && age >= 13 && age <= 100 ? s.born : null, marks: marks(s.marks), hours: E.cleanHours(s.hours), sore: E.cleanFeel(s.sore, now), tops: E.cleanTops(s.tops), style: E.cleanStyle(s.style), phases: phases(s.phases), recaps: recaps(s.recaps), reused: reused(s.reused), test: Test.clean(s.test), pics: [...new Set((Array.isArray(s.pics) ? s.pics : []).filter(q => typeof q === "string" && /^[\w-]{1,64}$/.test(q)))].slice(-200) }
     };
   }
   return { log, marks, phases, recaps, reused, pack, unpack, packLevels, levels };
