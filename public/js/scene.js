@@ -114,19 +114,25 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
   }
 
   /* ---------- the first screen, then blocks that snap past one at a time ---------- */
-  let items = [], mids = [], mid = 0, room = 1, span = 1;
+  /* stops: where the page may rest, as [from, to]. Only something taller than the screen has any distance between them. */
+  let items = [], mids = [], stops = [], mid = 0, room = 1, span = 1;
   const RO = new ResizeObserver(() => measure());
   function reel() { const l = [...view.querySelectorAll(".blks>.glass")]; if (l.length !== items.length || l.some((x, i) => x !== items[i])) { RO.disconnect(); items = l; items.forEach(x => RO.observe(x)); } measure(); }
+  /* loose: the block a finger is pulling away from. The phone would pull it back, so it stops snapping until the page is at rest again. */
+  let loose = -1;
+  const snaps = () => items.forEach((x, i) => x.style.scrollSnapAlign = i && i !== loose && x.offsetHeight <= room ? "center" : "none");
   function measure() {
     if (!items.length) { span = 1; return; }
     const c = getComputedStyle(root), a = parseFloat(c.scrollPaddingTop) || 0, b = parseFloat(c.scrollPaddingBottom) || 0; mid = (a + innerHeight - b) / 2; room = innerHeight - a - b;
-    const hero = view.querySelector(".hero"); hero.classList.toggle("tall", hero.offsetHeight > innerHeight + 4);
-    items.forEach(x => x.style.scrollSnapAlign = x.offsetHeight > room ? "start" : "center");
+    const over = view.querySelector(".hero").offsetHeight - innerHeight;
+    snaps();
     mids = items.map(x => { let y = 0, e = x; while (e) { y += e.offsetTop; e = e.offsetParent; } return y + x.offsetHeight / 2; });
+    const most = root.scrollHeight - innerHeight;
+    stops = [[0, over > 4 ? over : 0], ...items.map((x, i) => { const g = Math.max(0, x.offsetHeight - room) / 2; return [mids[i] - mid - g, mids[i] - mid + g].map(y => Math.min(y, most)); })];
     span = Math.max(1, items[0].offsetHeight > room ? mids[0] - items[0].offsetHeight / 2 - a : mids[0] - mid); turn();
   }
   function turn() {
-    root.classList.toggle("down", scrollY > 8); if (scrollY > span - 4) root.classList.remove("going"); if (!items.length) return;
+    root.classList.toggle("down", scrollY > 8); if (!items.length) return;
     let k = 0, best = 1e9; const flat = still();
     items.forEach((x, i) => {
       const g = mids[i] - scrollY - mid, d = Math.sign(g) * Math.max(0, Math.abs(g) - Math.max(0, (x.offsetHeight - room) / 2)) / x.offsetHeight, a = Math.abs(d); if (a < best) { best = a; k = i; }
@@ -167,7 +173,7 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
       if (key === "today" && called !== name) { const way = 1; name = called; if (live() && !deep() && before) exit(way, () => name ? enter(way) : word.a = 0); else { spell(name); if (name) word = big(); } show(); }
       return;
     }
-    root.dataset.pg = key; root.classList.remove("going"); name = key === "today" ? called : name; scr = scrollY / innerHeight; dragX = 0; stale = true;
+    root.dataset.pg = key; base = scrollY; name = key === "today" ? called : name; scr = scrollY / innerHeight; dragX = 0; stale = true;
     const g = gone || {}, quick = !gone || still(), up = key === "settings" && TABS.includes(was) ? 1 : was === "settings" && TABS.includes(key) ? -1 : 0, way = Math.sign(ORDER.indexOf(key) - ORDER.indexOf(was)) || 1, dark = key === "checkin" || was === "checkin";
     from = { ...(seen || cam) }; to = { ...(key === "checkin" ? { ...(CAM[was] && LIVE.includes(was) ? CAM[was] : CAM.home), dim: .44 } : CAM[key] || CAM.setup) }; t0 = performance.now(); if (quick) { cam = { ...to }; to = null; }
     if (live()) {
@@ -197,7 +203,7 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     goneT = setTimeout(clear, 210);
   }
   /* a choice made on the page slides in from the side it came from */
-  const nudge = (el, way) => { if (el && !still()) [...el.children].filter(x => !x.matches(".wb")).forEach((x, i) => x.animate([{ transform: `translateX(${(i ? 16 : 60) * way}px)`, opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.22,1,.36,1)" })); };
+  const nudge = (el, way) => { if (el && !still()) [...el.children].filter(x => !x.matches(".wb")).forEach(x => x.animate([{ transform: `translateX(${(x.matches(".nmz") ? 60 : 16) * way}px)`, opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.22,1,.36,1)" })); };
 
   /* ---------- swiping ---------- */
   /* Across the workout names on Home changes the workout. Anywhere else on a tab's first screen turns to the next tab. */
@@ -231,10 +237,22 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     if (e.target.closest("#cue")) scrollTo({ top: span, ...soft });
     else { const a = e.target.closest("nav a[aria-current]"); if (a && a.hash === location.hash && scrollY) scrollTo({ top: 0, ...soft }); }
   });
-  /* The first block is most of a screen away, so a slow pull up from the first screen would fall back. Once it's under way, the first screen stops being a place to stop. */
-  let lifting = false;
-  addEventListener("touchstart", () => { lifting = items.length > 0 && scrollY < 8; root.classList.remove("going"); }, { passive: true });
-  addEventListener("touchmove", () => { if (lifting) root.classList.toggle("going", scrollY > 60); }, { passive: true });
+  /* Coming to rest. Phones snap short blocks into place themselves. The first screen, the first block and any block taller than the screen are left to
+     settle(): the first two are too far apart for the phone's own snapping, which always fell back, and a tall block has to scroll freely. */
+  let held = false, base = 0, idle = 0;
+  const wait = () => { clearTimeout(idle); if (!held && items.length) idle = setTimeout(rest, 130); };
+  function rest() {
+    const y = scrollY, S = stops, i = S.findIndex(s => y <= s[1] + 2), hi = S[i], lo = S[i - 1], from = base; base = y;
+    if (held || !items.length) return;
+    if (!hi || !lo || y >= hi[0] - 2) { loose = -1; return snaps(); }
+    if ($("dialog[open]")) return;
+    /* a clear move goes on to the next stop. Someone who was part way through a tall block has to go further, so running past its last line isn't leaving it. */
+    const need = (s, edge) => s[1] > s[0] && Math.abs(from - edge) > 8 ? Math.min(160, (hi[0] - lo[1]) / 2) : 50, on = y > from ? y - lo[1] > need(lo, lo[1]) : hi[0] - y <= need(hi, hi[0]);
+    base = on ? hi[0] : lo[1]; scrollTo({ top: base, behavior: still() ? "auto" : "smooth" });
+  }
+  addEventListener("scroll", wait, { passive: true });
+  addEventListener("touchstart", () => { held = true; clearTimeout(idle); base = scrollY; loose = stops.findIndex(s => base >= s[0] - 2 && base <= s[1] + 2) - 1; if (loose > 0) snaps(); }, { passive: true });
+  for (const k of ["touchend", "touchcancel"]) addEventListener(k, e => { held = e.touches.length > 0; wait(); }, { passive: true });
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
   return { leave, page, reel, turn, nudge, wake: () => { wake(); stale = true; show(); }, swipe: f => { choose = f; } };

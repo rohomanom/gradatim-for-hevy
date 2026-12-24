@@ -190,25 +190,21 @@
     return { s, list, own, best, at: list.findIndex(x => s.at && x.day === s.at.day), first: list.findIndex(x => best.at && x.day === best.at.day) };
   }
   const tagOf = (c, i) => i === c.first ? { rest: "Rest or go light", done: "Next up" }[c.best.kind] || "Suggested" : i === c.at ? "Your pick" : "";
-  const tagText = t => t ? `${t}, ` : "";
-  function underCards(c) {
-    if (c.own) return `<button type="button" class="txt" id="unpick">Back to ${c.best.kind === "go" ? "the suggestion, " : ""}${esc(c.best.at.day.name)}</button>`;
-    return c.s.kind === "rest" ? "Nothing in your split is fully ready yet" : c.s.kind === "done" ? "Done for today. Nice work." : "";
+  /* gold for what Gradatim+ suggests, green for ready now, orange for later today, red for not ready */
+  function badge(c, i) {
+    const x = c.list[i], tag = tagOf(c, i), t = Math.max(...x.main.map(m => c.s.rec[m].ready || 0)), away = t - Date.now(), tired = x.low.length > 0;
+    if (tag === "Suggested") return ["sug", tag];
+    const first = tag && tag !== "Your pick" ? `${tag}, ` : "", tone = !tired ? "" : away < 432e5 || E.ymd(t) === E.ymd(Date.now()) ? "mid" : "low";
+    const say = !tired ? "ready now" : tone === "mid" || first ? `ready ${when(t)}` : `not ready until ${when(t)}`, all = first + say; return [tone, all[0].toUpperCase() + all.slice(1)];
   }
-  /* one line on the weights that change next time, or the exercises when none do */
-  function changes(x, rec) {
-    const X = x.routine.exercises, l = slots(x).flatMap(q => models(q, rec)).filter(m => m.t.go && m.t.last && m.t.last.weight > 0 && m.t.weight > 0 && wt(m.t.weight) !== wt(m.t.last.weight));
-    const u = l.filter(m => m.t.go > 0).length, d = l.length - u, goes = n => n === 1 ? "goes" : "go";
-    if (!l.length) return X.slice(0, 2).map(e => esc(e.title.replace(/\s*\([^)]*\)$/, ""))).join(", ") + (X.length > 2 ? ` and ${X.length - 2} more` : "");
-    return u && d ? `${u} ${goes(u)} up, ${d} ${goes(d)} down` : `${plural(l.length, "weight")} ${goes(l.length)} ${u ? "up" : "down"}`;
-  }
+  const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 12h7M7 6.5v11M4 9v6M17 6.5v11M20 9v6"/></svg>';
   /* the workout names, the front one first, and what there is to know about it */
   const front = c => Math.max(0, c.at);
   function choices(c) {
-    const i = front(c), x = c.list[i], now = c.s.done && !c.own ? null : c.s.rec, order = [...c.list.slice(i), ...c.list.slice(0, i)], low = x.low.length, t = Math.max(...x.main.map(m => c.s.rec[m].ready || 0)), under = underCards(c), say = `${tagText(tagOf(c, i))}${low ? "ready " + when(t) : "ready now"}`;
+    const i = front(c), x = c.list[i], order = [...c.list.slice(i), ...c.list.slice(0, i)], [tone, say] = badge(c, i), lifts = [...new Set(x.routine.exercises.map(e => e.title.replace(/\s*\([^)]*\)$/, "")))];
     const sets = x.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
-    return `<div class="nmz" role="group" aria-label="Today's workout" style="--n:${Math.max(4, [...x.day.name].length)}">${order.map((y, j) => `<button type="button" class="${j ? "" : "on"}" data-card="${c.list.indexOf(y)}" ${pressed(!j)}>${esc(y.day.name)}</button>`).join("")}</div>
-      <p class="rdy${low ? " mid" : ""}">${say[0].toUpperCase() + say.slice(1)}</p><p class="ups">${changes(x, now)}</p><div class="under" id="under" role="status">${under}</div>
+    return `${c.own ? '<button type="button" class="bck" id="unpick"><i aria-hidden="true"></i>Back to suggestion</button>' : ""}<div class="nmz" role="group" aria-label="Today's workout" style="--n:${Math.max(4, [...x.day.name].length)}">${order.map((y, j) => `<button type="button" class="${j ? "" : "on"}" data-card="${c.list.indexOf(y)}" ${pressed(!j)}>${esc(y.day.name)}</button>`).join("")}</div>
+      <p class="rdy" role="status"><span class="pill ${tone}">${say}</span></p><ul class="lfs" aria-label="Some of its exercises">${lifts.slice(0, 6).map(t => `<li>${BELL}${esc(t)}</li>`).join("")}</ul>
       <a class="big wb" href="#today" draggable="false"><span>See workout, ${Math.round(sets * E.pace(D.workouts))} min</span></a>`;
   }
   function home() {
