@@ -317,7 +317,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 #tour{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:var(--ink);background:var(--night);overflow:hidden}#tour,#tour *{touch-action:manipulation}
 #tour video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;outline:0}
 /* the videos are as tall as a phone, so a phone's whole screen is filled edge to edge. On a shorter or wider screen, such as a browser with its bars showing, the whole picture stays and its background carries on to the sides, so no words are cut off */
-#tour,#help.on{background:#0a1630 url(../videos/backdrop.jpg) center/100% 100%}#tour video,#help.on video{-webkit-mask:var(--sides);mask:var(--sides);width:min(100%,calc(100vh * 6 / 13));margin:0 auto;--sides:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+#tour,#help.on{background:#070d1c url(../videos/backdrop.jpg) center/100% 100%}#tour video,#help.on video{-webkit-mask:var(--sides);mask:var(--sides);width:min(100%,calc(100vh * 6 / 13));margin:0 auto;--sides:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 @supports (height:100dvh){#tour video,#help.on video{width:min(100%,calc(100dvh * 6 / 13))}}
 @media (max-aspect-ratio:12/25){#tour video,#help.on video{width:100%;object-fit:cover;--sides:none}}
 .tsk{position:absolute;z-index:1;top:calc(8px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));min-width:64px;min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:99px;background:rgba(8,16,38,.45);color:#fff;font-weight:600}

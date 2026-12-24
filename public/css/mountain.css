@@ -141,3 +141,5 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 .tsr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--hair)}.tsr svg{flex:none}.tsr div{flex:1;min-width:0;overflow-wrap:anywhere}.tsr b,.tsr small{display:block}.tsr small{color:var(--mute);font-size:14px}.tsr>span{flex:none;text-align:right}#t-done h2{padding-bottom:12px}
 .tsn{margin:14px 0 0;font:600 26px/1.15 var(--display)}#ts-go{margin-top:14px}.tir{margin:0;padding-left:14px;border-left:3px solid var(--mid);color:var(--ink);font-size:15px}.tips{margin:8px 0 0;padding-left:18px;list-style:disc;color:var(--mute);font-size:15px}.tips li{padding:4px 0}.chips.wrap{flex-wrap:wrap;margin-top:12px;overflow:visible}
 @media(max-width:350px){.tsr{gap:9px}.tss .tp dd{font-size:21px}}
+/* setup: whatever scrolls under the note and the Next button fades out first */
+.nx::before{content:"";position:absolute;z-index:-1;inset:-26px -20px 0;background:linear-gradient(transparent,var(--night) 34px);pointer-events:none}
