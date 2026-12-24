@@ -15,7 +15,7 @@ const Scene = (() => {
 
   /* ---------- drawing it ---------- */
   const FS = `#version 300 es
-precision highp float;uniform sampler2D S,M,K,W,V;uniform vec4 N;uniform vec2 R,J;uniform vec3 G,I;uniform float O,C,X,T,Z,P,F,H,B,D,Q;out vec4 o;
+precision highp float;uniform sampler2D S,M,K,W,V;uniform vec4 N;uniform vec2 R,J;uniform vec3 G,I;uniform float O,C,X,T,Z,P,F,H,B,D,Q,L;out vec4 o;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fog(vec2 p){return n(p)*.55+n(p*2.1+7.3)*.3+n(p*4.3+3.1)*.15;}
@@ -28,7 +28,7 @@ float m=texture(M,clamp(u,0.,1.)).r*step(0.,u.y),f=fog(vec2(u.x*6.+T*.075,u.y*34
 c+=m*clamp((f-.5)*.62+.03,-.06,.19)*I;c*=D;
 float k=ramp(s.y/max(F-Q,.1)),b=smoothstep(.52,.84,s.y)*.84,t=max(0.,(.22-s.y)/.22)*.38;
 c=mix(c,G,max(mix(k,1.-(1.-b)*(1.-t),H),smoothstep(.9,.975,s.y)));
-if(N.w>.002){vec2 p=(f0-N.xy)/N.z;float y=u.y<0.?1.:texture(K,clamp(u,0.,1.)).r;c=mix(c,vec3(1),mix(word(W,p,J.x),word(V,p,J.y),C)*N.w*mix(1.,y,O));}
+if(N.w>.002){vec2 p=(f0-N.xy)/N.z;float y=u.y<0.?1.:texture(K,clamp(u,0.,1.)).r;c=mix(c,vec3(1),mix(word(W,p,J.x),word(V,p,J.y),C)*N.w*mix(1.,y,O)*(1.-smoothstep(L,L+.02,p.x)));}
 c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
   const U = {}, tex = [];
   /* How each scene tints its mist. Its dark tone is --night in app.css, and its pictures are img/<name>.jpg, <name>-mist.jpg (where mist drifts) and <name>-sky.png (white is sky, so the big word goes behind the rest). */
@@ -44,7 +44,7 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     prog = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0,1);}"], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(prog, x); }
     gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw 0;
-    gl.useProgram(prog); for (const k of "SMKWVNRJOCXTZPFHBDQGI") U[k] = gl.getUniformLocation(prog, k);
+    gl.useProgram(prog); for (const k of "SMKWVNRJOCXTZPFHBDQGIL") U[k] = gl.getUniformLocation(prog, k);
     "SMKWV".split("").forEach((q, i) => gl.uniform1i(U[q], i));
   }
   async function wake() {
@@ -78,10 +78,13 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     sizes.forEach((f, i) => { wx.clearRect(0, 0, 2048, 512); font(f); wx.fillStyle = "#fff"; wx.fillText(t, 20, 400); put(3 + i, wc); });
   }
   const big = () => { const f = Math.min(innerWidth * .84, innerHeight * .41, 560); return { x: Math.max(0, innerWidth / 2 - 420) - f * .045, y: innerHeight * .418, f, a: .27, o: 1, c: 1 }; };
-  const off = (b, way) => ({ ...b, x: way > 0 ? innerWidth * 1.05 : -wide * b.f - 20 });
+  /* cut: letters past the edge of the screen stay hidden, so they don't cross the next page as the word slides away. Off while it grows out of Home's name or shrinks back to it. */
+  let cut = true;
+  const edge = () => { const b = big(); return (innerWidth - b.x) / b.f; };
+  const off = (b, way) => ({ ...b, x: way > 0 ? innerWidth * 1.05 : -(Math.min(wide, edge() + .02)) * b.f - 20 });
   const ease = x => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2, out = x => 1 - (1 - x) ** 3, step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   const move = (b, ms, then, ez = ease) => { wt = { a: { ...word }, b, t: performance.now(), ms: still() ? 1 : ms, then, ez }; };
-  const enter = way => { spell(name); const b = big(); word = off(b, way); move(b, 900, null, out); }, exit = (way, then) => move(off({ ...word }, -way), 380, then, x => x * x);
+  const enter = way => { cut = true; spell(name); const b = big(); word = off(b, way); move(b, 900, null, out); }, exit = (way, then) => { cut = true; move({ ...off(word, -way), a: 0 }, 380, then, x => x * x); };
   /* where today's workout stands on Home, so the word can leave from there and come back to it */
   function spot(b) {
     if (!b) return null;
@@ -103,7 +106,7 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
     scr += (scrollY / innerHeight - scr) * (quiet ? 1 : .35); if (Math.abs(scrollY / innerHeight - scr) < .0004) scr = scrollY / innerHeight;
     const s = rel ? step(0, 1, scr * innerHeight / span) : 0, par = rel ? 0 : Math.min(scr, 1.5), q = s ? mix(cam, { ...FOREST, x: cam.x }, s) : { ...cam }; q.x -= dragX / innerWidth * .077; seen = q;
     const z = q.z * (1 + .035 * br); gl.viewport(0, 0, w, h); gl.uniform2f(U.R, w, h); gl.uniform2f(U.J, ...sizes);
-    for (const [k, v] of [["T", t], ["Z", z], ["P", q.top - (z - q.z) * .35 - par * .18], ["F", q.ph], ["X", q.x], ["H", q.home], ["B", q.blur], ["D", q.dim], ["Q", par * .7 * (1 - q.home)], ["O", word.o], ["C", word.c]]) gl.uniform1f(U[k], v);
+    for (const [k, v] of [["T", t], ["Z", z], ["P", q.top - (z - q.z) * .35 - par * .18], ["F", q.ph], ["X", q.x], ["H", q.home], ["B", q.blur], ["D", q.dim], ["Q", par * .7 * (1 - q.home)], ["O", word.o], ["C", word.c], ["L", cut ? edge() : 99]]) gl.uniform1f(U[k], v);
     gl.uniform4f(U.N, (word.x + dragX * .5) * d, (word.y + (q.top - cam.top) * innerHeight * 1.15) * d, word.f * d, word.a * (1 - step(.2, .9, s))); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /* Drifting mist needs 25 frames a second; a glide or a swipe gets every frame. Nothing is drawn while the app is hidden or something covers it. */
@@ -166,11 +169,11 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
       if (g.deep) { word.a = 0; wt = null; }
       if (key === "today" && !name) word.a = 0;
       else if (key === "today" && quick) { spell(name); word = big(); wt = null; }
-      else if (key === "today" && g.spot) { spell(name); word = g.spot; move(big(), 1250); }
+      else if (key === "today" && g.spot) { spell(name); word = g.spot; cut = false; move(big(), 1250, () => cut = true); }
       else if (key === "today") enter(way);
       else if (was === "today" && key === "home" && !g.deep && !quick && word.a) {
         const b = now.querySelector(".nmz .on"), to = spot(b), back = () => { if (b) b.style.opacity = ""; };
-        if (to && b.textContent === name) { b.style.opacity = 0; setTimeout(back, 1100); move(to, 950, () => { back(); word.a = 0; }); } else exit(way, () => word.a = 0);
+        if (to && b.textContent === name) { b.style.opacity = 0; setTimeout(back, 1100); cut = false; move(to, 950, () => { back(); word.a = 0; }); } else exit(way, () => word.a = 0);
       } else if (was === "today" && word.a && !quick) exit(way, () => word.a = 0);
       else { word.a = 0; wt = null; }
     }
