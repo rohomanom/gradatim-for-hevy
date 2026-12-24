@@ -71,7 +71,7 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : D && S.set && !S.draft && !ed && ["home", "today"].includes(here()) && bare(days()).length ? `<p class="alert" id="lack" role="status">${needs(bare(days()))} <a href="#split">Save ${bare(days()).length === 1 ? "it" : "them"} now</a></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { you: "About you", goal: "Your goal", style: "Progression style", pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+", test: "Strength test" };
+  const HELP = { you: "About you", goal: "Your goal", style: "Progression style", pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+", test: "Strength test", "new-2": "What's new in version 2" };
   /* setup's questions and the strength test have no videos yet, so they show no "?". Take a page out of here when its video is added. */
   const SILENT = ["you", "goal", "style", "test"];
   const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.ask ? SILENT[S.draft.ask - 1] : S.draft && S.draft.step > 1 ? S.draft.step === 3 ? "tops" : "link" : "pick" : tp && here() === "split" ? "tops" : here();
@@ -109,15 +109,19 @@
   /* taking the video away stops its sound. The page may have been redrawn meanwhile, so focus goes to the "?" that's there now. */
   film.addEventListener("close", () => { film.innerHTML = ""; film.classList.remove("on"); const b = $("#help-b"); if (b) b.focus({ preventScroll: true }); });
 
-  /* ---------- welcome video ---------- */
-  /* Plays once, for someone new: after the Home Screen step, before setup. The key doesn't start with BASE, so signing out doesn't bring it back. */
-  const WELCOMED = "gradatim-welcomed", welcomed = () => { try { return !!localStorage.getItem(WELCOMED); } catch (e) { return false; } };
-  const tour = document.createElement("dialog"); tour.id = "tour"; tour.setAttribute("aria-label", "Welcome video"); document.body.append(tour);
-  let greeted = false;
-  function greet() {
-    if (greeted || welcomed()) return;
-    greeted = true;
-    tour.innerHTML = `<video playsinline tabindex="-1" autofocus preload="auto" src="videos/onboarding.mp4"></video><button type="button" class="tsk" id="tour-skip">Skip</button><button type="button" class="big" id="tour-go" hidden></button>`;
+  /* ---------- welcome and what's new videos ---------- */
+  /* Each plays once. The welcome is for someone new: after the Home Screen step, before setup. What's new is for someone already set up, the first time they open this version.
+     The keys don't start with BASE, so signing out doesn't bring them back. For the next version's video, give NEWS and NEWS_FILE new names, and HELP its title. */
+  const WELCOMED = "gradatim-welcomed", NEWS = "gradatim-news-2", NEWS_FILE = "new-2";
+  const watched = k => { try { return !!localStorage.getItem(k); } catch (e) { return false; } }, watch = k => { try { localStorage.setItem(k, "1"); } catch (e) {} };
+  const tour = document.createElement("dialog"); tour.id = "tour"; document.body.append(tour);
+  const toured = new Set();
+  /* everything is new to someone still in setup, so they've no need of what's new */
+  const greet = () => { if (S.set) return play(NEWS, NEWS_FILE, HELP[NEWS_FILE]); if (!watched(NEWS)) watch(NEWS); play(WELCOMED, "onboarding", "Welcome video"); };
+  function play(key, file, name) {
+    if (tour.open || toured.has(key) || watched(key)) return;
+    toured.add(key); tour.dataset.key = key; tour.setAttribute("aria-label", name);
+    tour.innerHTML = `<video playsinline tabindex="-1" autofocus preload="auto" src="videos/${file}.mp4"></video><button type="button" class="tsk" id="tour-skip">Skip</button><button type="button" class="big" id="tour-go" hidden></button>`;
     const v = $("video", tour), go = $("#tour-go", tour);
     /* what the one button does depends on what the browser allowed */
     const show = () => { const t = v.paused && !v.ended ? "Play" : v.muted ? "Tap for sound" : ""; go.hidden = !t; go.textContent = t; };
@@ -125,7 +129,7 @@
     const tap = () => { if (v.muted) { v.muted = false; v.currentTime = 0; v.play().catch(quiet); } else if (v.paused) v.play().catch(quiet); else v.pause(); };
     ["play", "pause", "volumechange"].forEach(t => v.addEventListener(t, show));
     v.addEventListener("ended", () => tour.close());
-    /* if it can't load, carry on to setup, and offer it again next time */
+    /* if it can't load, carry on, and offer it again next time */
     v.addEventListener("error", () => { if (v.isConnected) { tour.dataset.failed = "1"; tour.close(); } });
     v.addEventListener("click", tap); go.addEventListener("click", tap); $("#tour-skip", tour).addEventListener("click", () => tour.close());
     /* the video opens with the same animation, so don't show it twice */
@@ -135,7 +139,7 @@
     v.play().catch(e => { if (e.name === "NotAllowedError") quiet(); });
   }
   tour.addEventListener("close", () => {
-    if (!tour.dataset.failed) try { localStorage.setItem(WELCOMED, "1"); } catch (e) {}
+    if (!tour.dataset.failed) watch(tour.dataset.key);
     delete tour.dataset.failed; tour.innerHTML = ""; const h = $("h1"); if (h) h.focus({ preventScroll: true });
   });
 
@@ -1495,7 +1499,7 @@
     draw(true); const el = $("#bk-say"); if (el) el.scrollIntoView({ block: "center" });
   });
   /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
-  const VERSION = "1.3", isBeta = () => "version" in document.documentElement.dataset;
+  const VERSION = "2.0", isBeta = () => "version" in document.documentElement.dataset;
   const versionText = () => isBeta() ? `Version ${esc(document.documentElement.dataset.version)} beta` : `Version ${VERSION}`;
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
   /* ---------- progression style ---------- */
@@ -1559,6 +1563,7 @@
       ${group("Your data", `${line("Hevy account", `Hevy account<small>Last checked ${clock(D.synced)}</small>`, val(plural(D.workouts.length, "workout")), `<p class="small">Signed in as ${esc(who.name || "you")}. What's read is kept in this browser only.</p>
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}<button type="button" class="big alt" id="sync">Check for new workouts</button>`)}
       ${line("Back up or restore", "Back up or restore", "", `<p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p>`)}
+      <button type="button" class="lrw" id="news" aria-haspopup="dialog"><span class="lnn">${HELP[NEWS_FILE]}</span><i class="chev r" aria-hidden="true"></i></button>
       ${goes("#about", "About and privacy", val(versionText()))}`)}
       <button type="button" class="quiet out" id="leave">Sign out and delete my data</button>
       <p class="foot">Signing out removes your workouts and choices from this browser, so export your settings first if you want to keep them. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p>
@@ -1639,7 +1644,7 @@
     Scene.leave(key);
     if (tile) { const t = document.createElement("template"); t.innerHTML = splash(); tile.replaceWith(t.content.querySelector(".sgn")); }
     else view.innerHTML = adding ? addStep() : !who ? splash() : !D.synced ? waiting() : ed ? editor() : inSetup() ? setup() : tp && here() === "split" && topDays()[tp.i] ? topSets() : VIEWS[here()]();
-    if (who && !adding && !S.set) greet();
+    if (who && !adding) greet();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
     nav.classList.toggle("off", ["settings", "split", "recovery", "values", "about"].includes(here()));
@@ -1732,6 +1737,7 @@
     if (d.leave) { choose(t => { t.off = t.off.includes(d.leave) ? t.off.filter(k => k !== d.leave) : [...t.off, d.leave]; }); return draw(true); }
     if (d.also) { choose(t => { t.add = t.add.includes(d.also) ? t.add.filter(k => k !== d.also) : [...t.add, d.also]; }); return draw(true); }
     if (d.locked) return openSheet({ locked: d.locked, then: () => { asFree = false; draw(true); } });
+    if (b.id === "news") return openHelp(NEWS_FILE);
     if (b.id === "as-free") { asFree = !asFree; return draw(true); }
     if (d.mark) return openSheet({ mark: d.mark, v: marksOf(d.mark).map(num) });
     if (b.id === "mk-reset") return openSheet({ wipe: true });
