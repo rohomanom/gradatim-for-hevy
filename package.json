@@ -2,6 +2,6 @@
   "name": "gradatim-for-hevy",
   "version": "1.3.0",
   "private": true,
-  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node --test test/engine.test.js test/split.test.js test/worker.test.js test/trends.test.js test/backup.test.js test/recaps.test.js test/routine.test.js" },
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node --test test/engine.test.js test/split.test.js test/worker.test.js test/trends.test.js test/backup.test.js test/recaps.test.js test/routine.test.js test/strength.test.js" },
   "devDependencies": { "wrangler": "^4.0.0" }
 }

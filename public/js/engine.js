@@ -211,6 +211,9 @@ const Engine = (() => {
     return out.sort((a, b) => MUSCLES.indexOf(a.m) - MUSCLES.indexOf(b.m));
   }
 
+  /* The strength test's routine in Hevy, and whether a routine or workout is one. It's never part of a split, and doesn't say what to lift on a normal day. */
+  const TEST = "Gradatim Strength Test", isTest = x => /^gradatim\+? strength test$/i.test(String(x.title || "").trim());
+
   /* ---------- the split ---------- */
   /* log = [{d: "2026-01-05", days: [{id, name, routines: [routine ids]}]}], oldest first: each change is dated so past weeks keep the split they had */
   function splitAt(log, date) {
@@ -231,6 +234,7 @@ const Engine = (() => {
   const linked = (d, routines) => d.routines.map(id => routines.find(r => r.id === id)).filter(Boolean);
   /* which split day a workout was: by routine, then by name, then by the muscles it trained */
   function dayOf(w, days, routines, tpl) {
+    if (isTest(w)) return null;
     const t = String(w.title || "").trim().toLowerCase(), same = s => s.trim().toLowerCase() === t;
     const hit = days.find(d => w.routine_id && d.routines.includes(w.routine_id)) ||
       days.find(d => t && linked(d, routines).some(r => same(r.title))) || days.find(d => t && same(d.name));
@@ -360,7 +364,7 @@ const Engine = (() => {
     const id = ex.exercise_template_id, type = (tpl[id] || {}).type;
     if (TIMED.includes(type)) return { go: 0, timed: true, why: "Match last time, then add a little" };
     const help = assisted(ex, tpl);
-    let ws = logOf(workouts, id);
+    let ws = logOf(workouts, id); { const l = ws.filter(x => !isTest(x.w)); if (l.length) ws = l; }
     if (role) {
       /* another routine may do the same lift differently, so this one's own sessions come first */
       const own = ws.filter(x => x.w.routine_id === role.routine), l = (own.length ? own : ws).map(x => ({ w: x.w, sets: partOf(x.sets, role, help) })).filter(x => x.sets.length);
@@ -579,6 +583,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { GROUP, power, find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
+  return { TEST, isTest, GROUP, power, find, planned, topKey, lifting, guessTops, parts, cleanTops, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

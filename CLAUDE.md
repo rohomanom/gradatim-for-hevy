@@ -26,6 +26,7 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 - `recaps.js`: weekly, monthly and annual recaps: the calendar rules, the tab on Home and Past recaps on Progress. `recap-data.js` (the numbers) and `recap-slides.js` (the slides and their styles) load only when needed. `S.phases` logs phase and goal changes so a recap is judged by what applied then; `S.recaps` holds the ones removed from Home.
 - Progress and Settings are lists of rows: `line()` in app.js makes one that opens in place (class `.lrw`; `lines` holds the open ones, and a link such as `#settings-phase` opens one through `ROWS`). `stage()` draws every step of setup, with its progress bar and the Next button kept in view (`onward()`).
 - `public/css/app.css`: all styling except `mountain.css`, `league.css` and `recaps.css`. `.glass` is a tile, `.dock` the fade behind the tabs, `.lid` the top edge. `mountain.css` comes after it and takes tiles away everywhere but setup, sign-in and popups.
+- `strength.js` and `#test`: the strength test, offered on Progress's Strength tile (`testOffer()`) while a muscle group lacks recent lifts. It fills only the gaps. Its one Hevy routine, `E.TEST`, is found by name, edited each time and kept in `D.test`, never in `D.routines` (`withRepeats` in hevy.js splits it off), so it can't join a split. Workouts with that name count for levels but not for everyday targets.
 - Hevy data is in IndexedDB; choices are in localStorage (`primed-v1:<user>`).
 
 ## Rules

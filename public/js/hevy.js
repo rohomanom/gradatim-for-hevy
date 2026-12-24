@@ -113,9 +113,12 @@ const Hevy = (() => {
   /* People who don't save routines still get suggestions: workouts they repeat by name stand in for them.
      Once a real routine is saved, only the stand-ins their split still uses (keep) stay, until those are saved too. */
   function withRepeats(d, keep = [], now = Date.now()) {
+    /* the strength test's routine is kept apart, so it never turns up as one for a split */
+    const T = typeof module !== "undefined" ? require("./engine.js") : Engine, test = d.routines.find(T.isTest) || d.test || null;
+    if (test && test !== d.test) d = { ...d, test, routines: d.routines.filter(r => !T.isTest(r)) };
     const real = d.routines.filter(r => !r.repeat), names = new Set(real.map(r => r.title.trim().toLowerCase())), by = new Map();
     if (real.length && !keep.some(id => id.startsWith("t:"))) return real.length === d.routines.length && !d.repeats ? d : { ...d, repeats: false, routines: real };
-    [...d.workouts].filter(w => now - new Date(w.start_time) < 90 * 864e5).sort((a, b) => new Date(b.start_time) - new Date(a.start_time)).forEach(w => { const k = w.title.trim().toLowerCase(); by.has(k) || by.set(k, []); by.get(k).push(w); });
+    [...d.workouts].filter(w => !T.isTest(w) && now - new Date(w.start_time) < 90 * 864e5).sort((a, b) => new Date(b.start_time) - new Date(a.start_time)).forEach(w => { const k = w.title.trim().toLowerCase(); by.has(k) || by.set(k, []); by.get(k).push(w); });
     const stand = [...by].filter(([k, a]) => a.length > 1 && a[0].exercises.length && (!real.length || (keep.includes("t:" + k) && !names.has(k)))).map(([k, a]) => ({ id: "t:" + k, title: a[0].title, exercises: a[0].exercises, repeat: true }));
     return { ...d, repeats: !real.length, routines: [...real, ...stand] };
   }

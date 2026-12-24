@@ -87,8 +87,10 @@ const Standards = (() => {
     let all = [from, ...at], last = 0; if (count) all = all.map(v => last = Math.max(last + 1, Math.round(30 * (v / bw - 1)))); else if (plus) { last = bw - 2.5; all = all.map(v => last = Math.max(last + 2.5, v)); }
     return { at: all.slice(1), from: all[0], plus, count, measured: REAL.test(n), own: false };
   }
+  /* whether its levels come from published results */
+  const real = t => REAL.test(t.toLowerCase());
   /* the titles someone can set their own values for */
   const titles = g => g.lifts.flatMap(l => l[1]);
-  return { levels, ageFactor, counts, adds, key, worth, titles, LEAGUES };
+  return { levels, ageFactor, counts, adds, key, worth, titles, real, LEAGUES };
 })();
 if (typeof module !== "undefined") module.exports = Standards;

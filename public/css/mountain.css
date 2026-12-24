@@ -7,7 +7,7 @@
 #scene{border-radius:1px;position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s}#scene.on{opacity:1}
 /* a still of it, for before it has loaded and phones that can't draw it */
 html:not([data-pg=setup]) body::before{height:100vh;height:100lvh;background:linear-gradient(color-mix(in srgb,var(--night) 40%,transparent),transparent 22%,transparent 52%,color-mix(in srgb,var(--night) 84%,transparent) 84%,var(--night) 97%),var(--pic) 50% 9.6vh/max(66vh,100vw) auto no-repeat,var(--sky)}
-:is([data-pg=checkin],[data-pg=workout],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about]) body::before{filter:brightness(.5)}
+:is([data-pg=checkin],[data-pg=workout],[data-pg=test],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about]) body::before{filter:brightness(.5)}
 /* finishing setup uncovers it */
 .dawn #scene{transition-duration:1.5s}@media(prefers-reduced-motion:no-preference){.dawn body::before{animation:dawn 1.5s ease-out}}@keyframes dawn{from{opacity:0}}
 /* the workout's name behind the peaks on Today, when the scene can't draw it */
@@ -132,3 +132,12 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 .lg .fld{background:linear-gradient(color-mix(in srgb,var(--night) 62%,transparent),color-mix(in srgb,var(--night) 80%,transparent) 55%,var(--night) 96%),var(--pic) 50% 0/cover var(--night)}
 /* the opening animation plays over the scene, darkened */
 .intro.intro{background:none}.intro i{background:color-mix(in srgb,var(--night) 66%,transparent)}[data-intro=play] :is(#view,nav,.lid,.dock,#bigw){visibility:hidden}
+
+/* ---------- the strength test ---------- */
+.gap{padding:14px 0 16px;border-top:1px solid var(--hair)}.gap .big{margin-top:10px}.gap+.lrw{border-top:1px solid var(--hair)}
+.tsh{display:flex;align-items:center;gap:14px}.tsh svg{flex:none;width:52px;height:52px}.tsh h2{overflow-wrap:anywhere}.tsh p{margin:0}
+.tss{margin:12px 0 0}.tss div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0;color:var(--mute);font-size:15px}.tss dt{flex:none}.tss dd{margin:0;text-align:right}.tss .tp{color:var(--ink)}.tss .tp dd{font:600 24px/1.2 var(--display)}
+.tsb{display:flex;gap:26px}.tsb .txt{min-height:44px;padding:0}.tst.skp h2{color:var(--mute);font-weight:500}
+.tsr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--hair)}.tsr svg{flex:none}.tsr div{flex:1;min-width:0;overflow-wrap:anywhere}.tsr b,.tsr small{display:block}.tsr small{color:var(--mute);font-size:14px}.tsr>span{flex:none;text-align:right}#t-done h2{padding-bottom:12px}
+.tsn{margin:14px 0 0;font:600 26px/1.15 var(--display)}#ts-go{margin-top:14px}.tir{margin:0;padding-left:14px;border-left:3px solid var(--mid);color:var(--ink);font-size:15px}.tips{margin:8px 0 0;padding-left:18px;list-style:disc;color:var(--mute);font-size:15px}.tips li{padding:4px 0}.chips.wrap{flex-wrap:wrap;margin-top:12px;overflow:visible}
+@media(max-width:350px){.tsr{gap:9px}.tss .tp dd{font-size:21px}}
