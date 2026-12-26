@@ -508,7 +508,7 @@
     if (sheet.wipe) return `<div class="shh"><h2 id="sht">Reset every lift?</h2>${CLOSE}</div><p class="small">This removes all the values you typed in and goes back to ours.</p><button type="button" class="big" id="mk-wipe">Reset to default</button><button type="button" class="more2" data-x>Keep mine</button>`;
     if (sheet.save) {
       const W = waitingOn(), r = M[0].r;
-      return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy. Each box is the reps for one set, from your routine. Tap one to change it there too.</p>
+      return `<div class="shh"><h2 id="sht">Confirm reps</h2>${CLOSE}</div><p class="small">Each box is the reps for one set, from your routine. Tap one to change it. The weights and reps are then saved to ${esc(r.title)} in Hevy.</p>
         <ul class="chg">${bySlot(W).map(L => `<li><span>${esc(L[0].e.title)}</span><b>${L.map(m => `<span class="${m.part || ""}">${L.length > 1 || m.part ? `<small>${PART[m.part]}</small> ` : ""}${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</span>`).join("")}</b>${repBoxes(L)}</li>`).join("")}</ul><p class="small">Warm-ups stay as they are.</p><p class="small amber" id="rp-bad" role="alert"></p>${fault()}
         <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : "Save to Hevy"}</button><button type="button" class="more2" data-x>Keep editing</button>`;
     }
