@@ -71,9 +71,9 @@
   const alertBar = () => trouble ? `<p class="alert" role="status">${esc(trouble)} <button type="button" id="retry">Try again</button></p>` : D && S.set && !S.draft && !ed && ["home", "today"].includes(here()) && bare(days()).length ? `<p class="alert" id="lack" role="status">${needs(bare(days()))} <a href="#split">Save ${bare(days()).length === 1 ? "it" : "them"} now</a></p>` : "";
   /* ---------- help videos ---------- */
   /* Each screen's "?" plays public/videos/<key>.mp4. Until that file exists, a "coming soon" page shows instead, so adding a video is only adding the file. */
-  const HELP = { you: "About you", goal: "Your goal", style: "Progression style", pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+", test: "Strength test", "new-2": "What's new in version 2" };
-  /* setup's questions and the strength test have no videos yet, so they show no "?". Take a page out of here when its video is added. */
-  const SILENT = ["you", "goal", "style", "test"];
+  const HELP = { you: "About you", goal: "Your goal", style: "Progression style", pick: "Choosing your split", link: "Linking your routines", tops: "Picking your top sets", edit: "Making a workout", home: "Home", checkin: "Check-in", today: "Today", workouts: "Workouts", workout: "A past workout", progress: "Progress", split: "My split", settings: "Settings", recovery: "Recovery time", values: "Level values", about: "About Gradatim+", test: "Strength test", feedback: "Leave feedback", "new-2": "What's new in version 2" };
+  /* setup's questions, the strength test and Leave feedback have no videos, so they show no "?". Take a page out of here when its video is added. */
+  const SILENT = ["you", "goal", "style", "test", "feedback"];
   const helpKey = () => ed ? "edit" : inSetup() ? S.draft && S.draft.ask ? SILENT[S.draft.ask - 1] : S.draft && S.draft.step > 1 ? S.draft.step === 3 ? "tops" : "link" : "pick" : tp && here() === "split" ? "tops" : here();
   /* A speech bubble points at the "?" on each page with a video, until that page's "?" or the bubble is tapped. Settings brings them all back.
      The key doesn't start with BASE, so signing out doesn't bring them back. */
@@ -1612,10 +1612,11 @@
       <button type="button" class="lrw" id="hints"><span class="lnn">Help suggestions<small role="status">${esc(msg)}</small></span>${val("Show again")}<i class="chev r" aria-hidden="true"></i></button>
       ${isBeta() ? `<button type="button" class="lrw" id="levels"><span class="lnn">Level up screens<small>Beta only. Doesn't change your levels</small></span>${val("Preview")}<i class="chev r" aria-hidden="true"></i></button>
       <div class="lrw"><span class="lnn"><span id="as-free-t">See it without Hevy Pro</span><small>Beta only, until you close the app</small></span><button type="button" class="switch" id="as-free" role="switch" aria-checked="${asFree}" aria-labelledby="as-free-t"></button></div>` : ""}`)}
-      ${group("Your data", `${line("Hevy account", `Hevy account<small>Last checked ${clock(D.synced)}</small>`, val(plural(D.workouts.length, "workout")), `<p class="small">Signed in as ${esc(who.name || "you")}. What's read is kept in this browser only.</p>
+      ${group("More", `${line("Hevy account", `Hevy account<small>Last checked ${clock(D.synced)}</small>`, val(plural(D.workouts.length, "workout")), `<p class="small">Signed in as ${esc(who.name || "you")}. What's read is kept in this browser only.</p>
         ${loaded().map(([t, n, why]) => `<div class="rm"><span>${t}${why ? `<small>${why}</small>` : ""}</span><b>${n}</b></div>`).join("")}<button type="button" class="big alt" id="sync">Check for new workouts</button>`)}
       ${line("Back up or restore", "Back up or restore", "", `<p class="small">Save your split and settings to a file, then import it on another device or if you ever need to set up again. Your workouts aren't in it, as they come from Hevy.</p><div class="row"><button type="button" class="big alt" id="bk-out">Export</button><button type="button" class="big alt" id="bk-in">Import</button></div>${undoTo ? '<button type="button" class="big alt" id="bk-undo">Undo import</button>' : ""}<p class="note" id="bk-say" role="status">${esc(bkSay)}</p>`)}
       <button type="button" class="lrw" id="news" aria-haspopup="dialog"><span class="lnn">${HELP[NEWS_FILE]}</span><i class="chev r" aria-hidden="true"></i></button>
+      ${goes("#feedback", "Leave feedback", "")}
       ${goes("#about", "About and privacy", val(versionText()))}`)}
       <button type="button" class="quiet out" id="leave">Sign out and delete my data</button>
       <p class="foot">Signing out removes your workouts and choices from this browser, so export your settings first if you want to keep them. To withdraw Gradatim+'s permission as well, open your Hevy profile settings and go to Apps and AI plugins.</p>
@@ -1629,6 +1630,14 @@
         <p class="note">Suggestions are a guide, not medical or coaching advice. You decide what to lift.</p></section>
       <section class="glass"><h2>The name</h2><p class="why">Gradatim is Latin for "step by step". Small steps, repeated, add up.</p></section>
       <p class="foot">Gradatim+ is an independent companion for Hevy, not made or endorsed by Hevy. <a href="privacy.html">Privacy</a></p>`, '<a class="back" href="#settings">Settings</a>');
+
+  /* the form's three choices, in the same words as the form */
+  const FORM = "https://form.jotform.com/263594708418064";
+  const feedback = () => page("Leave feedback", "", `${Scaffold.HTML}
+      <section class="fbk"><h2>Thank you for helping</h2><p class="why">Gradatim+ is still being built, a step at a time. Telling me what's broken, what's clumsy and what's missing is how it gets better, so thank you for taking the time.</p></section>
+      <section class="fbk"><h2>What would you like to send?</h2><ul class="reads"><li><b>Bug</b><small>Something isn't working</small></li><li><b>Feedback</b><small>Something works, but could be better, smoother or clearer</small></li><li><b>Suggestion</b><small>Something that doesn't exist yet, but would be good</small></li></ul>
+        <a class="big" id="form" href="${FORM}" target="_blank" rel="noopener">Open the form</a>
+        <p class="note">The form opens on Jotform, outside Gradatim+. Only what you type there is sent, nothing from your Hevy account.</p></section>`, '<a class="back" href="#settings">Settings</a>');
 
   /* ---------- add to the Home Screen ---------- */
   /* Comes after signing in and before setup. An iPhone's Home Screen app can't see a sign-in or a setup done in Safari, and signing in from inside it
@@ -1681,7 +1690,7 @@
   const waiting = () => page("Getting to know your training", "Reading your workouts from Hevy. The first time takes a little longer.", trouble ? '<button type="button" class="big alt" id="leave">Sign out</button>' : `<section class="glass"><p class="wait" style="margin:0" role="status" id="busy">${esc(busy || "This page fills in by itself")}</p></section>`);
 
   /* ---------- drawing and events ---------- */
-  const VIEWS = { home, today, workouts, workout, test, progress, split, settings, recovery, values, about, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return Object.hasOwn(VIEWS, h) ? h : "home"; };
+  const VIEWS = { home, today, workouts, workout, test, progress, split, settings, recovery, values, about, feedback, checkin }, here = () => { const h = location.hash.slice(1).split("-")[0]; return Object.hasOwn(VIEWS, h) ? h : "home"; };
   const inSetup = () => !S.set || !!S.draft;
   /* a new step: start at the top, and tell screen readers where they are */
   const turn = () => { picking = savedFor = null; msg = ""; draw(); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
@@ -1699,10 +1708,10 @@
     if (who && !adding) greet();
     unlit();
     const nav = $("nav"); nav.hidden = !who || !!adding || (!!D.synced && (inSetup() || !!ed || here() === "checkin"));
-    nav.classList.toggle("off", ["settings", "split", "recovery", "values", "about"].includes(here()));
+    nav.classList.toggle("off", ["settings", "split", "recovery", "values", "about", "feedback"].includes(here()));
     const tab = { workout: "workouts", test: "progress" }[here()] || here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
-    loop(); slides(); startWheel(); if (D && here() === "checkin") startCheck(); else ci = null;
+    loop(); slides(); startWheel(); Scaffold.start(!keep); if (D && here() === "checkin") startCheck(); else ci = null;
     const strip = $("#wkd"), seen = () => Scene.page(key, key === "today" && M.length ? deal().s.at.day.name : "");
     if (!keep) {
       scrollTo(0, 0);

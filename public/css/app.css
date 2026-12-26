@@ -295,6 +295,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 
 .alert{padding:10px 14px;border-radius:16px;font-size:15px;border:1px solid rgba(255,150,130,.55);background:rgba(120,24,48,.55)}
 .alert button{border:0;background:none;text-decoration:underline;font-weight:600;min-height:32px}
+.scaf{display:block;width:100%;max-width:420px;margin:0 auto}.fbk{padding:0 0 10px}
 .reads li{padding:9px 0;border-top:1px solid var(--hair)}.reads li:first-child{border-top:0}.reads small{display:block}
 
 /* The soft edge at the top of every screen. Left alone, iPhone Safari blurs the top of any page that scrolls, header included. A solid strip

@@ -7,7 +7,7 @@
 #scene{border-radius:1px;position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s}#scene.on{opacity:1}
 /* a still of it, for before it has loaded and phones that can't draw it */
 html:not([data-pg=setup]) body::before{height:100vh;height:100lvh;background:linear-gradient(color-mix(in srgb,var(--night) 40%,transparent),transparent 22%,transparent 52%,color-mix(in srgb,var(--night) 84%,transparent) 84%,var(--night) 97%),var(--pic) 50% 9.6vh/max(66vh,100vw) auto no-repeat,var(--sky)}
-:is([data-pg=checkin],[data-pg=workout],[data-pg=test],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about]) body::before{filter:brightness(.5)}
+:is([data-pg=checkin],[data-pg=workout],[data-pg=test],[data-pg=settings],[data-pg=split],[data-pg=recovery],[data-pg=values],[data-pg=about],[data-pg=feedback]) body::before{filter:brightness(.5)}
 /* finishing setup uncovers it */
 .dawn #scene{transition-duration:1.5s}@media(prefers-reduced-motion:no-preference){.dawn body::before{animation:dawn 1.5s ease-out}}@keyframes dawn{from{opacity:0}}
 /* the workout's name behind the peaks on Today, when the scene can't draw it */

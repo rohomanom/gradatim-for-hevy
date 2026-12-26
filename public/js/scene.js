@@ -9,8 +9,8 @@ const Scene = (() => {
   /* x: which way you face, left to right across the tabs. z: picture height in screens. top: where the picture starts, in screens.
      home: 1 keeps the peaks bright, 0 fades to dark by ph. blur and dim are for pages with a lot to read. */
   const HERE = { x: 0, z: 1.16, top: .088, ph: .52, home: 1, blur: 0, dim: 1 }, SKY = { ...HERE, x: .06, top: .46, ph: .46, home: 0 }, FOREST = { z: 1.26, top: -.38, ph: 1.25, home: 0, blur: 1.6, dim: .55 };
-  const CAM = { home: { ...HERE, x: -.115 }, today: { ...HERE, x: -.038 }, workouts: { ...HERE, x: .038 }, progress: { ...HERE, x: .115 }, settings: SKY, split: SKY, recovery: SKY, values: SKY, about: SKY, workout: { ...HERE, ...FOREST, x: .038 }, test: { ...HERE, ...FOREST, x: .115 }, setup: { ...HERE, ph: 1.1, home: 0, blur: 1.6, dim: .5 }, splash: { ...HERE, x: 0 } };
-  const TABS = ["home", "today", "workouts", "progress"], REEL = TABS.slice(1), ORDER = [...TABS, "workout", "test", "settings", "split", "recovery", "values", "about"], LIVE = [...ORDER, "checkin"];
+  const CAM = { home: { ...HERE, x: -.115 }, today: { ...HERE, x: -.038 }, workouts: { ...HERE, x: .038 }, progress: { ...HERE, x: .115 }, settings: SKY, split: SKY, recovery: SKY, values: SKY, about: SKY, feedback: SKY, workout: { ...HERE, ...FOREST, x: .038 }, test: { ...HERE, ...FOREST, x: .115 }, setup: { ...HERE, ph: 1.1, home: 0, blur: 1.6, dim: .5 }, splash: { ...HERE, x: 0 } };
+  const TABS = ["home", "today", "workouts", "progress"], REEL = TABS.slice(1), ORDER = [...TABS, "workout", "test", "settings", "split", "recovery", "values", "about", "feedback"], LIVE = [...ORDER, "checkin"];
   let cur = "", cam = { ...CAM.home }, from = null, to = null, t0 = 0, scr = 0, seen = null, dragX = 0, name = "";
 
   /* ---------- drawing it ---------- */
