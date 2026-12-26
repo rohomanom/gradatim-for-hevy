@@ -1637,7 +1637,7 @@
       <section class="fbk"><h2>Thank you for helping</h2><p class="why">Gradatim+ is still being built, a step at a time. Telling me what's broken, what's clumsy and what's missing is how it gets better, so thank you for taking the time.</p></section>
       <section class="fbk"><h2>What would you like to send?</h2><ul class="reads"><li><b>Bug</b><small>Something isn't working</small></li><li><b>Feedback</b><small>Something works, but could be better, smoother or clearer</small></li><li><b>Suggestion</b><small>Something that doesn't exist yet, but would be good</small></li></ul>
         <a class="big" id="form" href="${FORM}" target="_blank" rel="noopener">Open the form</a>
-        <p class="note">The form opens on Jotform, outside Gradatim+. Only what you type there is sent, nothing from your Hevy account.</p></section>`, '<a class="back" href="#settings">Settings</a>');
+        <p class="note">The form opens on Jotform, outside Gradatim+. Only what you put in it is sent, nothing from your Hevy account. <a href="privacy.html">Privacy</a></p></section>`, '<a class="back" href="#settings">Settings</a>');
 
   /* ---------- add to the Home Screen ---------- */
   /* Comes after signing in and before setup. An iPhone's Home Screen app can't see a sign-in or a setup done in Safari, and signing in from inside it
