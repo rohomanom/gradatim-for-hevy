@@ -424,14 +424,53 @@
   function tell(t) { said = t; clearTimeout(saidT); saidT = setTimeout(() => { said = ""; if ($("#svb")) $("#svb").innerHTML = bar(); }, t.length > 60 ? 12000 : 5000); }
   /* whether the workouts to change to are showing */
   let choosing = false;
+  /* Once a workout is logged today, Today is two halves side by side until midnight: how it went ("done") and the next one ("next"). half: the open one. doneFor: the workout it's about, so a newer one opens on how it went. */
+  let half = "done", doneFor = null;
+  const nameOf = w => kind(w) === OTHER ? w.title || "Workout" : kind(w).name;
+  const doneNow = s => { const w = s.kind !== "none" && s.done || null; if ((w && w.id) !== doneFor) { doneFor = w && w.id; half = "done"; } return w; };
+  /* the big word behind the mountains */
+  const bigName = () => { const s = state(), w = doneNow(s); return w && half === "done" ? nameOf(w) : s.at ? s.at.day.name : ""; };
+  /* what changed since last time, for one exercise */
+  function change(v) {
+    const n = Math.abs(v.kg || v.reps || v.sets), more = (v.kg || v.reps || v.sets) > 0;
+    return v.go == null ? "First time" : !n ? "Same as last time" : v.kg ? v.help ? `${wt(n)} ${more ? "more" : "less"} help` : `${more ? "Up" : "Down"} ${wt(n)}` : v.reps ? `${more ? "Up" : "Down"} ${plural(n, "rep")}` : `${n} ${more ? "more" : "fewer"} ${n === 1 ? "set" : "sets"}`;
+  }
+  const bestsOf = w => { const k = kind(w); return E.pbs(w, D.workouts, x => k !== OTHER && kind(x).id === k.id, bodyweight()); };
+  /* the finished workout: its half of the first screen, and the details below */
+  function went(w) {
+    const k = kind(w), name = nameOf(w), V = E.versus(w, D.workouts, tpl, x => k !== OTHER && kind(x).id === k.id), P = bestsOf(w), up = V.filter(v => v.go > 0).length, on = counting();
+    const said = up ? plural(up, "lift") + " went up" : P.length ? plural(P.length, "new personal best") : "Well done today";
+    const tiles = V.map((v, i) => {
+      const { e, s, last: l } = v, id = e.exercise_template_id;
+      return `<section class="glass ex${isBig(id) ? " xl" : ""}"><div class="exr">${art(id, i)}<div class="exh"><div><h3>${titled(on, e.title, i)}</h3></div></div></div>
+        <div class="how"><b>${v.top ? wt(v.top).replace(/ (kg|lb)$/, "<small> $1</small>") : "Bodyweight"}</b><span class="${v.go > 0 ? "good" : v.go < 0 ? "amber" : ""}">${change(v)}</span>${P.some(p => p.id === id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div>
+        ${chipsOf(s)}${l ? `<p class="small">Last ${l.same ? esc(k.name) : "time"}: ${l.s.some(q => q.weight_kg) ? wt((v.help ? Math.min : Math.max)(...l.s.map(q => q.weight_kg || 0))) : "bodyweight"} × ${reps(l.s.map(q => q.reps))}, ${ago(l.w.start_time)}</p>` : ""}</section>`;
+    }).join("");
+    const sets = V.reduce((a, v) => a + v.s.length, 0);
+    return { k, name, said, sub: `${mins(w)} min${sets ? ", " + plural(sets, "set") : ""}`, blocks: bestsTile(P, k) + (tiles || '<p class="why">No sets with reps in this one.</p>'), tail: `<p class="foot">Each lift is compared with the last time you did it${k === OTHER ? "" : ", in the same workout if you can"}. You'll find this one in <a href="#workout-${encodeURIComponent(w.id)}">your workouts</a> too.</p>` };
+  }
+  /* From one half to the other. The row slides by itself in CSS, so only what's below it and the words are redrawn. */
+  function flip(to) {
+    const row = $(".afw"); if (!row || half === to) return; half = to; showChoices(false);
+    const t = document.createElement("template"); t.innerHTML = today(); row.dataset.on = to;
+    [".blks", ".shd"].forEach(q => $(q, view).replaceWith(t.content.querySelector(q))); $("#cue span").replaceWith(t.content.querySelector("#cue span")); $("#svb").innerHTML = bar();
+    slides(); Scene.reel(); Scene.page("today", bigName()); $("#cue").focus({ preventScroll: true });
+  }
+  /* the row of workouts behind Change. After a workout it slides open and shut. */
+  function showChoices(on) {
+    const p = $("#chgp"), b = $("#chg"); choosing = on; if (!p || !b || p.hidden === !on) return;
+    b.setAttribute("aria-expanded", on); b.textContent = on ? "Close" : "Change"; p.getAnimations().forEach(a => a.cancel());
+    const glide = $(".afw") && !still(), move = () => { const h = p.offsetHeight; return p.animate([{ height: 0, marginTop: "-14px", opacity: 0 }, { height: h + "px", marginTop: 0, opacity: 1 }], { duration: 380, easing: "cubic-bezier(.22,1,.36,1)", direction: on ? "normal" : "reverse" }); };
+    if (on) { p.hidden = false; loop(); midStrip(); if (glide) move(); } else if (glide) move().onfinish = () => p.hidden = true; else p.hidden = true;
+  }
   function today() {
     const s = state();
     if (s.kind === "none") return D.routines.length
       ? page("Today", "Link at least one Hevy routine to a workout and today's session appears here.", '<a class="big" href="#split">Go to my split</a>')
       : page("Today", "Save a routine in Hevy, or log the same workout twice, then come back. Gradatim+ reads those to plan your session.", '<button type="button" class="big" id="sync">Check again</button>');
     const { at } = s, next = !!s.done && s.kind !== "pick", rec = next ? null : s.rec, L = days(), X = slots(at).map(x => models(x, rec)); M = X.flat(); M.forEach((m, n) => m.n = n);
-    const title = next ? "Done for today" : s.kind === "rest" ? "Rest or go light" : esc(at.day.name), n = at.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
-    const pill = next ? ["", "Next up"] : { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind];
+    const title = s.kind === "rest" ? "Rest or go light" : esc(at.day.name), n = at.routine.exercises.reduce((a, e) => a + Math.max(1, e.sets.filter(q => q.type !== "warmup").length), 0);
+    const pill = { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind] || ["", "Suggested"];
     const why = m => m.swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>` : `<p class="small"><b>${esc(m.t.why.replace(/\.$/, ""))}.</b></p>`;
     const lifted = m => `${lift(m)}${why(m)}${m.t.last ? `<p class="small">${lastTime(m.t)}</p>` : ""}`;
     const on = counting(), tiles = X.map(g => {
@@ -442,12 +481,31 @@
         <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
     }).join("");
     rolling = closing = null;
+    const ended = doneNow(s), time = Math.round(n * E.pace(D.workouts)), own = s.kind === "pick", reason = s.why.replace(/^Your pick\. /, "");
+    /* the workout just done is already on the left, so it isn't offered again, unless it was picked on Home */
+    const L2 = s.list.filter(x => !ended || x === at || x.day.id !== kind(ended).id).sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day));
+    const changer = L2.length > 1 ? `<button type="button" class="chgb" id="chg" aria-expanded="${choosing}" aria-controls="chgp">${choosing ? "Close" : "Change"}</button>` : "";
+    const strip = `<div class="wad" data-keep role="group" aria-label="Change workout">${L2.map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>`;
+    const tail = `<div class="exl sline"><span>Progression style: <b>${STYLE[S.style].name}</b></span><a class="txt" href="#settings-style">Change</a></div>
+        <p class="foot">${at.routine.repeat ? `From your repeated workout ${esc(at.routine.title)}. <a href="#split">Save it as a routine</a> and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p>`;
+    if (ended) {
+      const w = went(ended), showing = half === "done", /* a short name is sized to fit one line, a long one two */
+        len = t => { const l = [...t].length; return `style="--n:${l > 16 ? Math.max(Math.ceil(l / 2) + 2, ...t.split(/\s+/).map(q => [...q].length)) : Math.max(4, l)}"`; }, done = `<span class="dnm">${mark(w.k)}<i aria-hidden="true">${TICK}</i></span>`, go = '<i class="nxa" aria-hidden="true"></i>';
+      return rel({ cls: "exs", color: esc(showing ? w.k.color : at.day.color), cue: showing ? "See how it went" : "See your exercises", bar: showing ? `${mark(w.k)}<b>${esc(w.name)}</b>` : `${mark(at.day)}<b>${esc(at.day.name)}</b>`, right: `<span id="all-w">${showing ? "" : allBtn()}</span>`,
+        blocks: showing ? w.blocks : `<p class="why">${esc(reason)} About ${time} min.</p>${tiles}`, tail: showing ? w.tail : tail,
+        low: `<div class="afw" data-on="${half}">
+          <section class="half" aria-label="Today's workout"><button type="button" class="nub" data-half="done" aria-label="Show how ${esc(w.name)} went">${done}<b>${esc(w.name)}</b><small>${go}Done</small></button>
+            <div class="opn">${done}<div class="htx"><h1 tabindex="-1" ${len(w.name + " done")}>${esc(w.name)} done</h1><p><b class="tone">${w.said}</b> ${w.sub}</p></div></div></section>
+          <section class="half" aria-label="Next workout"><button type="button" class="nub" data-half="next" aria-label="Show ${esc(at.day.name)}, your next workout">${mark(at.day)}<b>${esc(at.day.name)}</b><small>Next${go}</small></button>
+            <div class="opn">${mark(at.day)}<div class="htx"><h1 tabindex="-1" ${len(at.day.name)}>${esc(at.day.name)}</h1><p><b class="tone${own ? " mid" : ""}">${own ? "Your pick" : "Next up"}</b> ${plural(X.length, "exercise")}</p></div>${changer}</div></section></div>
+        ${changer ? `<div class="chgp" id="chgp"${choosing ? "" : " hidden"}>${strip}<p class="why" role="status">${esc(reason)}</p></div>` : ""}`,
+        extra: `<div id="svb">${bar()}</div>` });
+    }
     return rel({ cls: "exs", color: esc(at.day.color), cue: "Swipe up for your exercises", blocks: tiles, bar: `${mark(at.day)}<b>${esc(at.day.name)}</b>`, right: `<span id="all-w">${allBtn()}</span>`,
-      low: `<div class="hrow">${mark(at.day)}<div class="htx"><h1 tabindex="-1">${title}</h1><p><b class="tone ${pill[0]}">${pill[1]}</b> ${next || s.kind === "rest" ? esc(at.day.name) + ", " : ""}${plural(X.length, "exercise")}, ${Math.round(n * E.pace(D.workouts))} min</p></div>${s.list.length > 1 ? `<button type="button" class="chgb" id="chg" aria-expanded="${choosing}" aria-controls="chgp">${choosing ? "Close" : "Change"}</button>` : ""}</div>
-        ${s.list.length > 1 ? `<div class="chgp" id="chgp"${choosing ? "" : " hidden"}><div class="wad" data-keep role="group" aria-label="Change workout">${s.list.slice().sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day)).map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div></div>` : ""}
-        <p class="why">${esc(next ? "You've trained today. " + at.day.name + " is next. " + s.why : s.why)}</p>`,
-      tail: `<div class="exl sline"><span>Progression style: <b>${STYLE[S.style].name}</b></span><a class="txt" href="#settings-style">Change</a></div>
-        <p class="foot">${at.routine.repeat ? `From your repeated workout ${esc(at.routine.title)}. <a href="#split">Save it as a routine</a> and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p>`,
+      low: `<div class="hrow">${mark(at.day)}<div class="htx"><h1 tabindex="-1">${title}</h1><p><b class="tone ${pill[0]}">${pill[1]}</b> ${s.kind === "rest" ? esc(at.day.name) + ", " : ""}${plural(X.length, "exercise")}, ${time} min</p></div>${changer}</div>
+        ${changer ? `<div class="chgp" id="chgp"${choosing ? "" : " hidden"}>${strip}</div>` : ""}
+        <p class="why">${esc(s.why)}</p>`,
+      tail,
       extra: `<div id="svb">${bar()}</div>` });
   }
 
@@ -800,16 +858,20 @@
   }
   /* one session, opened from the slider or a list */
   const PBN = { e1rm: "Est. one-rep max", weight: "Heaviest set", volume: "Exercise volume", reps: "Most reps", session: "Session volume" };
+  const chipsOf = s => `<div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div>`;
+  function bestsTile(P, k) {
+    const by = new Map(), f = (p, v) => p.kind === "reps" ? plural(v, "rep") : /volume|session/.test(p.kind) ? lifted(v) : mass(v, 2); if (!P.length) return "";
+    P.forEach(p => { const n = p.title || "Best " + k.name + " session yet"; by.has(n) || by.set(n, []); by.get(n).push(p); });
+    return `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${p.title && Standards.adds(p.title) ? { e1rm: "Est. most you could add", weight: "Most weight added" }[p.kind] || PBN[p.kind] : PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>`;
+  }
   function workout() {
     let id = ""; try { id = decodeURIComponent(location.hash.slice(9)); } catch (e) {}
     const w = D.workouts.find(x => x.id === id), back = '<a class="back" href="#workouts">Workouts</a>';
     if (!w) return page("Workout not found", "It may have been deleted in Hevy.", "", back);
-    const k = kind(w), P = E.pbs(w, D.workouts, x => k !== OTHER && kind(x).id === k.id, bodyweight()), done = w.exercises.map(e => ({ e, s: E.work(e) })).filter(x => x.s.length), vol = E.volume(w), by = new Map(), on = counting();
-    P.forEach(p => { const n = p.title || "Best " + k.name + " session yet"; by.has(n) || by.set(n, []); by.get(n).push(p); });
-    const f = (p, v) => p.kind === "reps" ? plural(v, "rep") : /volume|session/.test(p.kind) ? lifted(v) : mass(v, 2);
+    const k = kind(w), P = bestsOf(w), done = w.exercises.map(e => ({ e, s: E.work(e) })).filter(x => x.s.length), vol = E.volume(w), on = counting();
     return page(esc(w.title), `${date(w.start_time)}, ${clock(w.start_time)}`, `<div class="t3">${[["Time", mins(w) + " min"], ["Volume", vol ? lifted(vol) : "None"], ["Sets", done.reduce((a, x) => a + x.s.length, 0)]].map(([a, b]) => `<section class="glass"><h2 class="label">${a}</h2><div class="val">${b}</div></section>`).join("")}</div>
-      ${P.length ? `<section class="glass pbt"><div class="pbh"><h2>New personal best${P.length > 1 ? "s" : ""}</h2><span class="pbn">${P.length}</span></div>${[...by].map(([n, a]) => `<div class="pbe"><b>${esc(n)}</b>${a.map(p => `<div class="pbr"><span>${p.title && Standards.adds(p.title) ? { e1rm: "Est. most you could add", weight: "Most weight added" }[p.kind] || PBN[p.kind] : PBN[p.kind]}</span><span>${f(p, p.was)} → <b>${f(p, p.v)}</b></span></div>`).join("")}</div>`).join("")}</section>` : ""}
-      ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }, i) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${titled(on, e.title, i)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div><div class="sets">${s.map((q, i) => `<span class="st"><i>${i + 1}</i>${q.weight_kg ? wt(q.weight_kg) : "BW"} × ${q.reps}${q.rpe != null ? `<em>RPE ${num(q.rpe)}</em>` : ""}</span>`).join("")}</div></section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back, mark(k), P.length ? `<span class="pbw">${Art.medal("pbo", 66)}</span>` : "");
+      ${bestsTile(P, k)}
+      ${done.length ? `<div class="exs" style="--c:${esc(k.color)}"><h2 class="label">${k === OTHER ? "Exercises" : esc(k.name) + " exercises"}</h2>${done.map(({ e, s }, i) => { const img = pic(e.exercise_template_id); return `<section class="glass ex"><div class="exh${img ? " p" : ""}">${img}<h3>${titled(on, e.title, i)}</h3>${P.some(p => p.id === e.exercise_template_id) ? `<span class="pbp" role="img" aria-label="Personal best">${PLATE}PB</span>` : ""}</div>${chipsOf(s)}</section>`; }).join("")}</div>` : '<p class="foot">No sets with reps in this one.</p>'}`, back, mark(k), P.length ? `<span class="pbw">${Art.medal("pbo", 66)}</span>` : "");
   }
   /* brings the tile into view and returns its logo, for the zoom; with a name, turns the wheel to that muscle */
   function seekLeague(name) {
@@ -1712,7 +1774,7 @@
     const tab = { workout: "workouts", test: "progress" }[here()] || here();
     [...nav.children].forEach((a, i) => { if (a.hash.slice(1) !== tab) return a.removeAttribute("aria-current"); a.setAttribute("aria-current", "page"); nav.style.setProperty("--i", i); });
     loop(); slides(); startWheel(); Scaffold.start(!keep); if (D && here() === "checkin") startCheck(); else ci = null;
-    const strip = $("#wkd"), seen = () => Scene.page(key, key === "today" && M.length ? deal().s.at.day.name : "");
+    const strip = $("#wkd"), seen = () => Scene.page(key, key === "today" && M.length ? bigName() : "");
     if (!keep) {
       scrollTo(0, 0);
       if (strip) { strip.scrollLeft = strip.scrollWidth; weekLabel(); }
@@ -1729,7 +1791,7 @@
   /* opening a session and coming back returns to the same place on Workouts */
   let spot = null;
   addEventListener("hashchange", e => { const from = new URL(e.oldURL).hash, strip = $("#wkd"); if (from === "#workouts" && here() === "workout") spot = [scrollY, strip ? strip.scrollLeft : 0];
-    msg = bkSay = mkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; choosing = false; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); shutRows(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && asked() && $("#" + asked())) $("#" + asked()).scrollIntoView({ block: asked() === "style" ? "start" : "center" }); });
+    msg = bkSay = mkSay = ""; settleOpen(); ed = picking = tp = madeFor = null; savedFor = null; choosing = false; if (here() !== "today") half = "done"; calm(); if (sheet) { if (sheet.rt) sheet.rt.drop = true; shutSheet(); } if (film.open) film.close(); shutRows(); draw(); if (here() === "workouts" && from.startsWith("#workout-") && spot) { if ($("#wkd")) { $("#wkd").scrollLeft = spot[1]; weekLabel(); } scrollTo(0, spot[0]); } if (who && asked() && $("#" + asked())) $("#" + asked()).scrollIntoView({ block: asked() === "style" ? "start" : "center" }); });
   /* coming back with the Back button can show a page from before signing in or out */
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   /* dragging the pill in setup's sliders. It follows the finger, then settles on the nearest choice. */
@@ -1748,6 +1810,8 @@
     draw(true); settlePill(q.now);
   };
   addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo);
+  /* Home's button is about the next workout, so Today opens on that half */
+  view.addEventListener("click", e => { if (e.target.closest(".pick a.wb[href='#today']")) half = "next"; });
   view.addEventListener("click", e => {
     if (pulled) return;
     /* a tap anywhere else closes the question without accepting */
@@ -1761,7 +1825,8 @@
     if (b.id === "add-skip") { const done = () => { try { localStorage.setItem(SKIP, "1"); } catch (x) {} }; if (carry) return void take(carry).then(ok => { if (!ok) return draw(); done(); return start(); }); adding = false; done(); return turn(); }
     if (d.help) { unhint(); return openHelp(d.help); }
     if (b.id === "hint-x") { unhint(); return $("#help-b").focus({ preventScroll: true }); }
-    if (b.id === "chg") { choosing = !choosing; $("#chgp").hidden = !choosing; b.setAttribute("aria-expanded", choosing); b.textContent = choosing ? "Close" : "Change"; loop(); return midStrip(); }
+    if (b.id === "chg") return showChoices(!choosing);
+    if (d.half) return flip(d.half);
     if (d.card) return bring(+d.card, 1, e.detail === 0);
     if (b.id === "unpick") return bring(deal().first, -1, true);
     if (d.sore) { S.sore = E.answer(S.sore, ci.list[ci.i].m, +d.sore); save(); ci.i++; ci.near = true; return step(true); }

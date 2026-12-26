@@ -161,3 +161,23 @@ html:has(#svb .svb):is([data-pg=today]){scroll-padding-bottom:calc(var(--foot) +
 @media(max-width:350px){.tsr{gap:9px}.tss .tp dd{font-size:21px}}
 /* setup: whatever scrolls under the note and the Next button fades out first */
 .nx::before{content:"";position:absolute;z-index:-1;inset:-26px -20px 0;background:linear-gradient(transparent,var(--night) 34px);pointer-events:none}
+
+/* ---------- Today after a workout ---------- */
+/* how it went and the next one share a row, 80 to 20. The box around the small one fades out as it grows, and one fades in around the other as it shrinks. */
+.afw{container-type:inline-size;display:flex;gap:10px;height:104px;margin:0 -4px}
+.half{position:relative;flex:4 1 0;min-width:0;overflow:hidden;border-radius:24px;transition:flex-grow .6s cubic-bezier(.45,0,.2,1)}
+.half::before{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.3);border-radius:24px;background:color-mix(in srgb,var(--dusk) 86%,transparent);opacity:0;transition:opacity .6s ease-in-out}
+.afw[data-on=done] .half+.half,.afw[data-on=next] .half:first-child{flex-grow:1}.afw[data-on=done] .half+.half::before,.afw[data-on=next] .half:first-child::before{opacity:1;transition:opacity .35s}
+.opn{position:absolute;inset:0 auto 0 0;width:calc((100cqw - 10px)*.8);display:flex;align-items:center;gap:13px;padding:0 10px;transition:opacity .3s .24s,visibility 0s}.half+.half .opn{left:auto;right:0}
+.opn .ti{width:60px;height:60px;background:color-mix(in srgb,var(--c) 24%,var(--night))}.opn .htx{min-width:0;container-type:inline-size}.opn .htx p{margin-top:3px;white-space:nowrap}.opn .chgb{padding:0 14px}
+.opn .htx h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:clamp(18px,calc(100cqw/(var(--n)*.61)),33px)}
+.nub{position:absolute;inset:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 4px;border:0;border-radius:24px;background:none;color:inherit;transition:opacity .25s .3s,visibility 0s}.nub:focus-visible{outline-offset:-4px}
+.nub .ti{width:42px;height:42px;margin-bottom:2px;background:color-mix(in srgb,var(--c) 24%,var(--night))}.nub b{max-width:100%;font:600 16px/1.15 var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nub small{display:flex;align-items:center;gap:4px;font:600 13px/1.35 var(--text);color:var(--good)}
+.nxa{width:7px;height:7px;border:solid;border-width:1.8px 1.8px 0 0;transform:rotate(45deg)}.half:first-child .nxa{transform:rotate(-135deg)}
+.afw[data-on=done] .half+.half .opn,.afw[data-on=next] .half:first-child .opn,.afw[data-on=done] .half:first-child .nub,.afw[data-on=next] .half+.half .nub{opacity:0;visibility:hidden;transition:opacity .24s,visibility 0s .24s}
+.dnm{position:relative;flex:none;display:block}.dnm>i{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--good);border:3px solid var(--night)}.dnm>i svg{width:14px;height:14px;fill:none;stroke:#06281a;stroke-linecap:round;stroke-linejoin:round}.nub .dnm>i{width:20px;height:20px;bottom:-1px;border-width:2px}.nub .dnm>i svg{width:11px;height:11px}
+.afw~.chgp{overflow:hidden}.afw~.chgp .wad{justify-content:safe center}.afw~.chgp .why{min-height:2.8em;margin:8px 0 0;font-size:15px;line-height:1.4;text-align:center}.blks>.why{max-width:440px;margin:0 auto 18px;padding:0 4px;font-size:16px;line-height:1.45}
+.how{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:10px 0 0;font-weight:600;font-size:16px}.how .good{color:var(--good)}.how .amber{color:var(--mid)}.how>b{font:600 32px/1.1 var(--display)}.how small{font-size:16px;font-weight:500}.exs .ex .how+.sets{margin:10px 0}
+.blks.exs>.pbt.pbt{display:block;max-width:440px;margin:0 auto 16px;padding:18px 16px!important}
+@media(max-width:374px){.opn{gap:9px;padding:0 5px}.opn .ti{width:50px;height:50px}.opn .htx p{font-size:14px}.opn .chgb{padding:0 8px;font-size:14px}}@media(max-width:340px){.opn .ti{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.half,.half::before,.opn,.nub{transition:none!important}}

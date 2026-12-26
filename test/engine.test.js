@@ -284,3 +284,14 @@ test("reps Hevy overwrote with the last session are not taken as the routine's",
   assert.deepEqual(E.withAims(r(10, 9), had).exercises[0].sets.map(s => s.reps), [10, 12, 12]);
   assert.deepEqual(E.cleanAims({ r1: { bench: [12, null], bad: ["x"], worse: 3 }, r2: [] }), { r1: { bench: [12, null] } });
 });
+
+test("a finished workout is compared with the last time each lift was done", () => {
+  const ex = (id, title, ...sets) => ({ exercise_template_id: id, title, sets: sets.map(([weight_kg, reps, type = "normal"]) => ({ weight_kg, reps, type })) }), at = (id, d, ...exercises) => ({ id, start_time: new Date(now - d * 864e5).toISOString(), exercises });
+  const w = at("w", 0, ex("bench", "Bench Press (Barbell)", [100, 1, "warmup"], [80, 8], [80, 7]), ex("row", "Row", [50, 8]), ex("curl", "Curl", [10, 10], [10, 9]), ex("dip", "Dip", [null, 12]), ex("asst", "Pull Up (Assisted)", [20, 8]), ex("new", "New", [5, 5]), ex("plank", "Plank", [null, null]));
+  const old = [at("a", 9, ex("bench", "Bench Press (Barbell)", [77.5, 9], [77.5, 8]), ex("row", "Row", [50, 8]), ex("curl", "Curl", [10, 10]), ex("dip", "Dip", [null, 14]), ex("asst", "Pull Up (Assisted)", [25, 8])), at("b", 2, ex("bench", "Bench Press (Barbell)", [90, 3])), at("later", -1, ex("bench", "Bench Press (Barbell)", [120, 3]))];
+  const v = same => Object.fromEntries(E.versus(w, [w, ...old], tpl, same).map(x => [x.e.exercise_template_id, x])), a = v(x => x.id === "a");
+  assert.deepEqual(Object.keys(a), ["bench", "row", "curl", "dip", "asst", "new"]);
+  assert.deepEqual([a.bench.kg, a.bench.go, a.bench.last.same], [2.5, 1, true]); assert.deepEqual([v().bench.kg, v().bench.go, v().bench.last.same], [-10, -1, false]);
+  assert.equal(a.row.go, 0); assert.deepEqual([a.curl.sets, a.curl.go], [1, 1]); assert.deepEqual([a.dip.reps, a.dip.go], [-2, -1]);
+  assert.deepEqual([a.asst.kg, a.asst.go], [-5, 1], "less help is better"); assert.deepEqual([a.new.go, a.new.last], [null, null]);
+});

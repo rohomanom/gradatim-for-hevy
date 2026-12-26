@@ -149,7 +149,7 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
   /* the page on screen is about to be replaced: keep it for a moment so it can slide away */
   function leave(next) {
     const old = view.firstElementChild; gone = null; clear(); if (!old || next === cur || !LIVE.includes(cur) || !LIVE.includes(next)) return;
-    const b = old.querySelector(".wb"); gone = { deep: deep(), spot: cur === "home" && spot(old.querySelector(".nmz .on")), flat: !!b && scrollY < 4 };
+    const b = old.querySelector(".wb"); gone = { deep: deep(), spot: cur === "home" && spot(old.querySelector(".nmz .on")), said: cur === "home" && (old.querySelector(".nmz .on") || {}).textContent, flat: !!b && scrollY < 4 };
     if (still() || document.hidden) return;
     const sl = [...old.querySelectorAll(".wkd,.wad,.chips,.sides,#wh")].map(e => [e, e.scrollLeft, e.scrollTop]); gone.old = old; old.inert = true; old.style.top = -scrollY + "px"; ghost.append(old); sl.forEach(([e, x, y]) => { e.scrollLeft = x; e.scrollTop = y; });
   }
@@ -161,7 +161,8 @@ c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1);}`;
       return;
     }
     root.dataset.pg = key; base = scrollY; name = key === "today" ? called : name; scr = scrollY / innerHeight; Object.assign(word, pulled()); dragX = 0; stale = true;
-    const g = gone || {}, quick = !gone || still(), up = key === "settings" && TABS.includes(was) ? 1 : was === "settings" && TABS.includes(key) ? -1 : 0, way = Math.sign(ORDER.indexOf(key) - ORDER.indexOf(was)) || 1, dark = key === "checkin" || was === "checkin";
+    const g = gone || {}; if (g.said !== called) g.spot = null; /* the word only grows out of Home when it's the same workout */
+    const quick = !gone || still(), up = key === "settings" && TABS.includes(was) ? 1 : was === "settings" && TABS.includes(key) ? -1 : 0, way = Math.sign(ORDER.indexOf(key) - ORDER.indexOf(was)) || 1, dark = key === "checkin" || was === "checkin";
     from = { ...(seen || cam) }; to = { ...(key === "checkin" ? { ...(CAM[was] && LIVE.includes(was) ? CAM[was] : CAM.home), dim: .44 } : CAM[key] || CAM.setup) }; t0 = performance.now(); if (quick) { cam = { ...to }; to = null; }
     if (live()) {
       if (g.deep) { word.a = 0; wt = null; }

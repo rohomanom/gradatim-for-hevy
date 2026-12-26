@@ -572,6 +572,21 @@ const Engine = (() => {
     return out;
   }
 
+  /* How each exercise in a workout went against the last time it was done, in the same kind of session if there is one.
+     go: 1 better, 0 the same, -1 worse, null the first time. kg, reps and sets: the difference, in the heaviest set (the lightest, when the weight is help), then in reps, then in sets. */
+  function versus(w, all, tpl, sameDay = () => false) {
+    const seen = {}, before = newestFirst(all).filter(x => x.id !== w.id && new Date(x.start_time) < new Date(w.start_time)), nth = (x, id, n) => { const l = x.exercises.filter(e => e.exercise_template_id === id && work(e).length); return l[n] || l[0]; };
+    return w.exercises.filter(e => work(e).length).map(e => {
+      const id = e.exercise_template_id, n = seen[id] = id in seen ? seen[id] + 1 : 0, s = work(e), help = assisted(e, tpl), had = before.filter(x => nth(x, id, n)), x = had.find(sameDay) || had[0];
+      const top = l => (help ? Math.min : Math.max)(...l.map(q => q.weight_kg || 0)), out = { e, s, help, top: top(s), go: null, kg: 0, reps: 0, sets: 0, last: null };
+      if (!x) return out;
+      const l = work(nth(x, id, n)), sum = a => a.reduce((t, q) => t + q.reps, 0), kg = Math.round((out.top - top(l)) * 100) / 100; out.last = { s: l, w: x, same: sameDay(x) };
+      if (Math.abs(kg) >= 0.1) return { ...out, kg, go: Math.sign(kg) * (help ? -1 : 1) };
+      if (s.length !== l.length) return { ...out, sets: s.length - l.length, go: Math.sign(s.length - l.length) };
+      return { ...out, reps: sum(s) - sum(l), go: Math.sign(sum(s) - sum(l)) };
+    });
+  }
+
   /* ---------- swaps ---------- */
   /* the movement a name describes, most exact first */
   const MOVES = [["legcurl", /leg curl|nordic|hamstring curl/], ["legext", /leg extension/], ["thrust", /hip thrust|glute bridge/], ["hinge", /deadlift|good morning|back extension|hyperextension|pull through/], ["calf", /calf/], ["lunge", /lunge|split squat|step.?up/], ["squat", /squat|leg press|hack|pendulum/],
@@ -608,6 +623,6 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, at: at.map(q => ex.sets.indexOf(q)), list: at.map(q => q.range || q.reps || null), reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { TEST, isTest, GROUP, power, find, planned, topKey, lifting, guessTops, parts, cleanTops, remember, withAims, cleanAims, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, swaps };
+  return { TEST, isTest, GROUP, power, find, planned, topKey, lifting, guessTops, parts, cleanTops, remember, withAims, cleanAims, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, versus, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
