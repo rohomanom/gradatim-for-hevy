@@ -475,12 +475,14 @@
   }
   const bySlot = W => [...new Set(W.map(m => m.slot))].map(k => W.filter(m => m.slot === k));
   function repBoxes(L) {
-    const l = setsOf(L), a = L[0].n;
+    const l = setsOf(L), a = L[0].n, runs = [];
+    /* neighbouring sets at the same weight share a label; the top set always has its own */
+    l.forEach(q => { const g = runs[runs.length - 1]; if (g && !g.top && !q.top && wt(g.kg || 0) === wt(q.kg || 0)) g.n++; else runs.push({ n: 1, at: q.n, top: q.top, kg: q.kg }); });
     return `<div class="rbs${l.length > 4 ? " many" : ""}" id="rb-${a}" role="group" aria-label="Reps for ${esc(L[0].e.title)}">${l.map(q => {
       const say = `Set ${q.n + 1}${q.top ? ", top set" : ""}`, off = sending || !(q.kg > 0) ? " disabled" : "";
       const inp = (v, side, name) => `<input id="rp-${a}-${q.j}-${side}" data-rp="${a}|${q.j}" inputmode="numeric" autocomplete="off" maxlength="3" value="${v || ""}" aria-label="${say}, ${name}"${off}>`;
-      return `<div class="rb${q.top ? " is" : ""}"><i aria-hidden="true">${q.n + 1}</i><label class="rin">${Array.isArray(q.v) ? inp(q.v[0], 0, "fewest reps") + "–" + inp(q.v[1], 1, "most reps") : inp(q.v, 0, "reps")}</label><small>${q.kg > 0 ? wt(q.kg) : "reps"}</small></div>`;
-    }).join("")}</div>`;
+      return `<div class="rb${q.top ? " is" : ""}"><i aria-hidden="true">${q.n + 1}</i><label class="rin">${Array.isArray(q.v) ? inp(q.v[0], 0, "fewest reps") + "–" + inp(q.v[1], 1, "most reps") : inp(q.v, 0, "reps")}</label></div>`;
+    }).join("")}${runs.map(g => `<p class="rbl${g.top ? " is" : ""}" style="grid-column:${g.at + 1}/span ${g.n}"><span>${g.top ? "Top set" : g.n > 1 ? "Sets" : "Set"}${g.kg > 0 ? " at " + nb(wt(g.kg)) : ""}</span></p>`).join("")}</div>`;
   }
   /* keeps what's typed once it makes sense; until then the box is marked, and Save waits */
   function repType(el) {
