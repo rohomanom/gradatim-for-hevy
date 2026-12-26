@@ -380,15 +380,10 @@
   const exact = kg => S.unit === "lb" ? Math.round(kg * LB * 2) / 2 * 0.45359237 : kg;
   const nb = t => t.replace(/ /g, "\u00a0");
   const span = r => r[0] === r[1] ? plural(r[0], "rep") : r[0] + "–" + r[1] + " reps";
-  /* What each set at the changed weight will have in Hevy: the routine's own reps or range, moved by any change in the save popup. Without any, a suggestion brings its own. */
-  function goals(m) {
-    const p = pendNow()[m.k] || {}, by = p.by || 0;
-    return m.plan.list.map(v => v || (p.sug && m.t.reps) || null).map(v => v == null ? null : Array.isArray(v) ? v.map(n => Math.max(1, n + by)) : Math.max(1, v + by));
-  }
-  function goalText(l) {
-    const a = l.filter(v => v != null).map(v => Array.isArray(v) ? v[0] + "–" + v[1] : String(v)), one = new Set(a).size === 1;
-    return !a.length ? "" : one && a[0] === "1" ? "1 rep" : (one ? a[0] : a.join(", ")) + " reps";
-  }
+  /* What each set at the changed weight will have in Hevy: what was typed in the save popup, or else the routine's own reps or range. Without any, a suggestion brings its own. */
+  const repEdits = slot => Object.assign({}, ...["", "|top", "|back"].map(q => (pendNow()[slot + q] || {}).r));
+  const placed = m => m.plan.at.map(j => m.at ? m.at[j] : j);
+  function goals(m) { const r = repEdits(m.slot), p = pendNow()[m.k] || {}; return placed(m).map((j, n) => r[j] || m.plan.list[n] || (p.sug && m.t.reps) || null); }
   function lift(m) {
     const { t, plan, k, base } = m, p = m.can ? pendNow()[k] : null, kg = p ? p.kg : base, open = armed === k, n = m.n;
     const own = plan.reps ? span(plan.reps) : t.reps ? plural(t.reps, "rep") : "", aim = t.reps ? plural(t.reps, "rep") : "";
@@ -423,7 +418,7 @@
   /* kg null puts the routine's own weight back */
   function setWeight(m, kg, sug) {
     const p = pendNow()[m.k], from = p ? p.kg : m.base, to = kg == null ? m.base : kg;
-    put("pend", pendNow(), m.k, wt(to) === wt(m.base) ? null : { kg: to, sug: !!sug, ...(p && p.by ? { by: p.by } : {}) });
+    put("pend", pendNow(), m.k, wt(to) === wt(m.base) ? null : { kg: to, sug: !!sug, ...(p && p.r ? { r: p.r } : {}) });
     rolling = wt(from) === wt(to) ? null : { k: m.k, a: from, b: to };
   }
   function tell(t) { said = t; clearTimeout(saidT); saidT = setTimeout(() => { said = ""; if ($("#svb")) $("#svb").innerHTML = bar(); }, t.length > 60 ? 12000 : 5000); }
@@ -471,10 +466,31 @@
     const { m, q } = sheet, skip = M.flatMap(x => [x.e.exercise_template_id, x.was.exercise_template_id]), words = q.trim(), a = words ? E.find(m.was, words, D.workouts, tpl, skip) : E.swaps(m.was, D.workouts, tpl, skip), show = a.slice(0, words ? 40 : 8);
     return `<h3 class="label" role="status">${words ? a.length ? plural(a.length, "match").replace("matchs", "matches") : "No matches. Try fewer words." : a.length ? "Good alternatives" : "Nothing else in your Hevy list trains the same muscle. Try a search."}</h3><ul class="opts">${show.map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before(m.was, x)}</small></span></button></li>`).join("")}</ul>`;
   }
-  function repRow(m) {
-    const l = goals(m), by = pendNow()[m.k].by || 0, t = goalText(l), name = esc(named(m)), low = l.some(v => v != null && (Array.isArray(v) ? v[0] : v) <= 1); if (!t) return "";
-    const was = by ? goalText(m.plan.list) : "";
-    return `<div class="rpr"><span role="status"><b>${t}</b><small>${by ? was ? "Was " + was : "Your change" : m.plan.reps ? "From your routine" : "Suggested"}</small></span><button type="button" id="rl-${m.n}" data-rep="${m.n}" data-by="-1" aria-label="Fewer reps for ${name}"${low || sending ? " disabled" : ""}>−</button><button type="button" id="rm-${m.n}" data-rep="${m.n}" data-by="1" aria-label="More reps for ${name}"${sending ? " disabled" : ""}>+</button></div>`;
+  /* One exercise's working sets, for the save popup. j: its place in the routine. n: its place among the working sets. v: its reps or range. kg: its weight once saved.
+     m: the weight change it belongs to, if any. raw: what Hevy has now. L: the exercise's one or two weight changes. */
+  function setsOf(L) {
+    const { r, i, slot } = L[0], e = r.exercises[i], own = repEdits(slot), top = topsIn(r)[E.topKey(r.exercises, i)], now = (D.routines.find(q => q.id === r.id) || r).exercises[i], to = {};
+    L.forEach(m => { const g = goals(m); placed(m).forEach((j, n) => to[j] = { m, v: g[n] }); });
+    return E.lifting(e).map(([q, j], n) => ({ j, n, raw: now && now.sets[j] || q, top: n === top, kg: to[j] ? pendNow()[to[j].m.k].kg : q.weight_kg, m: to[j] && to[j].m, v: to[j] ? to[j].v : own[j] || q.range || q.reps || null }));
+  }
+  const bySlot = W => [...new Set(W.map(m => m.slot))].map(k => W.filter(m => m.slot === k));
+  function repBoxes(L) {
+    const l = setsOf(L), a = L[0].n;
+    return `<div class="rbs${l.length > 4 ? " many" : ""}" id="rb-${a}" role="group" aria-label="Reps for ${esc(L[0].e.title)}">${l.map(q => {
+      const say = `Set ${q.n + 1}${q.top ? ", top set" : ""}`, off = sending || !(q.kg > 0) ? " disabled" : "";
+      const inp = (v, side, name) => `<input id="rp-${a}-${q.j}-${side}" data-rp="${a}|${q.j}" inputmode="numeric" autocomplete="off" maxlength="3" value="${v || ""}" aria-label="${say}, ${name}"${off}>`;
+      return `<div class="rb${q.top ? " is" : ""}"><i aria-hidden="true">${q.n + 1}</i><label class="rin">${Array.isArray(q.v) ? inp(q.v[0], 0, "fewest reps") + "–" + inp(q.v[1], 1, "most reps") : inp(q.v, 0, "reps")}</label><small>${q.kg > 0 ? wt(q.kg) : "reps"}</small></div>`;
+    }).join("")}</div>`;
+  }
+  /* keeps what's typed once it makes sense; until then the box is marked, and Save waits */
+  function repType(el) {
+    const [a, j] = el.dataset.rp.split("|").map(Number), m = M[a], p = pendNow()[m.k]; if (!p) return;
+    const all = [...el.closest(".rb").querySelectorAll("input")], n = all.map(x => /^\d{1,3}$/.test(x.value.trim()) ? +x.value : 0), had = setsOf(bySlot(waitingOn()).find(l => l[0] === m)).find(q => q.j === j).raw;
+    const empty = all.length === 1 && !all[0].value.trim() && !had.reps, ok = empty || n.every(v => v > 0) && (n.length < 2 || n[0] < n[1]);
+    all.forEach(x => ok ? x.removeAttribute("aria-invalid") : x.setAttribute("aria-invalid", "true"));
+    const r = repEdits(m.slot); ["", "|top", "|back"].forEach(q => { const o = pendNow()[m.slot + q]; if (o && o.r) put("pend", pendNow(), m.slot + q, { ...o, r: null }); });
+    if (ok && !empty) r[j] = n.length > 1 ? n : n[0]; else delete r[j];
+    put("pend", pendNow(), m.k, { ...p, r }); save(); patch(); if (!box.querySelector(".rb [aria-invalid]")) $("#rp-bad", box).textContent = "";
   }
   function sheetHtml() {
     if (sheet.rt) return editSheet();
@@ -490,8 +506,8 @@
     if (sheet.wipe) return `<div class="shh"><h2 id="sht">Reset every lift?</h2>${CLOSE}</div><p class="small">This removes all the values you typed in and goes back to ours.</p><button type="button" class="big" id="mk-wipe">Reset to default</button><button type="button" class="more2" data-x>Keep mine</button>`;
     if (sheet.save) {
       const W = waitingOn(), r = M[0].r;
-      return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy. Reps stay at your routine's own, unless you change them here.</p>
-        <ul class="chg">${W.map(m => `<li><span>${esc(m.e.title)}${m.part ? `<small>${PART[m.part]}</small>` : ""}</span><b>${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</b>${repRow(m)}</li>`).join("")}</ul><p class="small">Warm-ups and lighter sets stay as they are.</p>${fault()}
+      return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy. Each box is the reps for one set, from your routine. Tap one to change it there too.</p>
+        <ul class="chg">${bySlot(W).map(L => `<li><span>${esc(L[0].e.title)}</span><b>${L.map(m => `<span class="${m.part || ""}">${L.length > 1 || m.part ? `<small>${PART[m.part]}</small> ` : ""}${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</span>`).join("")}</b>${repBoxes(L)}</li>`).join("")}</ul><p class="small">Warm-ups stay as they are.</p><p class="small amber" id="rp-bad" role="alert"></p>${fault()}
         <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : "Save to Hevy"}</button><button type="button" class="more2" data-x>Keep editing</button>`;
     }
     const { m, x, mode, also } = sheet, manual = mode === "manual", others = elsewhere(m), top = `<div class="shh"><h2 id="sht">Swap exercise</h2>${CLOSE}</div><p class="small">In place of ${esc(m.was.title)}</p>`;
@@ -535,13 +551,17 @@
     return done;
   }
   async function saveWeights() {
-    const W = waitingOn(), r = M[0].r, P = pendNow(), aims = W.map(goals);
+    const W = waitingOn(), r = M[0].r, P = pendNow(), all = bySlot(W).map(L => ({ L, sets: setsOf(L) }));
     if (!W.length) { shutSheet(); return draw(true); } /* changes last for the day, and it's now tomorrow */
-    const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(m.at ? { sets: m.at } : {}), aims: goals(m) })) }]);
+    const bad = box.querySelector(".rb [aria-invalid]");
+    if (bad) { $("#rp-bad", box).textContent = "Fill in the marked reps. A range goes from low to high."; return bad.focus(); }
+    /* sets whose weight stays are only sent if their reps differ from what Hevy has */
+    const rest = all.flatMap(({ L, sets }) => sets.filter(q => !q.m && q.v && q.raw.weight_kg > 0 && String(q.v) !== String(q.raw.range || q.raw.reps)).map(q => ({ i: L[0].i, id: L[0].was.exercise_template_id, kg: q.raw.weight_kg, sets: [q.j], aims: [q.v] })));
+    const done = await send([{ r, changes: [...rest, ...W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(m.at ? { sets: m.at } : {}), aims: goals(m) }))] }]);
     if (!done) return;
     if (!done.length) return drawSheet();
     /* these are the routine's reps from now on */
-    W.forEach((m, n) => { const e = r.exercises[m.i], work = E.lifting(e).map(q => q[1]), l = (S.aims[r.id] || {})[E.topKey(r.exercises, m.i)]; if (l) m.plan.at.forEach((j, a) => { if (typeof aims[n][a] === "number") l[work.indexOf(m.at ? m.at[j] : j)] = aims[n][a]; }); });
+    all.forEach(({ L, sets }) => { const l = (S.aims[r.id] || {})[E.topKey(r.exercises, L[0].i)]; if (l) sets.forEach(q => { if (typeof q.v === "number") l[q.n] = q.v; }); });
     W.forEach(m => put("pend", pendNow(), m.k, null)); calm(); save(); shutSheet(); tell("Saved to Hevy"); draw(true);
   }
   async function replaceIt() {
@@ -581,7 +601,6 @@
     if (d.lift) { choose(t => { t.picks[sheet.slot] = d.lift; }); const id = "ts-" + sheet.slot.replace(/ /g, "-"); shutSheet(); draw(true); return void ((document.getElementById(id) || view).focus({ preventScroll: true })); }
     if (d.choose) { wrong = ""; sheet.x = d.choose; drawSheet(); return $("#sh-again", box).focus(); }
     if (b.id === "sh-again") { wrong = ""; sheet.x = null; drawSheet(); return $("#find", box).focus(); }
-    if (d.rep) { const m = M[+d.rep], p = pendNow()[m.k]; if (!p) return; wrong = ""; put("pend", pendNow(), m.k, { ...p, by: (p.by || 0) + +d.by }); save(); patch(); return drawSheet(); }
     if (d.mode) { wrong = ""; sheet.mode = d.mode; return drawSheet(); }
     if (b.id === "mk-save") return saveMarks();
     if (b.id === "mk-default") { const m = { ...S.marks }; delete m[Standards.key(sheet.mark)]; return setMarks(m); }
@@ -604,6 +623,7 @@
   });
   box.addEventListener("input", e => {
     if (sheet && sheet.rt) return editType(e.target);
+    if (e.target.dataset.rp) return repType(e.target);
     if (e.target.dataset.goes) { const id = e.target.dataset.goes, l = going().map(r => r.id); S.go = e.target.checked ? [...l, id] : l.filter(q => q !== id); save(); drawSheet(); draw(true); }
     else if (e.target.id.startsWith("mv-")) sheet.v[+e.target.id.slice(3)] = e.target.value;
     else if (e.target.id === "mr-name") sheet.title = e.target.value;
