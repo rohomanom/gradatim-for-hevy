@@ -623,6 +623,16 @@ const Engine = (() => {
     const at = top == null ? s : s.filter(q => q.weight_kg > 0 && Math.abs(q.weight_kg - top) < 0.01), reps = at.map(q => q.reps).filter(v => v > 0), range = (at.find(q => q.range) || {}).range || null;
     return { top, sets: Math.max(1, at.length), range, at: at.map(q => ex.sets.indexOf(q)), list: at.map(q => q.range || q.reps || null), reps: range || (reps.length ? [Math.min(...reps), Math.max(...reps)] : null) };
   }
-  return { TEST, isTest, GROUP, power, find, planned, topKey, lifting, guessTops, parts, cleanTops, remember, withAims, cleanAims, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, versus, swaps };
+  /* the working sets that aren't in at (positions in the routine), with neighbours at the same weight together: [{kg, n: how many, reps: [fewest, most]}] */
+  function others(ex, at) {
+    const out = [];
+    lifting(ex).filter(q => !at.includes(q[1])).forEach(([s]) => {
+      const g = out[out.length - 1], kg = s.weight_kg > 0 ? s.weight_kg : null, r = s.range || (s.reps > 0 ? [s.reps, s.reps] : null);
+      if (!g || g.kg !== kg) return out.push({ kg, n: 1, reps: r });
+      g.n++; if (r) g.reps = g.reps ? [Math.min(g.reps[0], r[0]), Math.max(g.reps[1], r[1])] : r;
+    });
+    return out;
+  }
+  return { TEST, isTest, GROUP, power, find, planned, others, topKey, lifting, guessTops, parts, cleanTops, remember, withAims, cleanAims, assisted, timed: t => TIMED.includes((t || {}).type), HOURS, LEARN, hoursFor, cleanHours, learned, recoveryTrend, MUSCLES, READY, ymd, daysAgo, join, work, newestFirst, musclesOf, load, mainMuscles, needed, recovery, cleanFeel, answer, checks, splitAt, changeSplit, cosine, linked, dayOf, inUse, suggest, STYLES, cleanStyle, pace, fit, step, target, looksLikePounds, lifts, bests, monday, streak, LEVELS, level, leagues, history, form, volume, pbs, versus, swaps };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

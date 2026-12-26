@@ -192,6 +192,12 @@ test("search finds any exercise by its words, done ones first, and never mixes t
   assert.deepEqual(ids("press machine").sort(), ["benchm", "legpress"]); assert.equal(ids("press machine")[0], "legpress");
   assert.deepEqual(ids("running"), []); assert.deepEqual(ids("  "), []); assert.ok(!ids("press", ["ohp"]).includes("ohp")); assert.ok(!ids("bench").includes("bench"));
 });
+test("a routine's other sets are listed beside the top weight", () => {
+  const set = (weight_kg, reps, type = "normal") => ({ type, weight_kg, reps }), press = { exercise_template_id: "press", sets: [set(60, 10, "warmup"), set(150, 8), set(150, 6), set(180, 8)] };
+  assert.deepEqual(E.others(press, E.planned(press).at), [{ kg: 150, n: 2, reps: [6, 8] }]);
+  const last = E.parts({ id: "r1", exercises: [press] }, 0, { press: 2 }, {}); assert.deepEqual(E.others(press, last.flatMap(p => p.at)), [{ kg: 150, n: 2, reps: [6, 8] }]);
+  const flat = { sets: [set(150, 8), set(150, 8), set(150, 8)] }; assert.deepEqual(E.others(flat, E.planned(flat).at), []);
+});
 test("planned reads the top working sets of a routine", () => {
   const p = E.planned({ sets: [{ type: "warmup", weight_kg: 90, reps: 5 }, { type: "normal", weight_kg: 65, reps: 8 }, { type: "normal", weight_kg: 75, reps: 6 }, { type: "normal", weight_kg: 75, reps: 4 }] });
   assert.deepEqual(p, { top: 75, sets: 2, range: null, at: [2, 3], list: [6, 4], reps: [4, 6] });

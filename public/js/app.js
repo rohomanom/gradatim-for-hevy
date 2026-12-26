@@ -474,10 +474,12 @@
     const pill = { go: ["", "Suggested"], pick: ["mid", "Your pick"], rest: ["low", "Recover"] }[s.kind] || ["", "Suggested"];
     const why = m => m.swapped ? `<p class="small amber"><b>Not changed in Hevy. Swap it there yourself when you train.</b></p>` : `<p class="small"><b>${esc(m.t.why.replace(/\.$/, ""))}.</b></p>`;
     const lifted = m => `${lift(m)}${why(m)}${m.t.last ? `<p class="small">${lastTime(m.t)}</p>` : ""}`;
+    /* the weight on a tile is only for the sets it counts, so the routine's other sets are listed under it */
+    const also = g => { const l = g.every(m => m.can) ? E.others(g[0].r.exercises[g[0].i], g.flatMap(placed)) : []; return l.length ? `<p class="small">Also in your routine: ${E.join(l.map(q => nb(plural(q.n, "set") + (q.reps ? " × " + span(q.reps) : "") + (q.kg ? " at " + wt(q.kg) : ""))))}.</p>` : ""; };
     const on = counting(), tiles = X.map(g => {
       const m = g[0], { slot: k, was, e, swapped, n: i } = m, undo = undoNow()[k];
       return `<section class="glass ex${isBig(e.exercise_template_id) ? " xl" : ""}"><div class="exr">${art(e.exercise_template_id, i)}<div class="exh"><div><h3>${titled(on, e.title, i)}</h3>${swapped ? `<p class="small">In place of ${esc(was.title)}</p>` : ""}</div></div></div>
-        ${g[1] ? `${tabs(g)}<div class="sides" data-sides="${i}">${g.map(q => `<div>${lifted(q)}</div>`).join("")}</div>` : `${m.part ? `<p class="only top1">${TOP}Top set</p>` : ""}${lifted(m)}`}
+        ${g[1] ? `${tabs(g)}<div class="sides" data-sides="${i}">${g.map(q => `<div>${lifted(q)}</div>`).join("")}</div>` : `${m.part ? `<p class="only top1">${TOP}Top set</p>` : ""}${lifted(m)}`}${also(g)}
         ${undo ? `<p class="small">Replaced ${esc(undo.was)} in ${esc(E.join(undo.list.map(q => q.title)))}.</p>` : ""}
         <div class="exf"><button type="button" class="sws" id="sw-${i}" data-swap="${i}" aria-haspopup="dialog">${SWAP}Machine busy? Swap</button>${swapped ? `<button type="button" class="txt" id="un-${i}" data-unswap="${esc(k)}">Undo swap</button>` : undo ? `<button type="button" class="txt" id="un-${i}" data-putback="${esc(k)}">Undo swap</button>` : ""}</div></section>`;
     }).join("");
