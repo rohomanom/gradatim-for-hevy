@@ -112,10 +112,12 @@ const tidy = e => ({ exercise_template_id: e.exercise_template_id, superset_id: 
 const ID = /^[\w-]{1,64}$/, whole = (v, max) => v == null || (Number.isInteger(v) && v > 0 && v <= max), load = v => v == null || (Number.isFinite(v) && v >= 0 && v <= 1000);
 /* i and id say which exercise, and must still match. Then one of:
    kg (and reps): the new working weight. Only the sets at the top weight move, so warm-ups and lighter sets stay. help: assisted, so the top is the lightest.
+     aims: instead of reps, what each of those sets should have: a number, a rep range [from, to], or null to leave it. The routine must still have as many, of the same kind.
      sets: look at only these sets, by position, for a top set or its back-off sets.
    to (and kg): another exercise in the same place, with the same sets, reps and rest.
    restore: an exercise as it was before a swap. */
-const valid = c => c && Number.isInteger(c.i) && c.i >= 0 && ID.test(c.id) && (c.restore ? ID.test(c.restore.exercise_template_id) && Array.isArray(c.restore.sets) && c.restore.sets.length <= 60 : c.to != null ? ID.test(c.to) && load(c.kg) : c.kg != null && load(c.kg) && whole(c.reps, 200) && (c.sets == null || (Array.isArray(c.sets) && c.sets.length > 0 && c.sets.length <= 60 && c.sets.every(n => Number.isInteger(n) && n >= 0))));
+const goal = v => v === null || (whole(v, 1000) && v !== undefined) || (Array.isArray(v) && v.length === 2 && v.every(n => n && whole(n, 1000)) && v[0] <= v[1]);
+const valid = c => c && Number.isInteger(c.i) && c.i >= 0 && ID.test(c.id) && (c.restore ? ID.test(c.restore.exercise_template_id) && Array.isArray(c.restore.sets) && c.restore.sets.length <= 60 : c.to != null ? ID.test(c.to) && load(c.kg) : c.kg != null && load(c.kg) && whole(c.reps, 200) && (c.aims == null || (Array.isArray(c.aims) && c.aims.length <= 60 && c.aims.every(goal))) && (c.sets == null || (Array.isArray(c.sets) && c.sets.length > 0 && c.sets.length <= 60 && c.sets.every(n => Number.isInteger(n) && n >= 0))));
 export function edit(routine, changes) {
   const exercises = (routine.exercises || []).map(tidy), before = [];
   for (const c of changes) {
@@ -128,7 +130,14 @@ export function edit(routine, changes) {
     else if (c.to != null) { e.exercise_template_id = c.to; e.sets.forEach(s => s.weight_kg = s.type === "warmup" ? null : value(c.kg)); }
     else {
       const kg = work.map(s => s.weight_kg).filter(v => v > 0), top = kg.length ? Math[c.help ? "min" : "max"](...kg) : null;
-      work.filter(s => top == null || (s.weight_kg > 0 && Math.abs(s.weight_kg - top) < 0.01)).forEach(s => { s.weight_kg = c.kg; if (c.reps && !s.rep_range) s.reps = c.reps; });
+      const l = work.filter(s => top == null || (s.weight_kg > 0 && Math.abs(s.weight_kg - top) < 0.01)), spread = s => !!s.rep_range && s.rep_range.start > 0 && s.rep_range.end > s.rep_range.start;
+      if (c.aims && (c.aims.length !== l.length || l.some((s, n) => c.aims[n] !== null && Array.isArray(c.aims[n]) !== spread(s)))) return null;
+      l.forEach((s, n) => {
+        s.weight_kg = c.kg; const a = c.aims && c.aims[n];
+        if (Array.isArray(a)) s.rep_range = { start: a[0], end: a[1] };
+        else if (a) { s.reps = a; if (s.rep_range) s.rep_range = { start: a, end: a }; }
+        else if (!c.aims && c.reps && !s.rep_range) s.reps = c.reps;
+      });
     }
   }
   return { before, body: { routine: { title: routine.title, ...(routine.notes ? { notes: routine.notes } : {}), exercises } } };

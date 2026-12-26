@@ -46,9 +46,9 @@
     D = data; KEY = key;
     tpl = Object.fromEntries(D.exercise_templates.map(t => [t.id, t]));
     if (held) return standIn();
-    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, style: null, phases: [], recaps: [], reused: {}, go: [], pro: false, lost: {}, test: null, pics: [] };
+    S = { split: [], set: false, draft: null, bw: null, unit: null, call: "", phase: null, goal: null, pick: null, swaps: null, pend: null, undo: null, sex: null, born: null, levels: null, mix: null, std: null, marks: null, hours: null, sore: {}, tops: {}, aims: {}, style: null, phases: [], recaps: [], reused: {}, go: [], pro: false, lost: {}, test: null, pics: [] };
     try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; S = { ...S, ...o, split: cleanLog(o.split), draft: cleanDraft(o.draft) }; if (!T.PHASES[S.phase]) S.phase = null; } catch (e) {}
-    S.hours = E.cleanHours(S.hours); S.pics = Array.isArray(S.pics) ? S.pics : []; S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.style = E.cleanStyle(S.style); S.marks = Backup.marks(onlyAdded(S.marks)); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.test = Strength.clean(S.test); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); if (!S.lost || typeof S.lost !== "object") S.lost = {}; notePhase();
+    S.hours = E.cleanHours(S.hours); S.pics = Array.isArray(S.pics) ? S.pics : []; S.sore = E.cleanFeel(S.sore); S.tops = E.cleanTops(S.tops); S.aims = E.cleanAims(S.aims); S.style = E.cleanStyle(S.style); S.marks = Backup.marks(onlyAdded(S.marks)); S.phases = Backup.phases(S.phases); S.recaps = Backup.recaps(S.recaps); S.reused = Backup.reused(S.reused); S.test = Strength.clean(S.test); S.go = (Array.isArray(S.go) ? S.go : []).map(String).slice(0, 8); if (!S.lost || typeof S.lost !== "object") S.lost = {}; notePhase();
     if (!S.unit) S.unit = E.looksLikePounds(D.workouts) ? "lb" : "kg";
     standIn();
   }
@@ -305,7 +305,15 @@
   const still = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
   const calm = () => { armed = tuning = rolling = closing = null; };
   /* the session's exercises with today's swaps applied. k names the slot, was is what the routine has there. */
-  const slots = at => at.routine.exercises.map((e, i) => { const k = at.routine.id + "|" + i + "|" + e.exercise_template_id, to = tpl[swapsNow()[k]]; return { k, i, r: at.routine, was: e, e: to ? { ...e, title: to.title, exercise_template_id: to.id } : e, swapped: !!to }; });
+  /* the routine with the reps it's meant to have, which Hevy may have overwritten with what was lifted */
+  function aimed(r) {
+    if (r.repeat) return r;
+    const now = E.remember(r, D.workouts, S.aims[r.id]);
+    if (JSON.stringify(now) !== JSON.stringify(S.aims[r.id])) { S.aims[r.id] = now; save(); }
+    return E.withAims(r, now);
+  }
+  const slots = ({ routine }) => slotsOf(aimed(routine));
+  const slotsOf = r => r.exercises.map((e, i) => { const k = r.id + "|" + i + "|" + e.exercise_template_id, to = tpl[swapsNow()[k]]; return { k, i, r, was: e, e: to ? { ...e, title: to.title, exercise_template_id: to.id } : e, swapped: !!to }; });
   function pickDay(id) {
     const s = state(); calm();
     S.pick = s.auto && s.auto.day.id === id ? null : { d: E.ymd(Date.now()), id, t: Date.now() };
@@ -372,10 +380,19 @@
   const exact = kg => S.unit === "lb" ? Math.round(kg * LB * 2) / 2 * 0.45359237 : kg;
   const nb = t => t.replace(/ /g, "\u00a0");
   const span = r => r[0] === r[1] ? plural(r[0], "rep") : r[0] + "–" + r[1] + " reps";
+  /* What each set at the changed weight will have in Hevy: the routine's own reps or range, moved by any change in the save popup. Without any, a suggestion brings its own. */
+  function goals(m) {
+    const p = pendNow()[m.k] || {}, by = p.by || 0;
+    return m.plan.list.map(v => v || (p.sug && m.t.reps) || null).map(v => v == null ? null : Array.isArray(v) ? v.map(n => Math.max(1, n + by)) : Math.max(1, v + by));
+  }
+  function goalText(l) {
+    const a = l.filter(v => v != null).map(v => Array.isArray(v) ? v[0] + "–" + v[1] : String(v)), one = new Set(a).size === 1;
+    return !a.length ? "" : one && a[0] === "1" ? "1 rep" : (one ? a[0] : a.join(", ")) + " reps";
+  }
   function lift(m) {
     const { t, plan, k, base } = m, p = m.can ? pendNow()[k] : null, kg = p ? p.kg : base, open = armed === k, n = m.n;
     const own = plan.reps ? span(plan.reps) : t.reps ? plural(t.reps, "rep") : "", aim = t.reps ? plural(t.reps, "rep") : "";
-    const count = !m.can || (p ? p.sug && !plan.range : !m.offer && !t.go) ? aim : own;
+    const to = p ? goals(m).flat().filter(v => v != null) : [], count = p ? to.length ? span([Math.min(...to), Math.max(...to)]) : "" : !m.can || (!m.offer && !t.go) ? aim : own;
     const sets = m.can ? plan.sets : Math.max(1, m.e.sets.filter(q => q.type !== "warmup").length);
     const [v, u] = kg > 0 ? wt(kg).split(" ") : [], roll = rolling && rolling.k === k && !still() ? rolling : null;
     let reel = "";
@@ -406,7 +423,7 @@
   /* kg null puts the routine's own weight back */
   function setWeight(m, kg, sug) {
     const p = pendNow()[m.k], from = p ? p.kg : m.base, to = kg == null ? m.base : kg;
-    put("pend", pendNow(), m.k, wt(to) === wt(m.base) ? null : { kg: to, sug: !!sug });
+    put("pend", pendNow(), m.k, wt(to) === wt(m.base) ? null : { kg: to, sug: !!sug, ...(p && p.by ? { by: p.by } : {}) });
     rolling = wt(from) === wt(to) ? null : { k: m.k, a: from, b: to };
   }
   function tell(t) { said = t; clearTimeout(saidT); saidT = setTimeout(() => { said = ""; if ($("#svb")) $("#svb").innerHTML = bar(); }, t.length > 60 ? 12000 : 5000); }
@@ -454,6 +471,11 @@
     const { m, q } = sheet, skip = M.flatMap(x => [x.e.exercise_template_id, x.was.exercise_template_id]), words = q.trim(), a = words ? E.find(m.was, words, D.workouts, tpl, skip) : E.swaps(m.was, D.workouts, tpl, skip), show = a.slice(0, words ? 40 : 8);
     return `<h3 class="label" role="status">${words ? a.length ? plural(a.length, "match").replace("matchs", "matches") : "No matches. Try fewer words." : a.length ? "Good alternatives" : "Nothing else in your Hevy list trains the same muscle. Try a search."}</h3><ul class="opts">${show.map((x, i) => `<li><button type="button" id="o-${i}" data-choose="${esc(x.id)}">${pic(x.id)}<span><b>${esc(x.title)}</b><small>${before(m.was, x)}</small></span></button></li>`).join("")}</ul>`;
   }
+  function repRow(m) {
+    const l = goals(m), by = pendNow()[m.k].by || 0, t = goalText(l), name = esc(named(m)), low = l.some(v => v != null && (Array.isArray(v) ? v[0] : v) <= 1); if (!t) return "";
+    const was = by ? goalText(m.plan.list) : "";
+    return `<div class="rpr"><span role="status"><b>${t}</b><small>${by ? was ? "Was " + was : "Your change" : m.plan.reps ? "From your routine" : "Suggested"}</small></span><button type="button" id="rl-${m.n}" data-rep="${m.n}" data-by="-1" aria-label="Fewer reps for ${name}"${low || sending ? " disabled" : ""}>−</button><button type="button" id="rm-${m.n}" data-rep="${m.n}" data-by="1" aria-label="More reps for ${name}"${sending ? " disabled" : ""}>+</button></div>`;
+  }
   function sheetHtml() {
     if (sheet.rt) return editSheet();
     if (sheet.room) return roomSheet();
@@ -468,8 +490,8 @@
     if (sheet.wipe) return `<div class="shh"><h2 id="sht">Reset every lift?</h2>${CLOSE}</div><p class="small">This removes all the values you typed in and goes back to ours.</p><button type="button" class="big" id="mk-wipe">Reset to default</button><button type="button" class="more2" data-x>Keep mine</button>`;
     if (sheet.save) {
       const W = waitingOn(), r = M[0].r;
-      return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy.</p>
-        <ul class="chg">${W.map(m => `<li><span>${esc(m.e.title)}${m.part ? `<small>${PART[m.part]}</small>` : ""}</span><b>${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</b></li>`).join("")}</ul><p class="small">Warm-ups and lighter sets stay as they are.</p>${fault()}
+      return `<div class="shh"><h2 id="sht">Save ${plural(W.length, "weight change")}?</h2>${CLOSE}</div><p class="small">These go into your ${esc(r.title)} routine in Hevy. Reps stay at your routine's own, unless you change them here.</p>
+        <ul class="chg">${W.map(m => `<li><span>${esc(m.e.title)}${m.part ? `<small>${PART[m.part]}</small>` : ""}</span><b>${m.plan.top == null ? "" : wt(m.plan.top) + " → "}${wt(pendNow()[m.k].kg)}</b>${repRow(m)}</li>`).join("")}</ul><p class="small">Warm-ups and lighter sets stay as they are.</p>${fault()}
         <button type="button" class="big" id="sh-go"${sending ? " disabled" : ""}>${sending ? "Updating Hevy" : "Save to Hevy"}</button><button type="button" class="more2" data-x>Keep editing</button>`;
     }
     const { m, x, mode, also } = sheet, manual = mode === "manual", others = elsewhere(m), top = `<div class="shh"><h2 id="sht">Swap exercise</h2>${CLOSE}</div><p class="small">In place of ${esc(m.was.title)}</p>`;
@@ -513,11 +535,13 @@
     return done;
   }
   async function saveWeights() {
-    const W = waitingOn(), r = M[0].r, P = pendNow();
+    const W = waitingOn(), r = M[0].r, P = pendNow(), aims = W.map(goals);
     if (!W.length) { shutSheet(); return draw(true); } /* changes last for the day, and it's now tomorrow */
-    const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(m.at ? { sets: m.at } : {}), ...(P[m.k].sug && m.t.reps ? { reps: m.t.reps } : {}) })) }]);
+    const done = await send([{ r, changes: W.map(m => ({ i: m.i, id: m.was.exercise_template_id, kg: exact(P[m.k].kg), help: !!m.t.help, ...(m.at ? { sets: m.at } : {}), aims: goals(m) })) }]);
     if (!done) return;
     if (!done.length) return drawSheet();
+    /* these are the routine's reps from now on */
+    W.forEach((m, n) => { const e = r.exercises[m.i], work = E.lifting(e).map(q => q[1]), l = (S.aims[r.id] || {})[E.topKey(r.exercises, m.i)]; if (l) m.plan.at.forEach((j, a) => { if (typeof aims[n][a] === "number") l[work.indexOf(m.at ? m.at[j] : j)] = aims[n][a]; }); });
     W.forEach(m => put("pend", pendNow(), m.k, null)); calm(); save(); shutSheet(); tell("Saved to Hevy"); draw(true);
   }
   async function replaceIt() {
@@ -529,6 +553,7 @@
     unpend(m.slot); put("swaps", swapsNow(), m.slot, null);
     /* the new exercise keeps the top set the old one had */
     done.forEach(j => { const had = topsIn(j.r), now = D.routines.find(r => r.id === j.r.id); if (now) j.changes.forEach(c => { const n = had[E.topKey(j.r.exercises, c.i)]; if (n != null && now.exercises[c.i]) S.tops[j.r.id] = { ...had, ...S.tops[j.r.id], [E.topKey(now.exercises, c.i)]: n }; }); });
+    done.forEach(j => { const a = S.aims[j.r.id], now = D.routines.find(r => r.id === j.r.id); if (a && now) j.changes.forEach(c => { const l = a[E.topKey(j.r.exercises, c.i)]; if (l && now.exercises[c.i]) a[E.topKey(now.exercises, c.i)] = [...l]; }); });
     put("undo", undoNow(), [m.r.id, m.i, x].join("|"), { was: m.was.title, list: done.map(j => ({ id: j.r.id, title: j.r.title, back: j.changes.map((c, n) => ({ i: c.i, id: x, restore: j.before[n] })) })) });
     const missed = jobs.slice(done.length).map(j => j.r.title); calm(); save(); shutSheet(); wrong = "";
     tell(missed.length ? `Replaced in ${E.join(done.map(j => j.r.title))}, but not in ${E.join(missed)}` : "Replaced in Hevy"); draw(true);
@@ -556,6 +581,7 @@
     if (d.lift) { choose(t => { t.picks[sheet.slot] = d.lift; }); const id = "ts-" + sheet.slot.replace(/ /g, "-"); shutSheet(); draw(true); return void ((document.getElementById(id) || view).focus({ preventScroll: true })); }
     if (d.choose) { wrong = ""; sheet.x = d.choose; drawSheet(); return $("#sh-again", box).focus(); }
     if (b.id === "sh-again") { wrong = ""; sheet.x = null; drawSheet(); return $("#find", box).focus(); }
+    if (d.rep) { const m = M[+d.rep], p = pendNow()[m.k]; if (!p) return; wrong = ""; put("pend", pendNow(), m.k, { ...p, by: (p.by || 0) + +d.by }); save(); patch(); return drawSheet(); }
     if (d.mode) { wrong = ""; sheet.mode = d.mode; return drawSheet(); }
     if (b.id === "mk-save") return saveMarks();
     if (b.id === "mk-default") { const m = { ...S.marks }; delete m[Standards.key(sheet.mark)]; return setMarks(m); }
@@ -1119,7 +1145,7 @@
     if (!made) return drawSheet();
     /* the old routine's top sets and its past workouts aren't the new one's */
     if (over && D.test && over.id === D.test.id) D = { ...D, test: null };
-    if (over) { S.reused = { ...S.reused, [made.id]: Date.now() }; [S.tops, S.draft && S.draft.tops].forEach(o => o && delete o[made.id]); }
+    if (over) { S.reused = { ...S.reused, [made.id]: Date.now() }; [S.tops, S.aims, S.draft && S.draft.tops].forEach(o => o && delete o[made.id]); }
     /* top sets carry over from a stand-in, or a routine being made again, because the exercises are the same */
     if (old && topsAll()[old.id]) topsAll()[made.id] = topsAll()[old.id];
     setEditing(editing().map(d => d.id === make ? { ...d, routines: [...d.routines.filter(id => !old || id !== old.id), made.id] } : d));
@@ -1254,6 +1280,9 @@
     if (!done.length) return drawSheet();
     /* top sets follow their set. Weights waiting on Today, and swaps that could be undone, belonged to the routine as it was. */
     [S.tops, S.draft && S.draft.tops].forEach(o => { if (o && o[t.id]) o[t.id] = Routine.moveTops(o[t.id], t.was, t.q, E.topKey); });
+    /* reps changed here are the ones to aim for, even if they match the last session */
+    const now = D.routines.find(q => q.id === t.id), a = S.aims[t.id];
+    if (now && a && r.exercises) now.exercises.forEach((e, i) => { const k = E.topKey(now.exercises, i), j = r.exercises.findIndex((q, n) => E.topKey(r.exercises, n) === k), l = q => E.lifting(q).map(x => x[0].reps).join(); if (j < 0 || l(e) !== l(r.exercises[j])) delete a[k]; });
     Object.keys(pendNow()).forEach(k => { if (k.startsWith(t.id + "|")) put("pend", pendNow(), k, null); });
     Object.entries(undoNow()).forEach(([k, u]) => { if (u.list.some(q => q.id === t.id)) put("undo", undoNow(), k, null); });
     calm(); save(); t.drop = true; savedFor = t.id; shutSheet(); draw(true);
@@ -1317,9 +1346,9 @@
   };
   /* STYLE in brief: a heading, when weights go up, and when they go down */
   const BRIEF = {
-    steady: ["Prove it, then go up", ["Goes up after two good sessions", "6 or more reps on every set at RPE 8 or less"], ["Goes down after a hard set", "Fewer than 6 reps at RPE 9 or more"]],
-    balanced: ["Go up when it goes well", ["Goes up after one good session", "6 or more reps on every set at RPE 8 or less"], ["Goes down when you're close to failing", "Fewer than 6 reps at RPE 9.5 or more"]],
-    bold: ["Go up as soon as you can", ["Goes up after one good session", "6 or more reps on every set at RPE 8.5 or less"], ["Goes down after two tough sessions", "Fewer than 6 reps at RPE 9.5 or more"]]
+    steady: ["Prove it, then go up", ["Goes up after two good sessions", "Every set reaches your routine's reps at RPE 8 or less"], ["Goes down after a hard set", "Fewer than 6 reps at RPE 9 or more"]],
+    balanced: ["Go up when it goes well", ["Goes up after one good session", "Every set reaches your routine's reps at RPE 8 or less"], ["Goes down when you're close to failing", "Fewer than 6 reps at RPE 9.5 or more"]],
+    bold: ["Go up as soon as you can", ["Goes up after one good session", "Every set reaches your routine's reps at RPE 8.5 or less"], ["Goes down after two tough sessions", "Fewer than 6 reps at RPE 9.5 or more"]]
   };
   const aims = l => `<ul class="aims">${l.map(([icon, t, why]) => `<li><i>${icon}</i><span><b>${t}</b><small>${why}</small></span></li>`).join("")}</ul>`;
   /* three choices on a track. The white pill can be tapped or dragged along. */
@@ -1490,6 +1519,7 @@
     undoTo = { S: JSON.stringify(S), bg, hinted }; mkUndo = null;
     /* levels start afresh, so new values don't look like a promotion */
     if (!o.settings.split.some(q => q.days.length)) delete o.settings.split; /* exported before choosing one, so keep what's here */
+    if (!Object.keys(o.settings.aims).length) delete o.settings.aims;
     if (!Object.keys(o.settings.tops).length) delete o.settings.tops; /* the same for top sets, which older files don't have */
     S = { ...S, ...o.settings, levels: null, mix: null }; if (days().length) { S.set = true; S.draft = null; }
     wear(o.bg || bg, o.hints); save(); standIn();
@@ -1506,11 +1536,11 @@
   /* The rules are STYLES in engine.js. up and down explain them, and the second of each is for people who don't log RPE. */
   const STYLE = {
     steady: { name: "Steady", say: "Prove it twice before adding weight, and ease off early when a lift gets too hard.",
-      up: ["6 or more reps on every set at RPE 8 or less, two sessions in a row", "10 or more reps on every set, two sessions in a row"], down: ["Fewer than 6 reps on a set at RPE 9 or more", "Reps drop below 6, and below last time"] },
+      up: ["Every set reaches your routine's reps at RPE 8 or less, two sessions in a row", "Every set reaches your routine's reps, two sessions in a row"], down: ["Fewer than 6 reps on a set at RPE 9 or more", "Reps drop below 6, and below last time"] },
     balanced: { name: "Balanced", say: "Add weight after one good session, and drop it when you're close to failing.",
-      up: ["6 or more reps on every set at RPE 8 or less", "12 reps on every set, or 8 or more two sessions in a row"], down: ["Fewer than 6 reps on a set at RPE 9.5 or more", "Reps drop below 5, and below last time"] },
+      up: ["Every set reaches your routine's reps at RPE 8 or less", "Every set beats your routine's reps by 2, or reaches them two sessions in a row"], down: ["Fewer than 6 reps on a set at RPE 9.5 or more", "Reps drop below 5, and below last time"] },
     bold: { name: "Bold", say: "Add weight sooner, and give a hard weight a second try before dropping it. Expect tougher sets.",
-      up: ["6 or more reps on every set at RPE 8.5 or less", "8 or more reps on every set"], down: ["Fewer than 6 reps on a set at RPE 9.5 or more, two sessions in a row", "Reps drop below 5 two sessions in a row, and are still falling"] }
+      up: ["Every set reaches your routine's reps at RPE 8.5 or less", "Every set reaches your routine's reps"], down: ["Fewer than 6 reps on a set at RPE 9.5 or more, two sessions in a row", "Reps drop below 5 two sessions in a row, and are still falling"] }
   };
   const FITS = {
     cut: ["steady", "cutting", "Eating less makes recovery slower, so weights go up once you've shown you're ready."],
@@ -1535,7 +1565,7 @@
           <ul class="ud"><li><span class="u">${UP}</span><span><b>Goes up after</b>${q.up[n]}</span></li><li><span class="d">${DOWN}</span><span><b>Goes down after</b>${q.down[n]}</span></li></ul>
           <button type="button" class="txt" id="no-rpe">${noRpe ? "Show the rules with RPE" : "Don't log RPE?"}</button></div>
         ${styleNext()}
-        <p class="note">On every style, weights change by one small step, a rep range set in Hevy is used instead of these reps, a top set keeps its weight at 4 or more reps, and a muscle that hasn't recovered holds the weight or brings it down.</p>`;
+        <p class="note">On every style, weights change by one small step, a rep range set in Hevy is used instead of these reps, a routine that aims for fewer than 6 only counts going below its own reps, a top set keeps its weight at 4 or more reps, and a muscle that hasn't recovered holds the weight or brings it down.</p>`;
   }
   /* the rows in Settings start shut each visit, apart from one that a link elsewhere asks for */
   const ROWS = { phase: "Phase", style: "Progression style", you: "Compared with" }, asked = () => location.hash.startsWith("#settings-") ? location.hash.slice(10) : "";

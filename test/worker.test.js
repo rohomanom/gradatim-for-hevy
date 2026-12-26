@@ -172,3 +172,10 @@ test("a whole routine is saved only if Hevy still has what was read, and a repea
   for (const bad of [{ edit: [] }, { title: " " }, { had: null }, { edit: [{ ...body.edit[0], from: 7 }] }, { edit: [body.edit[0], body.edit[0]] }, { edit: [{ ...body.edit[0], id: "../x" }] }, { edit: [{ ...body.edit[0], sets: [{ type: "normal", reps: -1 }] }] }]) assert.equal((await post({ ...body, ...bad })).status, 400);
   assert.equal((await run("/api/routine?id=r1")).status, 401); assert.equal((await run("/api/routine?id=..%2Fx", { headers: ck })).status, 400);
 });
+test("each set gets its own reps, and a range moves only as a range", async () => {
+  const { edit } = await setup(), R = sets => ({ title: "T", exercises: [{ exercise_template_id: "bench", sets }] }), go = (sets, aims) => { const o = edit(R(sets), [{ i: 0, id: "bench", kg: 65, aims }]); return o && o.body.routine.exercises[0].sets; };
+  const two = [{ type: "warmup", weight_kg: 20, reps: 10 }, { type: "normal", weight_kg: 60, reps: 9 }, { type: "normal", weight_kg: 60, reps: 7 }];
+  assert.deepEqual(go(two, [12, 10]).map(s => [s.weight_kg, s.reps]), [[20, 10], [65, 12], [65, 10]]); assert.deepEqual(go(two, [null, 10]).map(s => s.reps), [10, 9, 10]);
+  assert.equal(go(two, [12]), null); assert.equal(go(two, [[8, 12], 10]), null);
+  assert.deepEqual(go([{ type: "normal", weight_kg: 60, reps: null, rep_range: { start: 8, end: 12 } }], [[9, 13]])[0].rep_range, { start: 9, end: 13 });
+});

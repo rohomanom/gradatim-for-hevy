@@ -194,9 +194,9 @@ test("search finds any exercise by its words, done ones first, and never mixes t
 });
 test("planned reads the top working sets of a routine", () => {
   const p = E.planned({ sets: [{ type: "warmup", weight_kg: 90, reps: 5 }, { type: "normal", weight_kg: 65, reps: 8 }, { type: "normal", weight_kg: 75, reps: 6 }, { type: "normal", weight_kg: 75, reps: 4 }] });
-  assert.deepEqual(p, { top: 75, sets: 2, range: null, reps: [4, 6] });
+  assert.deepEqual(p, { top: 75, sets: 2, range: null, at: [2, 3], list: [6, 4], reps: [4, 6] });
   assert.equal(E.planned({ sets: [{ type: "normal", weight_kg: 40 }, { type: "normal", weight_kg: 30 }] }, true).top, 30);
-  assert.deepEqual(E.planned({ sets: [{ type: "normal", weight_kg: null, reps: 8 }] }), { top: null, sets: 1, range: null, reps: [8, 8] });
+  assert.deepEqual(E.planned({ sets: [{ type: "normal", weight_kg: null, reps: 8 }] }), { top: null, sets: 1, range: null, at: [0], list: [8], reps: [8, 8] });
 });
 test("training everything in the split today isn't called unrecovered", () => {
   const now = Date.now(), at = h => new Date(now - h * 36e5).toISOString(), run = { id: "run", title: "Running", type: "distance_duration", primary_muscle_group: "cardio", secondary_muscle_groups: [] };
@@ -226,10 +226,10 @@ test("parts keep their place in the routine, warm-ups included", () => {
   const p = E.parts(TR, 0, { bench: 0 }, tpl); assert.deepEqual(p.map(x => [x.part, x.at]), [["top", [1]], ["back", [2, 3]]]);
   assert.equal(E.parts(TR, 0, {}, tpl), null); assert.equal(E.parts(TR, 0, { bench: 7 }, tpl), null); assert.equal(E.parts(TR, 0, { bench: 2 }, tpl).length, 1);
 });
-test("4 reps on a top set never drops it, 3 hard ones do, and 6 easy ones raise it", () => {
+test("4 reps on a top set never drops it, 3 hard ones do, and the routine's reps with some left raise it", () => {
   const go = (reps, rpe) => both([logged([[100, reps, rpe], [90, 6, 9]])])[0];
-  [[4, 10], [5, 10], [4, null], [6, 9.5], [5, 8], [3, 7]].forEach(q => assert.equal(go(...q).go, 0, q.join(" at ")));
-  assert.equal(go(3, 10).go, -1); assert.equal(go(3, null).go, -1); assert.equal(go(3, 10).reps, 4); assert.equal(go(6, 8).go, 1);
+  [[4, 10], [5, 10], [4, null], [6, 9.5], [5, 8.5], [3, 7]].forEach(q => assert.equal(go(...q).go, 0, q.join(" at ")));
+  assert.equal(go(3, 10).go, -1); assert.equal(go(3, null).go, -1); assert.equal(go(3, 10).reps, 4); assert.equal(go(6, 8).go, 1); assert.equal(go(5, 8).go, 1); assert.equal(go(4, 8).reps, 4);
   assert.equal(go(4, 10).weight, 100);
 });
 test("a tired muscle still lowers a top set", () => { const p = E.parts(TR, 0, { bench: 0 }, tpl)[0]; assert.equal(E.target(p.ex, [logged([[100, 4, 10]])], tpl, { Chest: { pct: 40 } }, false, p.role).go, -1); });
@@ -263,3 +263,24 @@ test("Steady never beats Balanced, and Balanced never beats Bold", () => {
   }
 });
 test("no style, or an unknown one, is Balanced", () => { assert.equal(E.cleanStyle("toString"), "balanced"); assert.equal(E.cleanStyle(null), "balanced"); assert.equal(styled(undefined, [[60, 8, 8]]), 1); });
+
+/* ---------- the routine's own reps ---------- */
+const aimFor = (goals, sets, prev, style) => E.target({ title: "Bench Press (Barbell)", exercise_template_id: "bench", sets: goals.map(reps => ({ type: "normal", weight_kg: 60, reps })) }, [lift(sets), ...(prev ? [lift(prev, 14)] : [])], tpl, null, false, null, style);
+const got = t => [t.go, t.weight, t.reps];
+test("the weight goes up only once every set has the routine's reps, and the reps stay", () => {
+  assert.deepEqual(got(aimFor([12, 12], [[60, 12, 8], [60, 12, 8]])), [1, 62.5, 12]); assert.deepEqual(got(aimFor([12, 12], [[60, 12, 8], [60, 9, 8]])), [0, 60, 10]);
+  assert.equal(aimFor([12, 10, 8], [[60, 12, 8], [60, 10, 8], [60, 8, 8]]).go, 1); assert.equal(aimFor([12, 10, 8], [[60, 12, 8], [60, 9, 8], [60, 9, 8]]).go, 0);
+  assert.equal(aimFor([5, 5], [[60, 5, 8], [60, 5, 8]]).go, 1);
+});
+test("after a drop the reps go back to the routine's", () => assert.deepEqual(got(aimFor([8, 8, 8], [[60, 8, 9], [60, 6, 9], [60, 4, 9.5]])), [-1, 57.5, 8]));
+test("the routine's reps without RPE", () => {
+  assert.deepEqual(["steady", "balanced", "bold"].map(s => aimFor([8], [[60, 8]], null, s).go), [0, 0, 1]); assert.deepEqual(["steady", "balanced", "bold"].map(s => aimFor([8], [[60, 10]], null, s).go), [0, 1, 1]);
+  assert.deepEqual(["steady", "balanced", "bold"].map(s => aimFor([8], [[60, 8]], [[60, 8]], s).go), [1, 1, 1]); assert.equal(aimFor([12], [[60, 9]], [[60, 9]]).go, 0);
+});
+test("reps Hevy overwrote with the last session are not taken as the routine's", () => {
+  const r = (...n) => ({ id: "r1", exercises: [{ exercise_template_id: "bench", sets: [{ type: "warmup", reps: 10 }, ...n.map(reps => ({ type: "normal", weight_kg: 60, reps }))] }] }), log = [logged([[60, 10], [60, 9]])], had = { bench: [12, 12] };
+  assert.deepEqual(E.remember(r(12, 12), log, {}), had); assert.deepEqual(E.remember(r(10, 9), log, had), had); assert.deepEqual(E.remember(r(8, 8), log, had), { bench: [8, 8] }); assert.deepEqual(E.remember(r(10, 9), log), { bench: [10, 9] });
+  assert.deepEqual(E.remember(r(10, 9, 8), [logged([[60, 10], [60, 9], [60, 8]])], had), { bench: [12, 12, 12] });
+  assert.deepEqual(E.withAims(r(10, 9), had).exercises[0].sets.map(s => s.reps), [10, 12, 12]);
+  assert.deepEqual(E.cleanAims({ r1: { bench: [12, null], bad: ["x"], worse: 3 }, r2: [] }), { r1: { bench: [12, null] } });
+});
