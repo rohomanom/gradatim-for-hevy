@@ -6,7 +6,7 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 - Work on `test`. Pushing it deploys the beta: https://gradatim-beta.gradatim-app.workers.dev. Pull first; other threads push there too.
 - Never push `main` (the live app) unless Ben says to go live.
 - Watch the `gradatim-beta` check on the commit, then allow about 20 seconds. A failed `gradatim` check on a `test` push is harmless.
-- The cloud container can't reach the beta address. Confirm served files in the built-in browser, if connected (`fetch` with `cache: "no-store"`).
+- Once it's deployed, compare the served files with yours using `curl` on the beta address.
 - With every push to `test`, raise `BETA_VERSION` in `wrangler.jsonc` by 0.01. Settings shows it on the beta, with the deploy date, which is automatic. The live app shows `VERSION` in `app.js` instead (2.0 since 2026-12-24); raise it, and `version` in `package.json`, at each go-live.
 - Phones can show an old copy, so give links the new version's number: version 0.60 is `/?v=60#today`.
 - `isBeta()` in `app.js` hides beta-only parts of a page from the live app, such as the Level up screens preview in Settings.

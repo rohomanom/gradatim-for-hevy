@@ -457,9 +457,10 @@
     slides(); Scene.reel(); Scene.page("today", bigName()); $("#cue").focus({ preventScroll: true });
   }
   /* the row of workouts behind Change. After a workout it slides open and shut. */
+  const chgIcon = on => on ? ICO("M6 6l12 12M18 6L6 18", 2) : SWAP;
   function showChoices(on) {
     const p = $("#chgp"), b = $("#chg"); choosing = on; if (!p || !b || p.hidden === !on) return;
-    b.setAttribute("aria-expanded", on); b.textContent = on ? "Close" : "Change"; p.getAnimations().forEach(a => a.cancel());
+    b.setAttribute("aria-expanded", on); b.innerHTML = chgIcon(on); p.getAnimations().forEach(a => a.cancel());
     const glide = $(".afw") && !still(), move = () => { const h = p.offsetHeight; return p.animate([{ height: 0, marginTop: "-14px", opacity: 0 }, { height: h + "px", marginTop: 0, opacity: 1 }], { duration: 380, easing: "cubic-bezier(.22,1,.36,1)", direction: on ? "normal" : "reverse" }); };
     if (on) { p.hidden = false; loop(); midStrip(); if (glide) move(); } else if (glide) move().onfinish = () => p.hidden = true; else p.hidden = true;
   }
@@ -484,7 +485,7 @@
     const ended = doneNow(s), time = Math.round(n * E.pace(D.workouts)), own = s.kind === "pick", reason = s.why.replace(/^Your pick\. /, "");
     /* the workout just done is already on the left, so it isn't offered again, unless it was picked on Home */
     const L2 = s.list.filter(x => !ended || x === at || x.day.id !== kind(ended).id).sort((a, b) => L.indexOf(a.day) - L.indexOf(b.day));
-    const changer = L2.length > 1 ? `<button type="button" class="chgb" id="chg" aria-expanded="${choosing}" aria-controls="chgp">${choosing ? "Close" : "Change"}</button>` : "";
+    const changer = L2.length > 1 ? `<button type="button" class="chgb" id="chg" aria-expanded="${choosing}" aria-controls="chgp" aria-label="Change workout">${chgIcon(choosing)}</button>` : "";
     const strip = `<div class="wad" data-keep role="group" aria-label="Change workout">${L2.map(x => { const sug = s.auto === x || (!s.auto && s.kind === "rest" && x === at); return `<button type="button" class="wat${sug ? " rec" : ""}" id="d-${esc(x.day.id)}" data-day="${esc(x.day.id)}" ${pressed(x === at)}>${mark(x.day)}<span>${esc(x.day.name)}</span><small>${sug ? "Suggested" : x.ago == null ? "Not done yet" : x.ago === 0 ? "Today" : x.ago + (x.ago === 1 ? " day ago" : " days ago")}</small></button>`; }).join("")}</div>`;
     const tail = `<div class="exl sline"><span>Progression style: <b>${STYLE[S.style].name}</b></span><a class="txt" href="#settings-style">Change</a></div>
         <p class="foot">${at.routine.repeat ? `From your repeated workout ${esc(at.routine.title)}. <a href="#split">Save it as a routine</a> and Gradatim+ can put the weights in for you.` : `From your Hevy routine ${esc(at.routine.title)}. Tap a weight to set your own. Hevy only changes when you save or replace.`} ${next ? "Recovery isn't counted yet, so check again on the day. " : ""}These are rules of thumb, so trust how the warm-up feels.</p>`;
