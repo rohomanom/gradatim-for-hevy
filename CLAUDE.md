@@ -7,7 +7,7 @@ Companion web app for Hevy: plain HTML, CSS and JavaScript with one Cloudflare W
 - Never push `main` (the live app) unless Ben says to go live.
 - Watch the `gradatim-beta` check on the commit, then allow about 20 seconds. A failed `gradatim` check on a `test` push is harmless.
 - Once it's deployed, compare the served files with yours using `curl` on the beta address.
-- With every push to `test`, raise `BETA_VERSION` in `wrangler.jsonc` by 0.01. Settings shows it on the beta, with the deploy date, which is automatic. The live app shows `VERSION` in `app.js` instead (2.0 since 2026-12-24); raise it, and `version` in `package.json`, at each go-live.
+- With every push to `test`, raise `BETA_VERSION` in `wrangler.jsonc` by 0.01. Settings shows it on the beta, with the deploy date, which is automatic. The live app shows `VERSION` in `app.js` instead (2.1 since 2026-12-26); raise it, and `version` in `package.json`, at each go-live.
 - Phones can show an old copy, so give links the new version's number: version 0.60 is `/?v=60#today`.
 - `isBeta()` in `app.js` hides beta-only parts of a page from the live app, such as the Level up screens preview in Settings.
 - Change Hevy client IDs in `wrangler.jsonc`, not the Cloudflare dashboard: deploys overwrite the dashboard. `HEVY_CLIENT_SECRET` lives only in Cloudflare. Live and beta share one Hevy app, so a new secret must be set on both Workers.

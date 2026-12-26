@@ -1616,7 +1616,7 @@
     draw(true); const el = $("#bk-say"); if (el) el.scrollIntoView({ block: "center" });
   });
   /* which version this is. On the beta, the Worker writes its own number and date into the page; the live app shows VERSION. */
-  const VERSION = "2.0", isBeta = () => "version" in document.documentElement.dataset;
+  const VERSION = "2.1", isBeta = () => "version" in document.documentElement.dataset;
   const versionText = () => isBeta() ? `Version ${esc(document.documentElement.dataset.version)} beta` : `Version ${VERSION}`;
   const version = () => { const { version: v, updated } = document.documentElement.dataset, d = new Date(updated || NaN); return isBeta() ? `<p class="foot" id="ver">Version ${esc(v)} beta${isNaN(d) ? "" : ", last updated " + [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join("/")}</p>` : `<p class="foot" id="ver">Version ${VERSION}</p>`; };
   /* ---------- progression style ---------- */
@@ -1839,7 +1839,7 @@
       if (answer(d, b.id)) { if (!d.sex && !d.phase && !d.style) return turn(); draw(true); return was && settlePill(was); }
     }
     if (d.day) { pickDay(d.day); save(); return draw(true); }
-    if (d.side) { const el = b.closest(".tabs").parentNode.querySelector(".sides"); return void (el && slideTo(el, +d.side, true)); }
+    if (d.side) { const t = b.closest(".tabs").parentNode, el = t && t.querySelector(".sides"); return void (el && slideTo(el, +d.side, true)); }
     if (d.tops) { tp = { i: topDays().findIndex(q => q.id === d.tops), walk: false }; return turn(); }
     if (b.id === "tp-walk") { tp = { i: 0, walk: true }; return turn(); }
     if (b.id === "tp-next" || b.id === "tp-prev" || b.id === "tp-out") { settleOpen(); const i = tp.i + (b.id === "tp-next" ? 1 : -1); tp = tp.walk && topDays()[i] ? { i, walk: true } : null; return turn(); }
